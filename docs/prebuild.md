@@ -12,7 +12,8 @@ Summary:
   No enactment date found as of 20 Dec 2026.
 - Gate 3: **partial.** The MAS API Gateway did not respond. The data.gov.sg API
   responded without credentials. Licence terms confirmed.
-- Gate 4: not run. It belongs to the second project, which is not started.
+- Gate 4: **fail.** Run 21 Dec 2026, once project 1 was built. The premise of
+  the second project is gone. Detail at the end of this file.
 
 ## Gate 1: does the simulator already exist
 
@@ -174,6 +175,72 @@ of the Singapore Open Data Licence version 1.0 {link}.
 Commercial reuse was not separately confirmed in this pass. Unverified.
 
 SGX market data is not used, per PREBUILD_CHECKS.md.
+
+## Gate 4: for the second project only
+
+Run 21 Dec 2026, after project 1 reached its definition of done. Queries against
+`GET /search/repositories`, plus a web search and direct reads of the
+repositories named in PREBUILD_CHECKS.md.
+
+### The premise
+
+PROJECT_SPEC.md's appendix says SAFR "publishes no schema, reference code, test
+scenarios or conformance criteria", and the second project was to supply exactly
+those as an independent conformance harness. Both halves of that premise fail.
+
+### An official reference implementation exists, gated
+
+Web search on 21 Dec 2026 returned a GitHub page titled `BuildFin-ai/SAFR`,
+"Safeguards for Agentic Finance at Runtime", and reporting that a reference
+implementation is available and that access to the reference code can be
+requested from an MAS address. The GitHub API returns 404 for that repository,
+so it is private, access gated, or no longer there. Either way the claim that no
+reference code exists cannot be relied on.
+
+Unverified: the repository was not read, and the MAS publication page itself was
+not retrieved in this pass. The quoted access route comes from secondary
+coverage, not from MAS.
+
+### An unofficial reference implementation already exists, and is public
+
+`cdrc1103/agentic-runtime-governance`, Apache 2.0, created 13 Oct 2026, pushed
+28 Nov 2026. Read from its README and file tree on 21 Dec 2026. It describes
+itself as an unofficial reference implementation of agentic governance at runtime
+based on the SAFR white paper, and it ships:
+
+- the four dispositions, as `src/arg/core/engine/disposition.py` and
+  `src/arg/core/models/disposition.py`
+- JSON Schemas for the envelope, controls, mandates and audit entries, under
+  `schemas/`, with an architecture decision record for the envelope schema
+- a conformance matrix, written scenarios and recorded scenario results, under
+  `conformance/`, with `docs/conformance.md` and a generator script
+- a tamper evident audit chain with an anchor, a verifier script and both SQLite
+  and in memory stores
+- a controls bundle in YAML with Rego policies, CI, strict typing and a live
+  demo
+
+That is the second project's entire deliverable list: schemas, scenarios,
+expected dispositions, audit completeness and a minimal reference engine, with
+its own disclaimer that it is unofficial and not endorsed by MAS or BuildFin.ai.
+
+### The other named checks
+
+- `MetaMynd/agentsafe-http-gateway` returns 404 from the GitHub API, so it was
+  not read and the question of whether its "SAFR 17" label refers to the MAS
+  paper is unresolved. Unverified.
+- `airmkit` is `thanatchon36/airmkit`, also on PyPI at 0.1.1, a toolkit for the
+  MAS Guidelines on AI Risk Management. It has no open or closed issues. Its
+  roadmap lives in `docs/FUTURE_WORK.md` and `docs/PLAN.md`, which were listed
+  but not read. Note that this is the same author as `stablerun` from gate 1.
+- Searches for `agent governance gateway` return hundreds of repositories, with
+  several at many hundreds of stars. This is a crowded field, not an empty one.
+
+### Verdict
+
+Fail. The gap the second project was to fill is filled, publicly, by a better
+resourced implementation, and an official reference exists behind a request. The
+second project should not be built as specced. See `docs/decisions.md`,
+21 Dec 2026.
 
 ## What this means for the build
 

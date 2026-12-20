@@ -224,7 +224,14 @@ Never claim:
 
 ## Appendix: project 2, the SAFR conformance harness
 
-Spec this properly when project 1 is done and gate 4 has passed. Sketch only:
+**Not proceeding.** Gate 4 was run on 21 Dec 2026 and failed: the schemas,
+conformance scenarios, disposition engine and audit log described below already
+exist publicly in `cdrc1103/agentic-runtime-governance` under Apache 2.0, and an
+official reference implementation appears to exist behind a request to MAS. See
+`docs/prebuild.md` and `docs/decisions.md`. The sketch is kept below as a record
+of what was considered.
+
+Original sketch:
 
 An independent open test suite that exercises an agent governance gateway
 against the four dispositions named in MAS's SAFR paper (Deny, Escalate,

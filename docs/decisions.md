@@ -51,6 +51,27 @@ hide it. Settlement, payment and breach checks happen on a daily grid, because
 lags and the regulatory window are quoted in days. Step length is a parameter
 so the grid can be made finer.
 
+## 21 Dec 2026: the second project is not built
+
+Gate 4 failed. `cdrc1103/agentic-runtime-governance` already publishes, under
+Apache 2.0, the schemas, conformance matrix, scenarios, disposition engine and
+tamper evident audit log that the SAFR harness in PROJECT_SPEC.md's appendix was
+to supply, and an official reference implementation appears to exist behind a
+request to MAS. Detail in `docs/prebuild.md`.
+
+Options: build it anyway as a second implementation; narrow it to something the
+existing work does not cover; or drop it.
+
+Chosen: drop it, and record why here rather than quietly letting it sit in the
+appendix. Building a second unofficial SAFR reference three weeks behind a
+better resourced one, in a field with several gateway projects at many hundreds
+of stars, is not a good use of the time. If something in this direction is still
+wanted, the honest starting point is to read the existing implementation, find a
+real gap, and gate that instead.
+
+This is a recommendation, not a decision anyone is bound by. Like the gate 1
+decision above, it was taken without the builder present.
+
 ## 21 Dec 2026: yields come from data.gov.sg, and are context rather than input
 
 Gate 3 wanted SGS yields, MAS bill yields and SORA from the MAS API Gateway. The
