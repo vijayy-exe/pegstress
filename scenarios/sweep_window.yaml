@@ -1,0 +1,45 @@
+# PLACEHOLDER VALUES, as in base.yaml. The severe run, swept across the one
+# regulatory lever MAS has said it will set but has not published: the
+# redemption window. Also swept across the required reserve ratio, which the
+# draft puts at one.
+#
+# Each point reruns from the same seed, so a difference between two points is a
+# difference in the parameter and not in the draws.
+meta:
+  name: sweep_window
+  basis: "MAS PSA stablecoin consultation draft, 1 Sep to 16 Oct 2026 (not enacted)"
+  data_retrieved: null
+  notes:
+    - "The window values swept here are illustrative. MAS has published no
+       figure, so none of them is a draft value."
+
+regulatory:
+  min_reserve_ratio: 1.00
+  redemption_window_days: 5
+
+issuer:
+  circulation: 1000000000
+
+reserve:
+  - {name: cash,      class: cash,         weight: 0.05, haircut: 0.00,  lag_days: 0, impact_k: 0.00}
+  - {name: deposits,  class: bank_deposit, weight: 0.15, haircut: 0.00,  lag_days: 1, impact_k: 0.00}
+  - {name: mas_bills, class: mas_bill,     weight: 0.40, haircut: 0.003, lag_days: 2, impact_k: 0.05}
+  - {name: sgs,       class: sgs,          weight: 0.40, haircut: 0.015, lag_days: 3, impact_k: 0.15}
+
+redemptions:
+  model: hawkes
+  baseline_intensity: 1.5
+  excitation: 0.8
+  decay: 1.0
+  size: {dist: lognormal, mu: 14.3, sigma: 1.2}
+
+simulation:
+  paths: 5000
+  horizon_days: 30
+  step_days: 1
+  seed: 12345
+  impact: sqrt
+
+sweep:
+  redemption_window_days: [1, 2, 3, 5, 7, 10]
+  min_reserve_ratio: [1.00, 1.03, 1.05]

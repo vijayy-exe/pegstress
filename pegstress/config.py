@@ -1,0 +1,372 @@
+"""Scenario files: load, validate, and turn into a core configuration.
+
+Validation is deliberately strict. An unknown key is an error rather than a
+silently ignored line, because a typo in a scenario file would otherwise change
+a result without saying so.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterable
+
+import yaml
+
+from pegstress import _core as core
+
+WEIGHT_TOLERANCE = 1e-9
+
+# Fields a sweep may vary. Restricted on purpose: a sweep over an arbitrary
+# field would let a scenario file reach into anything, and the levers worth
+# sweeping are the regulatory ones plus the shape of the run.
+SWEEPABLE = {
+    "redemption_window_days",
+    "min_reserve_ratio",
+    "baseline_intensity",
+    "excitation",
+    "decay",
+    "size_mu",
+    "size_sigma",
+    "horizon_days",
+    "step_days",
+    "paths",
+    "seed",
+    "impact",
+    "arrival_model",
+}
+
+
+class ConfigError(ValueError):
+    """Raised with the path of the offending field and what was wrong with it."""
+
+
+def _fail(where: str, message: str) -> None:
+    raise ConfigError(f"{where}: {message}")
+
+
+def _require(mapping: Any, where: str, keys: Iterable[str]) -> None:
+    if not isinstance(mapping, dict):
+        _fail(where, f"expected a mapping, found {type(mapping).__name__}")
+    missing = [k for k in keys if k not in mapping]
+    if missing:
+        _fail(where, f"missing {', '.join(sorted(missing))}")
+
+
+def _reject_unknown(mapping: dict, where: str, allowed: Iterable[str]) -> None:
+    unknown = sorted(set(mapping) - set(allowed))
+    if unknown:
+        _fail(where, f"unknown {'key' if len(unknown) == 1 else 'keys'} {', '.join(unknown)}")
+
+
+def _number(mapping: dict, where: str, key: str, *, minimum=None, maximum=None,
+            allow_none: bool = False):
+    value = mapping.get(key)
+    if value is None:
+        if allow_none:
+            return None
+        _fail(f"{where}.{key}", "must be set, no default is assumed")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        _fail(f"{where}.{key}", f"must be a number, found {type(value).__name__}")
+    if minimum is not None and value < minimum:
+        _fail(f"{where}.{key}", f"must be at least {minimum}, found {value}")
+    if maximum is not None and value > maximum:
+        _fail(f"{where}.{key}", f"must be at most {maximum}, found {value}")
+    return float(value)
+
+
+@dataclass(frozen=True)
+class BucketSpec:
+    name: str
+    asset_class: str
+    weight: float
+    haircut: float
+    lag_days: int
+    impact_k: float
+    yield_pa: float | None = None
+    yield_source: str | None = None
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """One scenario file, validated. Every field here came from the file or was
+    reported as missing; nothing is defaulted silently except where noted."""
+
+    name: str
+    basis: str
+    data_retrieved: str | None
+    min_reserve_ratio: float
+    redemption_window_days: float
+    circulation: float
+    buckets: tuple[BucketSpec, ...]
+    arrival_model: str
+    baseline_intensity: float
+    excitation: float
+    decay: float
+    size_mu: float
+    size_sigma: float
+    paths: int
+    horizon_days: float
+    step_days: float
+    seed: int
+    impact: str
+    source: Path | None = None
+    notes: tuple[str, ...] = field(default_factory=tuple)
+    sweep: dict[str, list] = field(default_factory=dict)
+
+    @property
+    def reserve_total(self) -> float:
+        """Opening reserve at face value: the float times the required ratio."""
+        return self.circulation * self.min_reserve_ratio
+
+    def to_core(self, **overrides: Any) -> "core.SimConfig":
+        cfg = core.SimConfig()
+        cfg.circulation = self.circulation
+        cfg.redemption_window_days = self.redemption_window_days
+        cfg.horizon_days = self.horizon_days
+        cfg.step_days = self.step_days
+        cfg.arrival_model = (
+            core.ArrivalModel.Hawkes
+            if self.arrival_model == "hawkes"
+            else core.ArrivalModel.Poisson
+        )
+        cfg.arrivals = core.ArrivalParams(
+            baseline_intensity=self.baseline_intensity,
+            excitation=self.excitation,
+            decay=self.decay,
+        )
+        cfg.size = core.SizeDist(mu=self.size_mu, sigma=self.size_sigma)
+        cfg.buckets = [
+            core.Bucket(
+                b.name,
+                b.weight * self.reserve_total,
+                b.haircut,
+                b.lag_days,
+                b.impact_k,
+            )
+            for b in self.buckets
+        ]
+        cfg.impact = (
+            core.ImpactModel.Linear if self.impact == "linear" else core.ImpactModel.SquareRoot
+        )
+        cfg.seed = self.seed
+        cfg.paths = self.paths
+        for key, value in overrides.items():
+            setattr(cfg, key, value)
+        core.validate(cfg)
+        return cfg
+
+    def assumptions(self) -> dict[str, Any]:
+        """Every parameter that shapes a result, flat, for printing in a report.
+        A number that is not in here cannot have changed the output."""
+        out: dict[str, Any] = {
+            "scenario.name": self.name,
+            "scenario.basis": self.basis,
+            "scenario.source_file": str(self.source) if self.source else None,
+            "data.retrieved": self.data_retrieved,
+            "regulatory.min_reserve_ratio": self.min_reserve_ratio,
+            "regulatory.redemption_window_days": self.redemption_window_days,
+            "issuer.circulation": self.circulation,
+            "reserve.total_face_value": self.reserve_total,
+            "redemptions.model": self.arrival_model,
+            "redemptions.baseline_intensity_per_day": self.baseline_intensity,
+            "redemptions.excitation": self.excitation,
+            "redemptions.decay": self.decay,
+            "redemptions.branching_ratio": (
+                self.excitation / self.decay if self.arrival_model == "hawkes" else 0.0
+            ),
+            "redemptions.size_dist": "lognormal",
+            "redemptions.size_mu": self.size_mu,
+            "redemptions.size_sigma": self.size_sigma,
+            "simulation.paths": self.paths,
+            "simulation.horizon_days": self.horizon_days,
+            "simulation.step_days": self.step_days,
+            "simulation.seed": self.seed,
+            "simulation.impact_model": self.impact,
+        }
+        for b in self.buckets:
+            prefix = f"reserve.{b.name}"
+            out[f"{prefix}.class"] = b.asset_class
+            out[f"{prefix}.weight"] = b.weight
+            out[f"{prefix}.face_value"] = b.weight * self.reserve_total
+            out[f"{prefix}.haircut"] = b.haircut
+            out[f"{prefix}.lag_days"] = b.lag_days
+            out[f"{prefix}.impact_k"] = b.impact_k
+            out[f"{prefix}.yield_pa"] = b.yield_pa
+            out[f"{prefix}.yield_source"] = b.yield_source
+        return out
+
+
+_TOP_LEVEL = {"meta", "regulatory", "issuer", "reserve", "redemptions", "simulation", "sweep"}
+_BUCKET_KEYS = {
+    "name", "class", "weight", "haircut", "lag_days", "impact_k", "yield_pa", "yield_source",
+}
+
+
+def parse_sweep(raw: Any) -> dict[str, list]:
+    """The optional `sweep` block: a mapping of field to the values to try."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        _fail("sweep", "expected a mapping of field to list of values")
+    out: dict[str, list] = {}
+    for field_name, values in raw.items():
+        if field_name not in SWEEPABLE:
+            _fail(
+                f"sweep.{field_name}",
+                "cannot be swept; the fields a sweep may vary are "
+                + ", ".join(sorted(SWEEPABLE)),
+            )
+        if not isinstance(values, list) or not values:
+            _fail(f"sweep.{field_name}", "expected a non empty list of values")
+        out[field_name] = list(values)
+    return out
+
+
+def load_scenario(path: str | Path) -> Scenario:
+    source = Path(path)
+    if not source.exists():
+        raise ConfigError(f"{source}: no such scenario file")
+    try:
+        raw = yaml.safe_load(source.read_text())
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"{source}: not valid YAML: {exc}") from exc
+    return parse_scenario(raw, source=source)
+
+
+def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
+    where = str(source) if source else "scenario"
+    if not isinstance(raw, dict):
+        _fail(where, "expected a mapping at the top level")
+    _reject_unknown(raw, where, _TOP_LEVEL)
+    _require(raw, where, ["regulatory", "issuer", "reserve", "redemptions", "simulation"])
+
+    meta = raw.get("meta") or {}
+    _reject_unknown(meta, "meta", {"name", "basis", "data_retrieved", "notes"})
+
+    regulatory = raw["regulatory"]
+    _reject_unknown(regulatory, "regulatory", {"min_reserve_ratio", "redemption_window_days"})
+    min_ratio = _number(regulatory, "regulatory", "min_reserve_ratio", minimum=0.0)
+    window = _number(regulatory, "regulatory", "redemption_window_days", minimum=0.0)
+
+    issuer = raw["issuer"]
+    _reject_unknown(issuer, "issuer", {"circulation"})
+    circulation = _number(issuer, "issuer", "circulation", minimum=0.0)
+    if circulation <= 0.0:
+        _fail("issuer.circulation", "must be positive")
+
+    reserve = raw["reserve"]
+    if not isinstance(reserve, list) or not reserve:
+        _fail("reserve", "expected a non empty list of asset buckets")
+    buckets = []
+    seen_names: set[str] = set()
+    for i, entry in enumerate(reserve):
+        at = f"reserve[{i}]"
+        if not isinstance(entry, dict):
+            _fail(at, "expected a mapping")
+        _reject_unknown(entry, at, _BUCKET_KEYS)
+        _require(entry, at, ["name", "class", "weight", "haircut", "lag_days", "impact_k"])
+        name = str(entry["name"])
+        if name in seen_names:
+            _fail(at, f"duplicate bucket name {name}")
+        seen_names.add(name)
+        lag = entry["lag_days"]
+        if isinstance(lag, bool) or not isinstance(lag, int) or lag < 0:
+            _fail(f"{at}.lag_days", f"must be a whole number of days, found {lag!r}")
+        buckets.append(
+            BucketSpec(
+                name=name,
+                asset_class=str(entry["class"]),
+                weight=_number(entry, at, "weight", minimum=0.0, maximum=1.0),
+                haircut=_number(entry, at, "haircut", minimum=0.0, maximum=0.999),
+                lag_days=lag,
+                impact_k=_number(entry, at, "impact_k", minimum=0.0),
+                yield_pa=_number(entry, at, "yield_pa", allow_none=True),
+                yield_source=entry.get("yield_source"),
+            )
+        )
+    weight_total = sum(b.weight for b in buckets)
+    if abs(weight_total - 1.0) > WEIGHT_TOLERANCE:
+        _fail("reserve", f"bucket weights must sum to 1, they sum to {weight_total!r}")
+
+    redemptions = raw["redemptions"]
+    _reject_unknown(
+        redemptions,
+        "redemptions",
+        {"model", "baseline_intensity", "excitation", "decay", "size"},
+    )
+    _require(redemptions, "redemptions", ["model", "baseline_intensity", "size"])
+    model = redemptions["model"]
+    if model not in {"poisson", "hawkes"}:
+        _fail("redemptions.model", f"must be poisson or hawkes, found {model!r}")
+    baseline = _number(redemptions, "redemptions", "baseline_intensity", minimum=0.0)
+    decay = _number(redemptions, "redemptions", "decay", minimum=1e-12) if "decay" in redemptions else 1.0
+    excitation = (
+        _number(redemptions, "redemptions", "excitation", minimum=0.0)
+        if "excitation" in redemptions
+        else 0.0
+    )
+    if model == "poisson" and excitation:
+        _fail("redemptions.excitation", "must be zero or absent when the model is poisson")
+    if model == "hawkes" and excitation >= decay:
+        _fail(
+            "redemptions.excitation",
+            f"must be below decay ({decay}); at or above it the branching ratio reaches "
+            "one and the process explodes",
+        )
+
+    size = redemptions["size"]
+    _reject_unknown(size, "redemptions.size", {"dist", "mu", "sigma"})
+    _require(size, "redemptions.size", ["dist", "mu", "sigma"])
+    if size["dist"] != "lognormal":
+        _fail(
+            "redemptions.size.dist",
+            f"only lognormal is implemented, found {size['dist']!r}",
+        )
+    size_mu = _number(size, "redemptions.size", "mu")
+    size_sigma = _number(size, "redemptions.size", "sigma", minimum=0.0)
+
+    simulation = raw["simulation"]
+    _reject_unknown(simulation, "simulation", {"paths", "horizon_days", "step_days", "seed", "impact"})
+    _require(simulation, "simulation", ["paths", "horizon_days", "seed"])
+    paths = simulation["paths"]
+    if isinstance(paths, bool) or not isinstance(paths, int) or paths < 1:
+        _fail("simulation.paths", f"must be a whole number of paths, found {paths!r}")
+    horizon = _number(simulation, "simulation", "horizon_days", minimum=1e-12)
+    step = _number(simulation, "simulation", "step_days", minimum=1e-12) if "step_days" in simulation else 1.0
+    if step > horizon:
+        _fail("simulation.step_days", f"is longer than the horizon of {horizon} days")
+    seed = simulation["seed"]
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        _fail("simulation.seed", f"must be a non negative whole number, found {seed!r}")
+    impact = simulation.get("impact", "sqrt")
+    if impact not in {"sqrt", "linear"}:
+        _fail("simulation.impact", f"must be sqrt or linear, found {impact!r}")
+
+    notes = meta.get("notes") or []
+    if isinstance(notes, str):
+        notes = [notes]
+
+    return Scenario(
+        name=str(meta.get("name") or (source.stem if source else "unnamed")),
+        basis=str(meta.get("basis") or "unstated"),
+        data_retrieved=meta.get("data_retrieved"),
+        min_reserve_ratio=min_ratio,
+        redemption_window_days=window,
+        circulation=circulation,
+        buckets=tuple(buckets),
+        arrival_model=model,
+        baseline_intensity=baseline,
+        excitation=excitation,
+        decay=decay,
+        size_mu=size_mu,
+        size_sigma=size_sigma,
+        paths=paths,
+        horizon_days=horizon,
+        step_days=step,
+        seed=seed,
+        impact=impact,
+        source=source,
+        notes=tuple(str(n) for n in notes),
+        sweep=parse_sweep(raw.get("sweep")),
+    )

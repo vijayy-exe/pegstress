@@ -6,28 +6,34 @@ meta:
   name: base
   basis: "MAS PSA stablecoin consultation draft, 1 Sep to 16 Oct 2026 (not enacted)"
   data_retrieved: null          # fill with the retrieval date when real data is pulled
+  notes:
+    - "Redemption sizes are chosen so that calm month demand is roughly a fifth
+       of the float. They are not drawn from any issuer's disclosures."
+    - "The redemption window is an assumption, not a draft value. MAS has not
+       published a figure. See docs/decisions.md, 21 Dec 2026."
 
 regulatory:
   min_reserve_ratio: 1.00       # draft: at least 100 percent of par
-  redemption_window_days: null  # draft: MAS will specify, so no default is assumed
-  # Set a value here per run and record why. The engine must refuse to run with null.
+  redemption_window_days: 5     # ASSUMPTION, not a draft value. MAS will specify.
 
 issuer:
   circulation: 1000000000       # placeholder, in SGD
 
 reserve:
-  - {name: cash,      class: cash,     weight: 0.20, haircut: 0.00, lag_days: 0, impact_k: 0.0}
+  - {name: cash,      class: cash,     weight: 0.20, haircut: 0.00,  lag_days: 0, impact_k: 0.00}
   - {name: mas_bills, class: mas_bill, weight: 0.50, haircut: 0.001, lag_days: 1, impact_k: 0.01}
   - {name: sgs,       class: sgs,      weight: 0.30, haircut: 0.005, lag_days: 2, impact_k: 0.03}
 
 redemptions:
   model: hawkes                 # hawkes or poisson
   baseline_intensity: 2.0       # events per day, placeholder
-  excitation: 0.5               # must stay below 1 for a stable process
+  excitation: 0.5               # must stay below decay, so the branching ratio is 0.5
   decay: 1.0
-  size: {dist: lognormal, mu: 12.0, sigma: 1.0}
+  size: {dist: lognormal, mu: 14.3, sigma: 1.0}
 
 simulation:
-  paths: 100000
+  paths: 20000
   horizon_days: 30
+  step_days: 1
   seed: 12345
+  impact: sqrt

@@ -1,0 +1,43 @@
+# PLACEHOLDER VALUES, as in base.yaml. A severe but not impossible run: a
+# thinner cash buffer, a longer settlement tail, larger redemptions and much
+# harder clustering than the base case.
+meta:
+  name: severe
+  basis: "MAS PSA stablecoin consultation draft, 1 Sep to 16 Oct 2026 (not enacted)"
+  data_retrieved: null
+  notes:
+    - "Severity here is a modelling choice, not a supervisory scenario. Nothing
+       in the consultation draft prescribes a stress calibration."
+    - "Calibrated so that expected demand over the horizon is roughly three
+       quarters of the float. Pushed much harder, every path simply redeems the
+       whole float and the distribution collapses to a single outcome."
+    - "The branching ratio is 0.8, so each redemption triggers on average four
+       fifths of a further redemption. Above one the process explodes and the
+       loader refuses the file."
+
+regulatory:
+  min_reserve_ratio: 1.00
+  redemption_window_days: 5     # ASSUMPTION, not a draft value
+
+issuer:
+  circulation: 1000000000
+
+reserve:
+  - {name: cash,      class: cash,         weight: 0.05, haircut: 0.00,  lag_days: 0, impact_k: 0.00}
+  - {name: deposits,  class: bank_deposit, weight: 0.15, haircut: 0.00,  lag_days: 1, impact_k: 0.00}
+  - {name: mas_bills, class: mas_bill,     weight: 0.40, haircut: 0.003, lag_days: 2, impact_k: 0.05}
+  - {name: sgs,       class: sgs,          weight: 0.40, haircut: 0.015, lag_days: 3, impact_k: 0.15}
+
+redemptions:
+  model: hawkes
+  baseline_intensity: 1.5
+  excitation: 0.8
+  decay: 1.0
+  size: {dist: lognormal, mu: 14.3, sigma: 1.2}
+
+simulation:
+  paths: 20000
+  horizon_days: 30
+  step_days: 1
+  seed: 12345
+  impact: sqrt

@@ -51,6 +51,25 @@ hide it. Settlement, payment and breach checks happen on a daily grid, because
 lags and the regulatory window are quoted in days. Step length is a parameter
 so the grid can be made finer.
 
+## 21 Dec 2026: the shipped scenarios assume a five day redemption window
+
+The consultation draft says MAS will specify the redemption window and does not
+give a figure, and the loader refuses a scenario with no window set, so a
+shipped scenario has to assume one. The definition of done requires
+`pegstress run scenarios/base.yaml` to work with no arguments, so the base
+scenario carries a value.
+
+Chosen: five days, labelled in the file and in the report as an assumption
+rather than a draft value. `scenarios/sweep_window.yaml` sweeps one to ten days,
+which is the honest way to present a parameter nobody has published. Anyone
+reading a single number from the base scenario is reading an assumption, which
+is why the report prints the label next to it.
+
+A result worth noting: in the severe scenario the breach probability stops
+falling once the window passes three days, because the longest settlement lag in
+that reserve is three days. Past that point the binding constraint is the
+balance sheet, not the window.
+
 ## 21 Dec 2026: one invariant from the spec is restated, because it is false
 
 PROJECT_SPEC.md lists as an invariant that par coverage is monotonically non
