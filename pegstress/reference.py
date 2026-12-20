@@ -149,7 +149,10 @@ def _size_sale(cfg: RefConfig, bucket: RefBucket, remaining: float, target: floa
     if cap_proceeds <= target:
         return cap, cap_proceeds
     lo, hi = 0.0, cap
+    tolerance = 1e-12 * max(target, 1.0)
     for _ in range(80):
+        if hi - lo <= tolerance:
+            break
         mid = 0.5 * (lo + hi)
         if _proceeds(cfg, bucket, mid) < target:
             lo = mid

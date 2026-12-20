@@ -137,11 +137,15 @@ def test_coverage_falls_once_it_is_short(cfg, index):
 def test_payouts_never_exceed_demand_and_are_monotone(cfg, index):
     trace = core.run_path_traced(cfg, index)
     result = trace.result
-    assert result.total_paid <= result.total_demand + TOLERANCE
-    assert result.total_demand <= cfg.circulation + TOLERANCE
+    # Tolerances are relative. Reserves are quoted in currency units and can run
+    # to billions, so a fixed absolute tolerance would be tighter than the
+    # rounding error of summing a path's payments.
+    slack = 1e-9 * max(cfg.circulation, 1.0)
+    assert result.total_paid <= result.total_demand + slack
+    assert result.total_demand <= cfg.circulation + slack
     paid = [s.paid_cumulative for s in trace.steps]
     for earlier, later in zip(paid, paid[1:]):
-        assert later >= earlier - TOLERANCE
+        assert later >= earlier - slack
 
 
 @slow

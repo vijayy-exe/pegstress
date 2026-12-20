@@ -107,7 +107,10 @@ def test_the_reference_is_reproducible():
 def test_the_reference_obeys_the_same_invariants():
     cfg = reference.from_core(_config(), paths=200)
     arrays = reference.run_paths_arrays(cfg)
-    assert np.all(arrays["total_paid"] <= arrays["total_demand"] + 1e-6)
-    assert np.all(arrays["total_demand"] <= cfg.circulation + 1e-6)
+    # Relative slack: these are sums of hundreds of payments on a float of a
+    # billion, so their rounding error is far above any fixed epsilon.
+    slack = 1e-9 * cfg.circulation
+    assert np.all(arrays["total_paid"] <= arrays["total_demand"] + slack)
+    assert np.all(arrays["total_demand"] <= cfg.circulation + slack)
     assert np.all(arrays["peak_unmet"] >= 0.0)
     assert np.all(arrays["liquidation_cost"] >= 0.0)

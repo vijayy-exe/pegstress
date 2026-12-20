@@ -89,10 +89,13 @@ Waterfall::Sale Waterfall::size_sale(std::size_t i, double target) const {
   if (cap_proceeds <= target) return Sale{cap, cap_proceeds};
 
   // Proceeds rise monotonically in face up to cap, so bisect for the face that
-  // raises exactly the target.
+  // raises exactly the target. The loop stops as soon as the bracket is tight
+  // relative to the target rather than running a fixed count, since this is the
+  // inner loop of the whole simulation.
   double lo = 0.0;
   double hi = cap;
-  for (int iter = 0; iter < 80; ++iter) {
+  const double tolerance = 1e-12 * std::max(target, 1.0);
+  for (int iter = 0; iter < 80 && hi - lo > tolerance; ++iter) {
     const double mid = 0.5 * (lo + hi);
     if (proceeds_for(i, mid) < target) {
       lo = mid;
