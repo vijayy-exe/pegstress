@@ -1,0 +1,20 @@
+[build-system]
+requires = ["scikit-build-core>=0.9", "pybind11>=2.12"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "pegstress"
+version = "0.0.1"
+description = "Stablecoin reserve and redemption run simulator (unofficial, models a consultation draft)"
+requires-python = ">=3.11"
+dependencies = ["numpy", "pyyaml", "matplotlib"]
+
+[project.optional-dependencies]
+dev = ["pytest", "hypothesis"]
+
+[project.scripts]
+pegstress = "pegstress.cli:main"
+
+[tool.scikit-build]
+wheel.packages = ["pegstress"]
+cmake.source-dir = "."
