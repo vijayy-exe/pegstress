@@ -1,0 +1,182 @@
+# Pre build check results
+
+All checks run on 20 Dec 2026 from a machine in India over the public internet.
+Tooling: GitHub REST API v3 via an authenticated `gh` client, `curl`, and web
+search. Every query is reproduced verbatim below.
+
+Summary:
+
+- Gate 1: **fail as written.** Public prior art covers most of the model,
+  including one repository that is a close match. Detail and decision below.
+- Gate 2: **pass, unchanged.** The MAS rule set is still a consultation draft.
+  No enactment date found as of 20 Dec 2026.
+- Gate 3: **partial.** The MAS API Gateway did not respond. The data.gov.sg API
+  responded without credentials. Licence terms confirmed.
+- Gate 4: not run. It belongs to the second project, which is not started.
+
+## Gate 1: does the simulator already exist
+
+### GitHub
+
+Queries issued against `GET /search/repositories`, sorted by stars, 20 Dec 2026:
+
+| Query | Total count | Nearest result |
+|---|---|---|
+| `stablecoin reserve simulator` | 1 | `Jasonyou1995/stablecoin-reserve-audit-simulator`, 0 stars, no description |
+| `stablecoin redemption run` | 1 | `devsoniclk/stablecoin-stress`, 0 stars, pushed 7 Dec 2026 |
+| `stablecoin stress test monte carlo` | 1 | `Ahmed-Badi3/stablecoin-risk-lab`, 0 stars, pushed 29 Oct 2026 |
+| `MAS stablecoin` | 9 | nothing relevant. The hits are mostly unrelated uses of the word master |
+| `peg stability simulation` | 2 | `VeroniCup/dai-abm-simulation`, 0 stars, pushed 4 Aug 2026 |
+| `stablecoin reserve adequacy` | 0 | none |
+| `hawkes redemption stablecoin` | 1 | `mlassst/stablecoin-depeg-risk`, 0 stars, pushed 16 Dec 2026 |
+
+The last two queries are additions, not part of the written gate. They were
+added because the gate's own query list did not surface the closest work.
+GitHub code search was not used; only repository search. That is a known gap in
+this gate.
+
+### The close match
+
+`mlassst/stablecoin-depeg-risk`, MIT licensed, created and pushed 16 Dec 2026,
+Jupyter notebook and a Python package. Read from its README and file tree on
+20 Dec 2026. It implements:
+
+- redemptions as a compound process with lognormal sizes, Poisson in a calm
+  regime and a Hawkes process with an exponential kernel in a stress regime,
+  simulated by Ogata thinning
+- reserves split into tranches sold in liquidity order, each tranche with a
+  haircut, a linear price impact term and a delay before it can be sold
+- ruin defined as the first day on which redemptions cannot be paid in full,
+  and a coverage ratio used as a price proxy
+- 10,000 Monte Carlo paths per scenario with a fixed seed, all parameters in
+  one module
+- regulatory parameters taken from MiCA, Articles 49(4), 54(a) and 38(1)
+
+Compared with PROJECT_SPEC.md, that is the arrival process, the liquidation
+model, the breach definition and the regulatory parameterisation. The
+differences that remain are the regulator modelled (MAS draft rather than
+MiCA), a C++ core with a numpy reference for cross checking, YAML scenario
+configuration with sweeps, and a CLI and report. Those are differences in
+engineering and jurisdiction, not in the model.
+
+### Other overlapping work
+
+- `devsoniclk/stablecoin-stress`, MIT, pushed 7 Dec 2026. Hourly redemption
+  run stress tests. Cash pays first, other assets sell and settle later, and
+  early sales take a fire sale haircut that grows with stress. Deterministic
+  scenarios in JSON rather than Monte Carlo. This is the payout waterfall of
+  the spec, without the stochastic arrival process.
+- `thanatchon36/stablerun`, MIT, pushed 6 Nov 2026, with a working paper and a
+  Zenodo DOI. Agent based run model with a redemption queue, a liquidation
+  waterfall, and square root and linear price impact, aimed at spillover to the
+  Treasury bill market. Larger in scope than this spec and better documented.
+- `shanyukollipara/reserve-stress-engine` appeared in web search as a
+  balance sheet simulator for redemption, duration, liquidity and counterparty
+  shocks. The GitHub API returned 404 for it on 20 Dec 2026, so it was not
+  read. Unverified.
+- `Miles-GU/stableproof-V2`, a reserve coverage dashboard. Surfaced by web
+  search, not read.
+- `ainumbers.co` publishes a page titled MiCA Stablecoin Reserve Stress
+  Simulator. Not read, and its code availability is unverified.
+
+### Package names
+
+Checked 20 Dec 2026 by HTTP status. All five are free on both registries.
+
+| Name | PyPI | npm |
+|---|---|---|
+| `pegstress` | 404 | 404 |
+| `stablecoin-stress` | 404 | 404 |
+| `pegwatch` | 404 | 404 |
+| `stablesim` | 404 | 404 |
+| `reserve-stress` | 404 | 404 |
+
+`stablecoin-stress` is free on PyPI but is already a GitHub project name, so it
+is not a usable name. `pegstress` is free on both and is the name in use.
+
+### Verdict
+
+The gate's pass condition was that nothing public models reserve adequacy under
+a redemption run with configurable regulatory parameters.
+`mlassst/stablecoin-depeg-risk` does exactly that. The gate fails as written.
+
+The consequence is recorded in `docs/decisions.md` under 20 Dec 2026. In short:
+the project continues with its claim reduced to the engineering, every
+overlapping repository cited in the README, and no novelty claim of any kind.
+This was decided without the builder, who had asked for work to continue
+without waiting on answers. It should be reviewed before any public release.
+
+## Gate 2: is the MAS rule set still a draft
+
+Searched on 20 Dec 2026 for the outcome of the Payment Services Act stablecoin
+consultation. Query: `MAS Payment Services Act stablecoin consultation October
+2026 response outcome legislation`.
+
+Findings, from law firm and trade press summaries of the consultation paper:
+
+- MAS published the consultation paper on 1 Sep 2026 and the consultation
+  closed on 16 Oct 2026.
+- The paper proposes a stablecoin issuance licence, reserve assets at least
+  equal to the par value of stablecoins in circulation, redemption in the
+  pegged currency within timeframes MAS will prescribe, and safeguarding of
+  customer funds.
+- No response paper, no enactment date and no final parameter values were found
+  as of 20 Dec 2026.
+
+So the position in PROJECT_SPEC.md is unchanged. The defaults ship as draft
+values and the README says so. The specific redemption window is still not a
+number MAS has published, which is the reason it must stay a parameter.
+
+Not verified directly against mas.gov.sg. The primary consultation paper was
+not retrieved and read in this pass; the above is from secondary summaries and
+is marked unverified until the paper itself is read before week 3.
+
+## Gate 3: confirm the data is reachable and licensed
+
+### MAS API Gateway
+
+`https://eservices.mas.gov.sg/api/action/datastore/search.json` with a
+`resource_id` for the daily SGS benchmark yield dataset returned the MAS
+maintenance failover page on three attempts on 20 Dec 2026, once with a
+connection timeout. `https://eservices.mas.gov.sg/` itself returned 200, so the
+host is up and the API path specifically is not serving. Whether the path is
+retired or temporarily down is unverified.
+
+Consequence: the exact endpoint set for SGS yields, MAS bill yields and SORA
+remains unknown, which is what the gate already said. No endpoint has been
+confirmed.
+
+### data.gov.sg
+
+`https://api-production.data.gov.sg/v2/public/api/datasets` returned 200 and a
+JSON dataset list with no credentials. Its `query` parameter appeared to be
+ignored, since results were unrelated to the search terms, and
+`/v2/public/api/search` returned 404. So the API is reachable but dataset
+discovery through it is not yet solved.
+
+Consequence: the fallback is live but has not been proven to serve yield data.
+This blocks nothing before week 4. It must be resolved then, and the retrieval
+date recorded with the cached file.
+
+### Licence
+
+Singapore Open Data Licence version 1.0, checked 20 Dec 2026. Confirmed:
+
+- Use requires a conspicuous notice naming the dataset, the access date and the
+  source, with a link to the licence.
+- Datasets must not be used in a way that suggests any official status or that
+  an agency endorses the user or the use.
+
+The example notice given by the licence is of the form: contains information
+from {dataset} accessed on {date} from {source}, made available under the terms
+of the Singapore Open Data Licence version 1.0 {link}.
+
+Commercial reuse was not separately confirmed in this pass. Unverified.
+
+SGX market data is not used, per PREBUILD_CHECKS.md.
+
+## What this means for the build
+
+Nothing in gates 1 to 3 blocks writing the engine. Gate 1 changes what may be
+claimed, and gate 3 changes nothing before week 4. The work proceeds under the
+decision recorded on 20 Dec 2026.
