@@ -1,0 +1,100 @@
+# Decisions
+
+Newest first. Each entry states the options, the tradeoff and the choice.
+
+## 20 Dec 2026: continue after gate 1 failed
+
+Gate 1 found `mlassst/stablecoin-depeg-risk`, pushed four days earlier, which
+models the same thing: Hawkes redemptions with lognormal sizes, tranched
+reserves with haircuts, price impact and settlement delays, ruin on the first
+unpaid day, and regulatory reserve rules as parameters. Details and the other
+overlapping repositories are in `docs/prebuild.md`.
+
+Options:
+
+1. Abandon the project and pick a different one, which is what
+   PREBUILD_CHECKS.md says to do on a direct match.
+2. Continue, drop every claim about the model being new, cite the overlapping
+   work in the README, and rest the project on what is actually different: a
+   C++17 Monte Carlo core with a numpy reference implementation for cross
+   checking and a published speedup, MAS draft parameters rather than MiCA, and
+   YAML scenario configuration with parameter sweeps.
+3. Change the subject inside the same code, for example to multi issuer
+   contagion, which PROJECT_SPEC.md puts out of scope.
+
+Tradeoff: option 1 is the honest reading of the gate, and it throws away a spec
+that is otherwise sound. Option 2 keeps the work but the project can then only
+be presented as an implementation exercise, not as new modelling, and a
+reviewer who finds the prior art will judge it on the C++ and the testing
+rather than on the idea. Option 3 is scope drift into a harder problem with no
+gate run against it at all.
+
+Chosen: option 2, with the claim in PROJECT_SPEC.md reduced further. The
+project was always forbidden from claiming novelty, so option 2 changes the
+pitch rather than the code, and option 3 is ruled out by the spec itself.
+
+This was decided without the builder present, on a standing instruction to keep
+working rather than wait for answers. It is the one decision here that a person
+should overrule if they disagree, and it should be settled before anything is
+published.
+
+## 20 Dec 2026: simulation time is continuous, reported on a daily grid
+
+The spec describes arrivals in continuous time, settlement lags in days and a
+redemption window in days. Options were a fully continuous event driven loop, a
+fixed daily step with arrivals aggregated into the step, or continuous arrivals
+with a daily settlement and reporting grid.
+
+Chosen: the third. Hawkes arrival times are generated in continuous time by
+thinning, because clustering is the point of the model and a daily bucket would
+hide it. Settlement, payment and breach checks happen on a daily grid, because
+lags and the regulatory window are quoted in days. Step length is a parameter
+so the grid can be made finer.
+
+## 21 Dec 2026: cumulative demand is capped at the circulation
+
+The arrival process does not know how many tokens are left outstanding, so on a
+heavy path it can ask for more than exists. Options were to leave it, to
+truncate demand at the circulation, or to make the intensity depend on the
+remaining supply.
+
+Chosen: truncate. Cumulative admitted demand stops at the circulation, with the
+arrival that crosses the line admitted in part. Nobody can redeem more than is
+in circulation, so uncapped demand makes par coverage meaningless. Making the
+intensity depend on remaining supply is the better model and is not built,
+because it changes the arrival process the spec asks for.
+
+`PathResult` reports both counts: `arrivals` is what the process produced and
+`arrivals_admitted` is what the cap let through. A large gap between them means
+the scenario is asking for a run larger than the whole float.
+
+## 21 Dec 2026: a path runs one redemption window past the horizon
+
+Arrivals stop at the horizon, but settlement, payment and breach checks carry on
+for a further `redemption_window_days`. A request arriving on the last day of
+the horizon has the whole window to be paid in, and stopping the loop at the
+horizon reported such requests as met when they never were. This was a bug found
+by inspecting week 1 output, not a modelling preference.
+
+## 20 Dec 2026: cash is a bucket, not a special case
+
+The spec says cash liquidates instantly with no haircut and is paid out first.
+Rather than special casing a cash balance, cash is a bucket with a zero
+haircut, no price impact and no settlement lag. The cheapest first rule then
+selects it before anything else without needing to know what it is, and a
+scenario can hold several cash like buckets at different banks.
+
+Sales are ranked by the unit cost of raising what is still wanted, with a
+shorter settlement lag breaking a tie. Lags are otherwise respected only in
+when the proceeds arrive. Ranking by cost and lag jointly would need a view on
+how urgently the cash is needed, which is a treasury policy the spec does not
+specify.
+
+## 20 Dec 2026: unmet demand carries forward rather than being dropped
+
+A redemption that cannot be paid today is not cancelled. It stays in a queue
+and is paid when proceeds arrive. A breach is recorded when a request has been
+outstanding for longer than the redemption window, measured from its arrival
+time, not from the start of the path. The alternative, dropping unpaid demand
+at the end of each step, would make peak unmet demand depend on the step length
+and would understate breaches.

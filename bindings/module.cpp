@@ -1,0 +1,165 @@
+#include <pybind11/numpy.h>
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
+
+#include <limits>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "pegstress/arrivals.hpp"
+#include "pegstress/engine.hpp"
+#include "pegstress/types.hpp"
+
+namespace py = pybind11;
+using namespace pegstress;
+
+namespace {
+
+// Path results as columns rather than objects. A hundred thousand Python
+// objects cost more to build than the simulation itself, and every consumer in
+// the Python package wants arrays anyway.
+py::dict run_paths_arrays(const SimConfig& cfg) {
+  std::vector<PathResult> results;
+  {
+    py::gil_scoped_release release;
+    results = run_paths(cfg);
+  }
+  const std::size_t n = results.size();
+
+  py::array_t<double> breach_time(n), peak_unmet(n), coverage(n), cost(n), demand(n), paid(n);
+  py::array_t<bool> breached(n);
+  py::array_t<std::uint64_t> arrivals(n), admitted(n);
+
+  auto bt = breach_time.mutable_unchecked<1>();
+  auto pu = peak_unmet.mutable_unchecked<1>();
+  auto cv = coverage.mutable_unchecked<1>();
+  auto ct = cost.mutable_unchecked<1>();
+  auto dm = demand.mutable_unchecked<1>();
+  auto pd = paid.mutable_unchecked<1>();
+  auto br = breached.mutable_unchecked<1>();
+  auto ar = arrivals.mutable_unchecked<1>();
+  auto ad = admitted.mutable_unchecked<1>();
+
+  for (std::size_t i = 0; i < n; ++i) {
+    const PathResult& r = results[i];
+    bt(i) = r.breached ? r.time_to_first_breach
+                       : std::numeric_limits<double>::quiet_NaN();
+    pu(i) = r.peak_unmet;
+    cv(i) = r.terminal_par_coverage;
+    ct(i) = r.liquidation_cost;
+    dm(i) = r.total_demand;
+    pd(i) = r.total_paid;
+    br(i) = r.breached;
+    ar(i) = r.arrivals;
+    ad(i) = r.arrivals_admitted;
+  }
+
+  py::dict out;
+  out["breached"] = breached;
+  out["time_to_first_breach"] = breach_time;
+  out["peak_unmet"] = peak_unmet;
+  out["terminal_par_coverage"] = coverage;
+  out["liquidation_cost"] = cost;
+  out["total_demand"] = demand;
+  out["total_paid"] = paid;
+  out["arrivals"] = arrivals;
+  out["arrivals_admitted"] = admitted;
+  return out;
+}
+
+}  // namespace
+
+PYBIND11_MODULE(_core, m) {
+  m.doc() =
+      "pegstress simulation core. Unofficial. Models a MAS consultation draft "
+      "that is not law and is not endorsed by MAS.";
+
+  py::enum_<ArrivalModel>(m, "ArrivalModel")
+      .value("Poisson", ArrivalModel::Poisson)
+      .value("Hawkes", ArrivalModel::Hawkes);
+
+  py::enum_<ImpactModel>(m, "ImpactModel")
+      .value("SquareRoot", ImpactModel::SquareRoot)
+      .value("Linear", ImpactModel::Linear);
+
+  py::class_<Bucket>(m, "Bucket")
+      .def(py::init<>())
+      .def(py::init([](std::string name, double notional, double haircut, int lag_days,
+                       double impact_k) {
+             Bucket b;
+             b.name = std::move(name);
+             b.notional = notional;
+             b.haircut = haircut;
+             b.lag_days = lag_days;
+             b.impact_k = impact_k;
+             return b;
+           }),
+           py::arg("name") = "", py::arg("notional") = 0.0, py::arg("haircut") = 0.0,
+           py::arg("lag_days") = 0, py::arg("impact_k") = 0.0)
+      .def_readwrite("name", &Bucket::name)
+      .def_readwrite("notional", &Bucket::notional)
+      .def_readwrite("haircut", &Bucket::haircut)
+      .def_readwrite("lag_days", &Bucket::lag_days)
+      .def_readwrite("impact_k", &Bucket::impact_k);
+
+  py::class_<SizeDist>(m, "SizeDist")
+      .def(py::init([](double mu, double sigma) { return SizeDist{mu, sigma}; }),
+           py::arg("mu") = 0.0, py::arg("sigma") = 1.0)
+      .def_readwrite("mu", &SizeDist::mu)
+      .def_readwrite("sigma", &SizeDist::sigma);
+
+  py::class_<ArrivalParams>(m, "ArrivalParams")
+      .def(py::init([](double baseline_intensity, double excitation, double decay) {
+             return ArrivalParams{baseline_intensity, excitation, decay};
+           }),
+           py::arg("baseline_intensity") = 0.0, py::arg("excitation") = 0.0,
+           py::arg("decay") = 1.0)
+      .def_readwrite("baseline_intensity", &ArrivalParams::baseline_intensity)
+      .def_readwrite("excitation", &ArrivalParams::excitation)
+      .def_readwrite("decay", &ArrivalParams::decay);
+
+  py::class_<SimConfig>(m, "SimConfig")
+      .def(py::init<>())
+      .def_readwrite("circulation", &SimConfig::circulation)
+      .def_readwrite("redemption_window_days", &SimConfig::redemption_window_days)
+      .def_readwrite("horizon_days", &SimConfig::horizon_days)
+      .def_readwrite("step_days", &SimConfig::step_days)
+      .def_readwrite("arrival_model", &SimConfig::arrival_model)
+      .def_readwrite("arrivals", &SimConfig::arrivals)
+      .def_readwrite("size", &SimConfig::size)
+      .def_readwrite("buckets", &SimConfig::buckets)
+      .def_readwrite("impact", &SimConfig::impact)
+      .def_readwrite("seed", &SimConfig::seed)
+      .def_readwrite("paths", &SimConfig::paths);
+
+  py::class_<PathResult>(m, "PathResult")
+      .def_readonly("breached", &PathResult::breached)
+      .def_readonly("time_to_first_breach", &PathResult::time_to_first_breach)
+      .def_readonly("peak_unmet", &PathResult::peak_unmet)
+      .def_readonly("terminal_par_coverage", &PathResult::terminal_par_coverage)
+      .def_readonly("liquidation_cost", &PathResult::liquidation_cost)
+      .def_readonly("total_demand", &PathResult::total_demand)
+      .def_readonly("total_paid", &PathResult::total_paid)
+      .def_readonly("arrivals", &PathResult::arrivals)
+      .def_readonly("arrivals_admitted", &PathResult::arrivals_admitted);
+
+  py::class_<Arrival>(m, "Arrival")
+      .def_readonly("time", &Arrival::time)
+      .def_readonly("size", &Arrival::size);
+
+  m.def("validate", &validate, py::arg("config"));
+  m.def("run_path", &run_path, py::arg("config"), py::arg("path_index"));
+  m.def("run_paths", &run_paths, py::arg("config"));
+  m.def("run_paths_arrays", &run_paths_arrays, py::arg("config"));
+
+  // Exposed so the arrival process can be tested directly against the numpy
+  // reference without going through a whole path.
+  m.def(
+      "sample_arrivals",
+      [](const SimConfig& cfg, std::uint64_t path_index) {
+        Rng rng = rng_for_path(cfg.seed, path_index);
+        return generate_arrivals(cfg, rng);
+      },
+      py::arg("config"), py::arg("path_index"));
+}

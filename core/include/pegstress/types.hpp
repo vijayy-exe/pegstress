@@ -1,0 +1,65 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace pegstress {
+
+enum class ArrivalModel { Poisson, Hawkes };
+enum class ImpactModel { SquareRoot, Linear };
+
+// One reserve asset bucket. Finance defaults do not live here; every field is
+// supplied by the caller from YAML.
+struct Bucket {
+  std::string name;
+  double notional = 0.0;   // starting face value
+  double haircut = 0.0;    // fraction of face lost on a forced sale
+  int lag_days = 0;        // days from sale to settled proceeds
+  double impact_k = 0.0;   // price impact coefficient
+};
+
+// Lognormal redemption sizes. An empirical distribution is read in Python and
+// passed through as a sampled table, so the core only needs this one form.
+struct SizeDist {
+  double mu = 0.0;
+  double sigma = 1.0;
+};
+
+// Hawkes intensity: lambda(t) = baseline + sum over past arrivals of
+// excitation * exp(-decay * (t - t_i)). The branching ratio is
+// excitation / decay and must stay below one for a stationary process.
+// Poisson is the same object with excitation zero.
+struct ArrivalParams {
+  double baseline_intensity = 0.0;
+  double excitation = 0.0;
+  double decay = 1.0;
+};
+
+struct SimConfig {
+  double circulation = 0.0;
+  double redemption_window_days = 0.0;
+  double horizon_days = 0.0;
+  double step_days = 1.0;
+  ArrivalModel arrival_model = ArrivalModel::Poisson;
+  ArrivalParams arrivals;
+  SizeDist size;
+  std::vector<Bucket> buckets;
+  ImpactModel impact = ImpactModel::SquareRoot;
+  std::uint64_t seed = 0;
+  std::uint64_t paths = 1;
+};
+
+struct PathResult {
+  bool breached = false;
+  double time_to_first_breach = -1.0;  // days, negative when no breach
+  double peak_unmet = 0.0;             // largest outstanding unpaid demand
+  double terminal_par_coverage = 1.0;
+  double liquidation_cost = 0.0;       // face value sold minus proceeds
+  double total_demand = 0.0;
+  double total_paid = 0.0;
+  std::uint64_t arrivals = 0;            // events the arrival process produced
+  std::uint64_t arrivals_admitted = 0;   // events after capping demand at circulation
+};
+
+}  // namespace pegstress

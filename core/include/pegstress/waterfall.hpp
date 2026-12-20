@@ -1,0 +1,67 @@
+#pragma once
+
+#include <vector>
+
+#include "pegstress/types.hpp"
+
+namespace pegstress {
+
+// The reserve side of one path: what is left in each bucket, what cash has
+// settled, and what has been sold but not yet settled.
+//
+// Cash is not a special case. A cash holding is a bucket with no haircut, no
+// price impact and no settlement lag, so the cheapest first rule picks it
+// before anything else on its own.
+class Waterfall {
+ public:
+  Waterfall(const std::vector<Bucket>& buckets, ImpactModel impact);
+
+  // Move proceeds whose settlement date has arrived into settled cash.
+  void settle_due(double now);
+
+  // Sell assets to raise up to target of proceeds. Returns the proceeds
+  // raised, settled and unsettled together. Proceeds from a bucket with no
+  // lag are available to pay out in the same step.
+  double raise(double target, double now);
+
+  // Take amount out of settled cash to pay redemptions.
+  void pay(double amount);
+
+  double cash() const { return cash_; }
+  double unsettled() const;
+  double face_remaining() const;
+
+  // Face value sold minus proceeds received, over the path so far.
+  double liquidation_cost() const { return liquidation_cost_; }
+
+  // Cash, proceeds in flight and remaining face value at book. Book value is
+  // deliberate: coverage is measured against par, and marking the remainder at
+  // its forced sale value would double count the cost of a sale not yet made.
+  double assets_at_book() const;
+
+ private:
+  struct Pending {
+    double amount = 0.0;
+    double settles_at = 0.0;
+  };
+
+  // Face value that must be sold from bucket i to raise target proceeds, and
+  // the proceeds that face actually raises. Capped by what is left and by the
+  // point past which selling more raises less.
+  struct Sale {
+    double face = 0.0;
+    double proceeds = 0.0;
+  };
+  Sale size_sale(std::size_t i, double target) const;
+  double proceeds_for(std::size_t i, double face) const;
+  double max_useful_face(std::size_t i) const;
+
+  std::vector<Bucket> buckets_;
+  std::vector<double> remaining_;
+  std::vector<Pending> pending_;
+  ImpactModel impact_;
+  double cash_ = 0.0;
+  double liquidation_cost_ = 0.0;
+};
+
+}  // namespace pegstress

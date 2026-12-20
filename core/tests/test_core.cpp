@@ -1,0 +1,221 @@
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include <doctest/doctest.h>
+
+#include <cmath>
+#include <vector>
+
+#include "pegstress/arrivals.hpp"
+#include "pegstress/engine.hpp"
+#include "pegstress/rng.hpp"
+#include "pegstress/waterfall.hpp"
+
+using namespace pegstress;
+
+namespace {
+
+SimConfig single_bucket_config() {
+  SimConfig cfg;
+  cfg.circulation = 1'000'000.0;
+  cfg.redemption_window_days = 5.0;
+  cfg.horizon_days = 30.0;
+  cfg.step_days = 1.0;
+  cfg.arrival_model = ArrivalModel::Poisson;
+  cfg.arrivals = ArrivalParams{2.0, 0.0, 1.0};
+  cfg.size = SizeDist{9.0, 1.0};
+  cfg.buckets = {Bucket{"cash", 1'000'000.0, 0.0, 0, 0.0}};
+  cfg.impact = ImpactModel::SquareRoot;
+  cfg.seed = 12345;
+  cfg.paths = 32;
+  return cfg;
+}
+
+}  // namespace
+
+TEST_CASE("the generator is reproducible from a seed") {
+  Rng a(42), b(42);
+  for (int i = 0; i < 100; ++i) CHECK(a.next_u64() == b.next_u64());
+  Rng c(43);
+  Rng d(42);
+  CHECK(c.next_u64() != d.next_u64());
+}
+
+TEST_CASE("uniform draws stay inside the open unit interval") {
+  Rng rng(7);
+  for (int i = 0; i < 100000; ++i) {
+    const double u = rng.uniform();
+    CHECK(u > 0.0);
+    CHECK(u < 1.0);
+  }
+}
+
+TEST_CASE("exponential draws have the right mean") {
+  Rng rng(11);
+  const double rate = 2.5;
+  const int n = 500000;
+  double total = 0.0;
+  for (int i = 0; i < n; ++i) total += rng.exponential(rate);
+  CHECK(total / n == doctest::Approx(1.0 / rate).epsilon(0.01));
+}
+
+TEST_CASE("normal draws have mean zero and unit variance") {
+  Rng rng(13);
+  const int n = 500000;
+  double sum = 0.0, sumsq = 0.0;
+  for (int i = 0; i < n; ++i) {
+    const double z = rng.normal();
+    sum += z;
+    sumsq += z * z;
+  }
+  CHECK(sum / n == doctest::Approx(0.0).epsilon(0.01).scale(1.0));
+  CHECK(std::abs(sum / n) < 0.01);
+  CHECK(sumsq / n == doctest::Approx(1.0).epsilon(0.01));
+}
+
+TEST_CASE("Poisson arrival counts match the intensity") {
+  SimConfig cfg = single_bucket_config();
+  cfg.arrivals.baseline_intensity = 3.0;
+  cfg.horizon_days = 10.0;
+  double total = 0.0;
+  const int paths = 2000;
+  for (int i = 0; i < paths; ++i) {
+    Rng rng = rng_for_path(cfg.seed, static_cast<std::uint64_t>(i));
+    total += static_cast<double>(generate_poisson(cfg, rng).size());
+  }
+  // Expected count is intensity times horizon, so thirty.
+  CHECK(total / paths == doctest::Approx(30.0).epsilon(0.03));
+}
+
+TEST_CASE("arrival times are sorted and inside the horizon") {
+  SimConfig cfg = single_bucket_config();
+  Rng rng = rng_for_path(cfg.seed, 0);
+  const std::vector<Arrival> arrivals = generate_poisson(cfg, rng);
+  REQUIRE(!arrivals.empty());
+  for (std::size_t i = 0; i < arrivals.size(); ++i) {
+    CHECK(arrivals[i].time >= 0.0);
+    CHECK(arrivals[i].time < cfg.horizon_days);
+    CHECK(arrivals[i].size > 0.0);
+    if (i > 0) CHECK(arrivals[i].time >= arrivals[i - 1].time);
+  }
+}
+
+TEST_CASE("cash liquidates whole with no cost") {
+  Waterfall w({Bucket{"cash", 1000.0, 0.0, 0, 0.0}}, ImpactModel::SquareRoot);
+  const double raised = w.raise(400.0, 0.0);
+  CHECK(raised == doctest::Approx(400.0));
+  CHECK(w.cash() == doctest::Approx(400.0));
+  CHECK(w.liquidation_cost() == doctest::Approx(0.0));
+  CHECK(w.face_remaining() == doctest::Approx(600.0));
+}
+
+TEST_CASE("a haircut costs face value and shows up as liquidation cost") {
+  Waterfall w({Bucket{"bill", 1000.0, 0.01, 0, 0.0}}, ImpactModel::SquareRoot);
+  const double raised = w.raise(99.0, 0.0);
+  CHECK(raised == doctest::Approx(99.0).epsilon(1e-9));
+  // Raising 99 at a one percent haircut needs 100 of face.
+  CHECK(w.face_remaining() == doctest::Approx(900.0).epsilon(1e-6));
+  CHECK(w.liquidation_cost() == doctest::Approx(1.0).epsilon(1e-6));
+}
+
+TEST_CASE("lagged proceeds are not cash until they settle") {
+  Waterfall w({Bucket{"sgs", 1000.0, 0.0, 2, 0.0}}, ImpactModel::SquareRoot);
+  w.raise(500.0, 1.0);
+  CHECK(w.cash() == doctest::Approx(0.0));
+  CHECK(w.unsettled() == doctest::Approx(500.0));
+  w.settle_due(2.0);
+  CHECK(w.cash() == doctest::Approx(0.0));
+  w.settle_due(3.0);
+  CHECK(w.cash() == doctest::Approx(500.0));
+  CHECK(w.unsettled() == doctest::Approx(0.0));
+}
+
+TEST_CASE("the cheapest bucket is sold first") {
+  Waterfall w({Bucket{"costly", 1000.0, 0.05, 0, 0.0},
+               Bucket{"cheap", 1000.0, 0.00, 0, 0.0}},
+              ImpactModel::SquareRoot);
+  w.raise(500.0, 0.0);
+  CHECK(w.liquidation_cost() == doctest::Approx(0.0));
+  CHECK(w.face_remaining() == doctest::Approx(1500.0).epsilon(1e-6));
+}
+
+TEST_CASE("book assets never go negative and cannot be overdrawn") {
+  Waterfall w({Bucket{"bill", 100.0, 0.02, 0, 0.1}}, ImpactModel::SquareRoot);
+  w.raise(1e9, 0.0);  // ask for far more than the bucket holds
+  CHECK(w.face_remaining() >= 0.0);
+  CHECK(w.assets_at_book() >= 0.0);
+  CHECK_THROWS_AS(w.pay(w.cash() + 1.0), std::logic_error);
+}
+
+TEST_CASE("a fixed seed gives an identical path") {
+  const SimConfig cfg = single_bucket_config();
+  const PathResult a = run_path(cfg, 3);
+  const PathResult b = run_path(cfg, 3);
+  // Exact equality, not an approximation. A seeded path must reproduce bit
+  // for bit, so any tolerance here would hide the bug this test exists for.
+  CHECK(a.total_demand == b.total_demand);
+  CHECK(a.total_paid == b.total_paid);
+  CHECK(a.peak_unmet == b.peak_unmet);
+  CHECK(a.arrivals == b.arrivals);
+  CHECK(a.breached == b.breached);
+}
+
+TEST_CASE("a path does not depend on how many paths are run") {
+  SimConfig cfg = single_bucket_config();
+  cfg.paths = 4;
+  const std::vector<PathResult> few = run_paths(cfg);
+  cfg.paths = 64;
+  const std::vector<PathResult> many = run_paths(cfg);
+  for (std::size_t i = 0; i < few.size(); ++i) {
+    CHECK(few[i].total_demand == many[i].total_demand);
+    CHECK(few[i].total_paid == many[i].total_paid);
+    CHECK(few[i].arrivals == many[i].arrivals);
+  }
+}
+
+TEST_CASE("an unbreakable reserve meets every redemption") {
+  SimConfig cfg = single_bucket_config();
+  cfg.buckets = {Bucket{"cash", 1e12, 0.0, 0, 0.0}};
+  const PathResult r = run_path(cfg, 1);
+  CHECK(!r.breached);
+  CHECK(r.total_paid == doctest::Approx(r.total_demand).epsilon(1e-9));
+  CHECK(r.peak_unmet == doctest::Approx(0.0));
+}
+
+TEST_CASE("a reserve of nothing breaches at the window") {
+  SimConfig cfg = single_bucket_config();
+  cfg.arrivals.baseline_intensity = 50.0;
+  cfg.size = SizeDist{12.0, 0.1};
+  cfg.buckets = {Bucket{"cash", 1.0, 0.0, 0, 0.0}};
+  const PathResult r = run_path(cfg, 1);
+  CHECK(r.breached);
+  CHECK(r.time_to_first_breach > 0.0);
+  CHECK(r.time_to_first_breach <= cfg.horizon_days + cfg.redemption_window_days);
+  CHECK(r.peak_unmet > 0.0);
+}
+
+TEST_CASE("paying out never exceeds demand") {
+  SimConfig cfg = single_bucket_config();
+  cfg.paths = 200;
+  for (const PathResult& r : run_paths(cfg)) {
+    CHECK(r.total_paid <= r.total_demand + 1e-6);
+  }
+}
+
+TEST_CASE("validate rejects configurations it cannot simulate") {
+  SimConfig cfg = single_bucket_config();
+  SUBCASE("no circulation") {
+    cfg.circulation = 0.0;
+    CHECK_THROWS_AS(validate(cfg), std::invalid_argument);
+  }
+  SUBCASE("no buckets") {
+    cfg.buckets.clear();
+    CHECK_THROWS_AS(validate(cfg), std::invalid_argument);
+  }
+  SUBCASE("step longer than horizon") {
+    cfg.step_days = 100.0;
+    CHECK_THROWS_AS(validate(cfg), std::invalid_argument);
+  }
+  SUBCASE("negative window") {
+    cfg.redemption_window_days = -1.0;
+    CHECK_THROWS_AS(validate(cfg), std::invalid_argument);
+  }
+}
