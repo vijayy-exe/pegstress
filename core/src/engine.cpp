@@ -40,6 +40,10 @@ void validate(const SimConfig& cfg) {
         "excitation must be below decay, otherwise the Hawkes branching ratio "
         "reaches one and the process explodes");
   if (cfg.size.sigma < 0.0) throw std::invalid_argument("size sigma must not be negative");
+  for (double value : cfg.size.empirical) {
+    if (!(value > 0.0))
+      throw std::invalid_argument("every empirical redemption size must be positive");
+  }
   if (cfg.buckets.empty()) throw std::invalid_argument("the reserve has no buckets");
 }
 

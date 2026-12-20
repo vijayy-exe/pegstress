@@ -52,8 +52,15 @@ The expected count of a Hawkes process started with no history is
 which follows from the intensity's own differential equation. The simulated
 mean is checked against it at several parameter settings.
 
-Each arrival carries a size drawn from a lognormal distribution. Cumulative
-demand is capped at the circulation, since nobody can redeem more than exists.
+Each arrival carries a size. Sizes are lognormal by default. A scenario may
+instead name a file of observed redemption sizes, one positive number a line, in
+which case sizes are drawn from that file uniformly with replacement and the
+file is the distribution. No smoothing and no tail fitting: a size that is not
+in the file cannot be drawn, so a file of a few hundred observations will not
+produce a redemption larger than its largest entry.
+
+Cumulative demand is capped at the circulation, since nobody can redeem more
+than exists.
 
 ## The reserve and liquidation
 
@@ -134,7 +141,9 @@ Property tested over generated parameters rather than fixed examples:
   do not recover.
 - Liquidation policy is fixed at cheapest first. A real treasury weighs cost
   against urgency.
-- Sizes are lognormal by assumption. Empirical sizes are not implemented.
+- Sizes are lognormal unless a scenario supplies observed sizes, and an
+  empirical file is resampled with no smoothing, so it cannot produce a size
+  larger than its largest observation.
 - Calibration is not done. Every number in the shipped scenarios is a
   placeholder chosen to make the scenario behave, not an estimate from any
   issuer's disclosures.

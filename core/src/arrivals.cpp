@@ -4,6 +4,16 @@
 #include <stdexcept>
 
 namespace pegstress {
+namespace {
+
+double draw_size(const SimConfig& cfg, Rng& rng) {
+  if (!cfg.size.empirical.empty()) {
+    return cfg.size.empirical[rng.index(cfg.size.empirical.size())];
+  }
+  return rng.lognormal(cfg.size.mu, cfg.size.sigma);
+}
+
+}  // namespace
 
 std::vector<Arrival> generate_poisson(const SimConfig& cfg, Rng& rng) {
   std::vector<Arrival> out;
@@ -13,7 +23,7 @@ std::vector<Arrival> generate_poisson(const SimConfig& cfg, Rng& rng) {
   while (true) {
     t += rng.exponential(rate);
     if (t >= cfg.horizon_days) break;
-    out.push_back(Arrival{t, rng.lognormal(cfg.size.mu, cfg.size.sigma)});
+    out.push_back(Arrival{t, draw_size(cfg, rng)});
   }
   return out;
 }
@@ -42,7 +52,7 @@ std::vector<Arrival> generate_hawkes(const SimConfig& cfg, Rng& rng) {
     excitation *= std::exp(-beta * wait);
     const double intensity = mu + excitation;
     if (rng.uniform() * bound <= intensity) {
-      out.push_back(Arrival{t, rng.lognormal(cfg.size.mu, cfg.size.sigma)});
+      out.push_back(Arrival{t, draw_size(cfg, rng)});
       excitation += alpha;
     }
   }

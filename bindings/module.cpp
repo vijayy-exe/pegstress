@@ -104,10 +104,14 @@ PYBIND11_MODULE(_core, m) {
       .def_readwrite("impact_k", &Bucket::impact_k);
 
   py::class_<SizeDist>(m, "SizeDist")
-      .def(py::init([](double mu, double sigma) { return SizeDist{mu, sigma}; }),
-           py::arg("mu") = 0.0, py::arg("sigma") = 1.0)
+      .def(py::init([](double mu, double sigma, std::vector<double> empirical) {
+             return SizeDist{mu, sigma, std::move(empirical)};
+           }),
+           py::arg("mu") = 0.0, py::arg("sigma") = 1.0,
+           py::arg("empirical") = std::vector<double>{})
       .def_readwrite("mu", &SizeDist::mu)
-      .def_readwrite("sigma", &SizeDist::sigma);
+      .def_readwrite("sigma", &SizeDist::sigma)
+      .def_readwrite("empirical", &SizeDist::empirical);
 
   py::class_<ArrivalParams>(m, "ArrivalParams")
       .def(py::init([](double baseline_intensity, double excitation, double decay) {

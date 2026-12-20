@@ -52,16 +52,17 @@ compiled module in site packages, where the `pegstress/` directory in the source
 tree shadows it, and the tests then fail to import `pegstress._core`. Run them
 from a clean checkout or an editable install.
 
-Verified from a clean clone on 21 Dec 2026: `pip install -e ".[dev]"`, 98 Python
-tests passing, 21 C++ test cases passing, and `pegstress run scenarios/base.yaml`
-writing a report.
+Verified from a clean clone on 21 Dec 2026: `pip install -e ".[dev]"`, 104
+Python tests passing, 23 C++ test cases passing, and
+`pegstress run scenarios/base.yaml` writing a report.
 
 ## The model in one paragraph
 
 Redemptions arrive as a self exciting Hawkes process with an exponential
 kernel, so that redemptions beget redemptions and runs cluster; a Poisson
 baseline is available for comparison and the Hawkes process reduces to it when
-excitation is zero. Each arrival carries a lognormal size. The reserve is a set
+excitation is zero. Each arrival carries a lognormal size, or a size resampled
+from a file of observed redemptions if the scenario names one. The reserve is a set
 of buckets with haircuts, settlement lags and square root or linear price
 impact. Cash pays first and assets are then sold cheapest first, with proceeds
 arriving after each bucket's lag. A request unpaid past the redemption window is
@@ -122,7 +123,8 @@ Arrivals are exogenous, so the model cannot produce a run that starts because
 the reserve is visibly thin. There is one issuer and no contagion. There are no
 inflows, so published yields are reported for context and do not reach any
 result. Price impact is static and prices do not recover. Liquidation is
-cheapest first, which no real treasury is. Sizes are lognormal by assumption.
+cheapest first, which no real treasury is. Sizes are lognormal unless a file
+of observed sizes is supplied, and such a file is resampled without smoothing.
 Nothing is calibrated to any issuer. Full list in `docs/model.md`.
 
 ## Data and attribution

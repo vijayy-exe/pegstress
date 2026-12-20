@@ -135,8 +135,71 @@ def test_a_fractional_lag_is_refused():
 def test_an_unimplemented_size_distribution_is_refused():
     raw = tweak()
     raw["redemptions"]["size"] = {"dist": "pareto", "mu": 1.0, "sigma": 1.0}
-    with pytest.raises(ConfigError, match="only lognormal"):
+    with pytest.raises(ConfigError, match="lognormal or empirical"):
         parse_scenario(raw)
+
+
+def test_an_empirical_size_file_is_read_and_resampled(tmp_path):
+    sizes = tmp_path / "sizes.csv"
+    sizes.write_text("amount\n1000\n2500\n# a comment\n\n4000\n")
+    scenario_file = tmp_path / "s.yaml"
+    raw = tweak()
+    raw["redemptions"]["size"] = {"dist": "empirical", "file": "sizes.csv"}
+    scenario_file.write_text(yaml.safe_dump(raw))
+
+    scenario = load_scenario(scenario_file)
+    assert scenario.size_dist == "empirical"
+    assert scenario.size_samples == (1000.0, 2500.0, 4000.0)
+    assert list(scenario.to_core().size.empirical) == [1000.0, 2500.0, 4000.0]
+
+    assumptions = scenario.assumptions()
+    assert assumptions["redemptions.size_file"] == "sizes.csv"
+    assert assumptions["redemptions.size_samples"] == 3
+    assert assumptions["redemptions.size_mu"] is None
+
+
+def test_an_empirical_scenario_only_draws_sizes_that_are_in_the_file(tmp_path):
+    from pegstress import _core as core
+
+    sizes = tmp_path / "sizes.csv"
+    sizes.write_text("1000\n2000\n")
+    scenario_file = tmp_path / "s.yaml"
+    raw = tweak()
+    raw["redemptions"]["size"] = {"dist": "empirical", "file": "sizes.csv"}
+    scenario_file.write_text(yaml.safe_dump(raw))
+
+    cfg = load_scenario(scenario_file).to_core()
+    drawn = {a.size for a in core.sample_arrivals(cfg, 0)}
+    assert drawn
+    assert drawn <= {1000.0, 2000.0}
+
+
+@pytest.mark.parametrize(
+    "contents,fragment",
+    [
+        ("", "holds no sizes"),
+        ("1000\nnot a number\n", "is not a number"),
+        ("1000\n-5\n", "must be positive"),
+    ],
+)
+def test_a_bad_size_file_is_refused(tmp_path, contents, fragment):
+    sizes = tmp_path / "sizes.csv"
+    sizes.write_text(contents)
+    scenario_file = tmp_path / "s.yaml"
+    raw = tweak()
+    raw["redemptions"]["size"] = {"dist": "empirical", "file": "sizes.csv"}
+    scenario_file.write_text(yaml.safe_dump(raw))
+    with pytest.raises(ConfigError, match=fragment):
+        load_scenario(scenario_file)
+
+
+def test_a_missing_size_file_says_so(tmp_path):
+    scenario_file = tmp_path / "s.yaml"
+    raw = tweak()
+    raw["redemptions"]["size"] = {"dist": "empirical", "file": "absent.csv"}
+    scenario_file.write_text(yaml.safe_dump(raw))
+    with pytest.raises(ConfigError, match="no such file"):
+        load_scenario(scenario_file)
 
 
 def test_a_missing_file_says_so():

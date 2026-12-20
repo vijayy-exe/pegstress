@@ -47,6 +47,7 @@ class RefConfig:
     impact: str  # "sqrt" or "linear"
     seed: int
     paths: int
+    size_empirical: tuple[float, ...] = ()
 
 
 def from_core(cfg, paths: int | None = None) -> RefConfig:
@@ -65,6 +66,7 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
         decay=cfg.arrivals.decay,
         size_mu=cfg.size.mu,
         size_sigma=cfg.size.sigma,
+        size_empirical=tuple(cfg.size.empirical),
         buckets=[
             RefBucket(b.name, b.notional, b.haircut, b.lag_days, b.impact_k)
             for b in cfg.buckets
@@ -164,11 +166,14 @@ def _size_sale(cfg: RefConfig, bucket: RefBucket, remaining: float, target: floa
 def run_path(cfg: RefConfig, path_index: int) -> dict:
     rng = np.random.default_rng([cfg.seed, path_index])
     times = _arrival_times(cfg, rng)
-    sizes = (
-        rng.lognormal(cfg.size_mu, cfg.size_sigma, size=times.size)
-        if times.size
-        else np.zeros(0)
-    )
+    if times.size == 0:
+        sizes = np.zeros(0)
+    elif cfg.size_empirical:
+        # Resampled uniformly with replacement, as the core does.
+        table = np.asarray(cfg.size_empirical, dtype=float)
+        sizes = table[rng.integers(0, table.size, size=times.size)]
+    else:
+        sizes = rng.lognormal(cfg.size_mu, cfg.size_sigma, size=times.size)
 
     remaining = [b.notional for b in cfg.buckets]
     pending: list[tuple[float, float]] = []  # amount, settles at

@@ -103,6 +103,7 @@ class Scenario:
     baseline_intensity: float
     excitation: float
     decay: float
+    size_dist: str
     size_mu: float
     size_sigma: float
     paths: int
@@ -110,6 +111,8 @@ class Scenario:
     step_days: float
     seed: int
     impact: str
+    size_file: str | None = None
+    size_samples: tuple[float, ...] = ()
     source: Path | None = None
     notes: tuple[str, ...] = field(default_factory=tuple)
     sweep: dict[str, list] = field(default_factory=dict)
@@ -135,7 +138,11 @@ class Scenario:
             excitation=self.excitation,
             decay=self.decay,
         )
-        cfg.size = core.SizeDist(mu=self.size_mu, sigma=self.size_sigma)
+        cfg.size = core.SizeDist(
+            mu=self.size_mu,
+            sigma=self.size_sigma,
+            empirical=list(self.size_samples),
+        )
         cfg.buckets = [
             core.Bucket(
                 b.name,
@@ -175,9 +182,16 @@ class Scenario:
             "redemptions.branching_ratio": (
                 self.excitation / self.decay if self.arrival_model == "hawkes" else 0.0
             ),
-            "redemptions.size_dist": "lognormal",
-            "redemptions.size_mu": self.size_mu,
-            "redemptions.size_sigma": self.size_sigma,
+            "redemptions.size_dist": self.size_dist,
+            "redemptions.size_mu": self.size_mu if self.size_dist == "lognormal" else None,
+            "redemptions.size_sigma": (
+                self.size_sigma if self.size_dist == "lognormal" else None
+            ),
+            "redemptions.size_file": self.size_file,
+            "redemptions.size_samples": len(self.size_samples) or None,
+            "redemptions.size_sample_mean": (
+                sum(self.size_samples) / len(self.size_samples) if self.size_samples else None
+            ),
             "simulation.paths": self.paths,
             "simulation.horizon_days": self.horizon_days,
             "simulation.step_days": self.step_days,
@@ -201,6 +215,39 @@ _TOP_LEVEL = {"meta", "regulatory", "issuer", "reserve", "redemptions", "simulat
 _BUCKET_KEYS = {
     "name", "class", "weight", "haircut", "lag_days", "impact_k", "yield_pa", "yield_source",
 }
+
+
+def read_sizes(path: str | Path) -> tuple[float, ...]:
+    """Read an empirical redemption size file: one positive number a line.
+
+    Blank lines and lines beginning with a hash are ignored, and a single non
+    numeric first line is taken as a header. Sizes are resampled uniformly with
+    replacement during simulation, so the file is the distribution.
+    """
+    source = Path(path)
+    if not source.exists():
+        _fail("redemptions.size.file", f"{source}: no such file")
+    values: list[float] = []
+    for number, line in enumerate(source.read_text().splitlines(), start=1):
+        text = line.strip()
+        if not text or text.startswith("#"):
+            continue
+        try:
+            value = float(text.split(",")[0])
+        except ValueError:
+            if number == 1 and not values:
+                continue  # a header line
+            _fail("redemptions.size.file", f"{source} line {number}: {text!r} is not a number")
+        else:
+            if value <= 0.0:
+                _fail(
+                    "redemptions.size.file",
+                    f"{source} line {number}: sizes must be positive, found {value}",
+                )
+            values.append(value)
+    if not values:
+        _fail("redemptions.size.file", f"{source}: holds no sizes")
+    return tuple(values)
 
 
 def parse_sweep(raw: Any) -> dict[str, list]:
@@ -316,15 +363,27 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         )
 
     size = redemptions["size"]
-    _reject_unknown(size, "redemptions.size", {"dist", "mu", "sigma"})
-    _require(size, "redemptions.size", ["dist", "mu", "sigma"])
-    if size["dist"] != "lognormal":
+    _reject_unknown(size, "redemptions.size", {"dist", "mu", "sigma", "file"})
+    _require(size, "redemptions.size", ["dist"])
+    size_dist = size["dist"]
+    if size_dist not in {"lognormal", "empirical"}:
         _fail(
             "redemptions.size.dist",
-            f"only lognormal is implemented, found {size['dist']!r}",
+            f"must be lognormal or empirical, found {size_dist!r}",
         )
-    size_mu = _number(size, "redemptions.size", "mu")
-    size_sigma = _number(size, "redemptions.size", "sigma", minimum=0.0)
+    size_file = None
+    size_samples: tuple[float, ...] = ()
+    if size_dist == "lognormal":
+        _require(size, "redemptions.size", ["mu", "sigma"])
+        size_mu = _number(size, "redemptions.size", "mu")
+        size_sigma = _number(size, "redemptions.size", "sigma", minimum=0.0)
+    else:
+        _require(size, "redemptions.size", ["file"])
+        size_mu, size_sigma = 0.0, 1.0
+        size_file = str(size["file"])
+        # Relative to the scenario file, so a scenario can be run from anywhere.
+        base = source.parent if source else Path.cwd()
+        size_samples = read_sizes(base / size_file)
 
     simulation = raw["simulation"]
     _reject_unknown(simulation, "simulation", {"paths", "horizon_days", "step_days", "seed", "impact"})
@@ -359,8 +418,11 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         baseline_intensity=baseline,
         excitation=excitation,
         decay=decay,
+        size_dist=size_dist,
         size_mu=size_mu,
         size_sigma=size_sigma,
+        size_file=size_file,
+        size_samples=size_samples,
         paths=paths,
         horizon_days=horizon,
         step_days=step,

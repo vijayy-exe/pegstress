@@ -19,11 +19,13 @@ struct Bucket {
   double impact_k = 0.0;   // price impact coefficient
 };
 
-// Lognormal redemption sizes. An empirical distribution is read in Python and
-// passed through as a sampled table, so the core only needs this one form.
+// Redemption sizes. Lognormal by default. If empirical is not empty, sizes are
+// drawn from it instead, uniformly with replacement, and mu and sigma are
+// ignored. Reading the file is Python's job; the core only resamples the table.
 struct SizeDist {
   double mu = 0.0;
   double sigma = 1.0;
+  std::vector<double> empirical;
 };
 
 // Hawkes intensity: lambda(t) = baseline + sum over past arrivals of

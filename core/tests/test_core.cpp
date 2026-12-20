@@ -199,6 +199,46 @@ TEST_CASE("validate refuses a Hawkes process that explodes") {
   CHECK_NOTHROW(validate(cfg));
 }
 
+TEST_CASE("empirical sizes are resampled from the table only") {
+  SimConfig cfg = single_bucket_config();
+  cfg.size.empirical = {100.0, 250.0, 900.0};
+  Rng rng = rng_for_path(cfg.seed, 0);
+  const std::vector<Arrival> arrivals = generate_poisson(cfg, rng);
+  REQUIRE(!arrivals.empty());
+  int counts[3] = {0, 0, 0};
+  for (const Arrival& a : arrivals) {
+    const bool known = a.size == 100.0 || a.size == 250.0 || a.size == 900.0;
+    CHECK(known);
+    if (a.size == 100.0) ++counts[0];
+    if (a.size == 250.0) ++counts[1];
+    if (a.size == 900.0) ++counts[2];
+  }
+  // Over enough arrivals every entry should come up, since the table is drawn
+  // uniformly with replacement.
+  SimConfig longer = cfg;
+  longer.horizon_days = 2000.0;
+  Rng rng2 = rng_for_path(cfg.seed, 1);
+  int seen[3] = {0, 0, 0};
+  for (const Arrival& a : generate_poisson(longer, rng2)) {
+    if (a.size == 100.0) ++seen[0];
+    if (a.size == 250.0) ++seen[1];
+    if (a.size == 900.0) ++seen[2];
+  }
+  CHECK(seen[0] > 0);
+  CHECK(seen[1] > 0);
+  CHECK(seen[2] > 0);
+}
+
+TEST_CASE("validate refuses an empirical size that is not positive") {
+  SimConfig cfg = single_bucket_config();
+  cfg.size.empirical = {100.0, 0.0};
+  CHECK_THROWS_AS(validate(cfg), std::invalid_argument);
+  cfg.size.empirical = {100.0, -1.0};
+  CHECK_THROWS_AS(validate(cfg), std::invalid_argument);
+  cfg.size.empirical = {100.0, 1.0};
+  CHECK_NOTHROW(validate(cfg));
+}
+
 TEST_CASE("cash liquidates whole with no cost") {
   Waterfall w({Bucket{"cash", 1000.0, 0.0, 0, 0.0}}, ImpactModel::SquareRoot);
   const double raised = w.raise(400.0, 0.0);

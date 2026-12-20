@@ -6,6 +6,7 @@
 // every draw taken from it are written out here.
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 namespace pegstress {
@@ -62,6 +63,13 @@ class Rng {
 
   double lognormal(double mu, double sigma) {
     return std::exp(mu + sigma * normal());
+  }
+
+  // Uniform index in [0, n). Taken from the open unit interval rather than by
+  // a modulo of the raw word, which would bias the low indices.
+  std::size_t index(std::size_t n) {
+    const std::size_t i = static_cast<std::size_t>(uniform() * static_cast<double>(n));
+    return i < n ? i : n - 1;
   }
 
  private:
