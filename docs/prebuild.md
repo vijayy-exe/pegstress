@@ -10,8 +10,9 @@ Summary:
   including one repository that is a close match. Detail and decision below.
 - Gate 2: **pass, unchanged.** The MAS rule set is still a consultation draft.
   No enactment date found as of 20 Dec 2026.
-- Gate 3: **partial.** The MAS API Gateway did not respond. The data.gov.sg API
-  responded without credentials. Licence terms confirmed.
+- Gate 3: **pass, after a retry on 21 Dec 2026.** The MAS API Gateway never
+  responded. The data.gov.sg fallback does, and one dataset there carries SGS
+  yields, the Treasury bill yield and SORA. Licence terms confirmed.
 - Gate 4: **fail.** Run 21 Dec 2026, once project 1 was built. The premise of
   the second project is gone. Detail at the end of this file.
 
@@ -155,9 +156,24 @@ ignored, since results were unrelated to the search terms, and
 `/v2/public/api/search` returned 404. So the API is reachable but dataset
 discovery through it is not yet solved.
 
-Consequence: the fallback is live but has not been proven to serve yield data.
-This blocks nothing before week 4. It must be resolved then, and the retrieval
-date recorded with the cached file.
+Resolved on 21 Dec 2026. Two things were wrong with the attempt above. The API
+returns 403 to a request that sends no User Agent header, which is also the
+likeliest explanation for the blanket 403s PREBUILD_CHECKS.md records against
+the novelty research. And the `query` parameter really is ignored, with no
+working search endpoint, so the dataset index was paged in full: 563 pages,
+5,623 datasets.
+
+One dataset carries everything the gate asked for:
+`d_5fe5a4bb4a1ecc4d8a56a095832e2b24`, "Current Banks Interest Rates (End Of
+Period), Monthly", published by the Singapore Department of Statistics, which
+names MAS as its source and SingStat table M700071 as the table it was adapted
+from. It holds SGS bond yields at 2, 5, 10, 15 and 20 years, the 1 year
+Treasury bill yield, SORA, and 3 month compounded SORA, monthly from 1988 to
+November 2026. The old CKAN style endpoint at
+`https://data.gov.sg/api/action/datastore_search` serves it.
+
+`pegstress fetch-data` caches it under `data/cache/` with the retrieval date and
+the licence attribution, and every report prints both.
 
 ### Licence
 
