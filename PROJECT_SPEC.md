@@ -2,7 +2,9 @@
 
 Working name: `pegstress` (check the name is free on PyPI before using it)
 
-Status: spec dated 18 Dec 2026. Not started. Gated on PREBUILD_CHECKS.md.
+Status: spec dated 18 Dec 2026. Weeks 1 to 5 built as of 21 Dec 2026. Gate 1
+failed; see docs/prebuild.md and the decision of 20 Dec 2026 in
+docs/decisions.md. The claim below is reduced accordingly.
 
 ## What this is
 
@@ -199,11 +201,19 @@ A short write up explaining the model and its limits.
 
 ## Claims
 
-Defensible, once gate 1 passes:
+Gate 1 did not pass. `mlassst/stablecoin-depeg-risk` already models Hawkes
+redemptions against tranched reserves with haircuts, price impact and settlement
+lags under a regulatory reserve rule, so the model here is not new. What is
+left to claim is the implementation:
 
-> An open simulator of stablecoin reserve adequacy under clustered redemption
-> runs, parameterised on MAS's September 2026 consultation draft, with a C++
-> Monte Carlo core and a numpy reference implementation for cross checking.
+> A C++17 Monte Carlo implementation of a stablecoin redemption run model, with
+> a numpy reference implementation it is cross checked against within Monte
+> Carlo error, property tested invariants, strict YAML scenario validation with
+> parameter sweeps, and parameters taken from MAS's September 2026 consultation
+> draft. Overlapping public work is cited in the README.
+
+Say the overlap before anyone finds it. A reviewer who discovers the prior art
+in an unlabelled project will discount everything else in it.
 
 Never claim:
 

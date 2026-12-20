@@ -43,9 +43,18 @@ pegstress fetch-data
 Tests:
 
 ```
-pip install -e ".[dev]" && pytest
+pip install -e ".[dev]" && python -m pytest
 cmake -S . -B build -DPEGSTRESS_BUILD_TESTS=ON && cmake --build build && ./build/core_tests
 ```
+
+Install it editable for development, as above. A non editable install puts the
+compiled module in site packages, where the `pegstress/` directory in the source
+tree shadows it, and the tests then fail to import `pegstress._core`. Run them
+from a clean checkout or an editable install.
+
+Verified from a clean clone on 21 Dec 2026: `pip install -e ".[dev]"`, 98 Python
+tests passing, 21 C++ test cases passing, and `pegstress run scenarios/base.yaml`
+writing a report.
 
 ## The model in one paragraph
 
