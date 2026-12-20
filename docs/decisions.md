@@ -51,6 +51,28 @@ hide it. Settlement, payment and breach checks happen on a daily grid, because
 lags and the regulatory window are quoted in days. Step length is a parameter
 so the grid can be made finer.
 
+## 21 Dec 2026: yields come from data.gov.sg, and are context rather than input
+
+Gate 3 wanted SGS yields, MAS bill yields and SORA from the MAS API Gateway. The
+Gateway served a maintenance page on every attempt on 20 and 21 Dec 2026, so the
+fallback named in PREBUILD_CHECKS.md is used: dataset
+`d_5fe5a4bb4a1ecc4d8a56a095832e2b24` on data.gov.sg, published by the Singapore
+Department of Statistics, which names MAS as its source. It carries SGS bond
+yields at two, five, ten, fifteen and twenty years, the one year Treasury bill
+yield, SORA and three month compounded SORA. The cache records the retrieval
+date and the licence attribution, which the report prints.
+
+Worth recording for whoever reads PREBUILD_CHECKS.md next: that document says
+every novelty API call returned HTTP 403. The data.gov.sg API returns 403 to a
+request that sends no User Agent header. The 403s were probably the client, not
+the service.
+
+The second half of this decision: published yields do not feed the simulation.
+The model has no inflows, so no yield can change any figure, and the report says
+so rather than listing yields where a reader would assume they were inputs.
+Accruing yield would contradict the invariant that reserve assets never rise and
+would be a change to the model the spec describes, not a detail.
+
 ## 21 Dec 2026: the shipped scenarios assume a five day redemption window
 
 The consultation draft says MAS will specify the redemption window and does not
