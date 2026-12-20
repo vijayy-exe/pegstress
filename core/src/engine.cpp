@@ -43,15 +43,16 @@ void validate(const SimConfig& cfg) {
   if (cfg.buckets.empty()) throw std::invalid_argument("the reserve has no buckets");
 }
 
-PathResult run_path(const SimConfig& cfg, std::uint64_t path_index) {
-  validate(cfg);
+namespace {
 
+PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) {
   Rng rng = rng_for_path(cfg.seed, path_index);
   const std::vector<Arrival> arrivals = generate_arrivals(cfg, rng);
 
   Waterfall reserve(cfg.buckets, cfg.impact);
   std::deque<Request> queue;
-  PathResult result;
+  PathTrace trace;
+  PathResult& result = trace.result;
   result.arrivals = arrivals.size();
 
   std::size_t next_arrival = 0;
@@ -122,20 +123,47 @@ PathResult run_path(const SimConfig& cfg, std::uint64_t path_index) {
         }
       }
     }
+
+    if (record) {
+      StepRecord rec;
+      rec.time = now;
+      rec.cash = reserve.cash();
+      rec.unsettled = reserve.unsettled();
+      rec.face_remaining = reserve.face_remaining();
+      rec.outstanding = unmet;
+      rec.paid_cumulative = result.total_paid;
+      rec.liabilities = cfg.circulation - result.total_paid;
+      rec.par_coverage =
+          rec.liabilities > kEps ? reserve.assets_at_book() / rec.liabilities : 1.0;
+      rec.liquidation_cost_cumulative = reserve.liquidation_cost();
+      trace.steps.push_back(rec);
+    }
   }
 
   const double liabilities = cfg.circulation - result.total_paid;
   result.terminal_par_coverage =
       liabilities > kEps ? reserve.assets_at_book() / liabilities : 1.0;
   result.liquidation_cost = reserve.liquidation_cost();
-  return result;
+  return trace;
+}
+
+}  // namespace
+
+PathResult run_path(const SimConfig& cfg, std::uint64_t path_index) {
+  validate(cfg);
+  return simulate(cfg, path_index, false).result;
+}
+
+PathTrace run_path_traced(const SimConfig& cfg, std::uint64_t path_index) {
+  validate(cfg);
+  return simulate(cfg, path_index, true);
 }
 
 std::vector<PathResult> run_paths(const SimConfig& cfg) {
   validate(cfg);
   std::vector<PathResult> out;
   out.reserve(cfg.paths);
-  for (std::uint64_t i = 0; i < cfg.paths; ++i) out.push_back(run_path(cfg, i));
+  for (std::uint64_t i = 0; i < cfg.paths; ++i) out.push_back(simulate(cfg, i, false).result);
   return out;
 }
 

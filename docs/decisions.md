@@ -51,6 +51,32 @@ hide it. Settlement, payment and breach checks happen on a daily grid, because
 lags and the regulatory window are quoted in days. Step length is a parameter
 so the grid can be made finer.
 
+## 21 Dec 2026: one invariant from the spec is restated, because it is false
+
+PROJECT_SPEC.md lists as an invariant that par coverage is monotonically non
+increasing in the absence of inflows. With coverage measured as assets over
+outstanding liabilities, that is not true above one. Paying a redemption at par
+takes the same amount off both sides, and for assets A, liabilities L and a
+payment x, (A - x) / (L - x) is greater than A / L exactly when A is greater
+than L. An issuer holding 110 against 100 that pays 50 moves from 1.10 to 1.20.
+
+Options were to measure coverage against the opening circulation instead, which
+makes the invariant hold because assets only fall, or to keep the economically
+meaningful ratio and restate the invariant.
+
+Chosen: keep assets over outstanding liabilities, because that is the number
+that answers whether the remaining float can be met, and test the two true
+statements instead:
+
+- reserve assets at book never rise, there being no inflows in this model
+- coverage never rises while it is at or below one, which is the regime a
+  breach can happen in
+
+A third, stronger property is tested alongside them: cash, proceeds in flight,
+unsold face value, cumulative payouts and cumulative liquidation cost always sum
+to the opening reserve. That is the strict form of the spec's rule that payouts
+cannot exceed what was liquidated plus the starting cash.
+
 ## 21 Dec 2026: cumulative demand is capped at the circulation
 
 The arrival process does not know how many tokens are left outstanding, so on a

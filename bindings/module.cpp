@@ -144,12 +144,29 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("arrivals", &PathResult::arrivals)
       .def_readonly("arrivals_admitted", &PathResult::arrivals_admitted);
 
+  py::class_<StepRecord>(m, "StepRecord")
+      .def_readonly("time", &StepRecord::time)
+      .def_readonly("cash", &StepRecord::cash)
+      .def_readonly("unsettled", &StepRecord::unsettled)
+      .def_readonly("face_remaining", &StepRecord::face_remaining)
+      .def_readonly("outstanding", &StepRecord::outstanding)
+      .def_readonly("paid_cumulative", &StepRecord::paid_cumulative)
+      .def_readonly("liabilities", &StepRecord::liabilities)
+      .def_readonly("par_coverage", &StepRecord::par_coverage)
+      .def_readonly("liquidation_cost_cumulative",
+                    &StepRecord::liquidation_cost_cumulative);
+
+  py::class_<PathTrace>(m, "PathTrace")
+      .def_readonly("result", &PathTrace::result)
+      .def_readonly("steps", &PathTrace::steps);
+
   py::class_<Arrival>(m, "Arrival")
       .def_readonly("time", &Arrival::time)
       .def_readonly("size", &Arrival::size);
 
   m.def("validate", &validate, py::arg("config"));
   m.def("run_path", &run_path, py::arg("config"), py::arg("path_index"));
+  m.def("run_path_traced", &run_path_traced, py::arg("config"), py::arg("path_index"));
   m.def("run_paths", &run_paths, py::arg("config"));
   m.def("run_paths_arrays", &run_paths_arrays, py::arg("config"));
 

@@ -62,4 +62,24 @@ struct PathResult {
   std::uint64_t arrivals_admitted = 0;   // events after capping demand at circulation
 };
 
+// The state of one path at the end of one step. Recorded only when a trace is
+// asked for, because the invariant tests and the report need to see inside a
+// path, and a Monte Carlo run of a hundred thousand paths must not pay for it.
+struct StepRecord {
+  double time = 0.0;
+  double cash = 0.0;
+  double unsettled = 0.0;          // sold, not yet settled
+  double face_remaining = 0.0;     // unsold face value
+  double outstanding = 0.0;        // unpaid redemption demand
+  double paid_cumulative = 0.0;
+  double liabilities = 0.0;        // circulation less what has been paid
+  double par_coverage = 0.0;
+  double liquidation_cost_cumulative = 0.0;
+};
+
+struct PathTrace {
+  PathResult result;
+  std::vector<StepRecord> steps;
+};
+
 }  // namespace pegstress

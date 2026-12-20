@@ -12,6 +12,9 @@ namespace pegstress {
 // order.
 PathResult run_path(const SimConfig& cfg, std::uint64_t path_index);
 
+// The same path, with its per step state recorded.
+PathTrace run_path_traced(const SimConfig& cfg, std::uint64_t path_index);
+
 // Run cfg.paths paths, indexed from zero.
 std::vector<PathResult> run_paths(const SimConfig& cfg);
 

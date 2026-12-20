@@ -1,5 +1,6 @@
 #include "pegstress/arrivals.hpp"
 
+#include <cmath>
 #include <stdexcept>
 
 namespace pegstress {
@@ -17,13 +18,43 @@ std::vector<Arrival> generate_poisson(const SimConfig& cfg, Rng& rng) {
   return out;
 }
 
+std::vector<Arrival> generate_hawkes(const SimConfig& cfg, Rng& rng) {
+  std::vector<Arrival> out;
+  const double mu = cfg.arrivals.baseline_intensity;
+  const double alpha = cfg.arrivals.excitation;
+  const double beta = cfg.arrivals.decay;
+  if (mu <= 0.0 && alpha <= 0.0) return out;
+
+  // excitation carries the sum of alpha * exp(-beta * elapsed) over past
+  // arrivals. Because the kernel is exponential, it can be decayed forward
+  // instead of recomputed, so the loop stays linear in the number of events.
+  double t = 0.0;
+  double excitation = 0.0;
+  while (true) {
+    // The intensity only falls between arrivals, so its value now bounds it
+    // over the whole wait. That is what makes thinning valid here.
+    const double bound = mu + excitation;
+    if (bound <= 0.0) break;
+    const double wait = rng.exponential(bound);
+    t += wait;
+    if (t >= cfg.horizon_days) break;
+
+    excitation *= std::exp(-beta * wait);
+    const double intensity = mu + excitation;
+    if (rng.uniform() * bound <= intensity) {
+      out.push_back(Arrival{t, rng.lognormal(cfg.size.mu, cfg.size.sigma)});
+      excitation += alpha;
+    }
+  }
+  return out;
+}
+
 std::vector<Arrival> generate_arrivals(const SimConfig& cfg, Rng& rng) {
   switch (cfg.arrival_model) {
     case ArrivalModel::Poisson:
       return generate_poisson(cfg, rng);
     case ArrivalModel::Hawkes:
-      throw std::runtime_error(
-          "the Hawkes arrival process is not implemented yet");
+      return generate_hawkes(cfg, rng);
   }
   throw std::runtime_error("unknown arrival model");
 }

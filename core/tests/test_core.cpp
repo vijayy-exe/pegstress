@@ -98,6 +98,107 @@ TEST_CASE("arrival times are sorted and inside the horizon") {
   }
 }
 
+namespace {
+
+// Expected number of events of a Hawkes process with an exponential kernel,
+// started with no history, over [0, T]. With n = excitation / decay,
+//   E[N_T] = mu T / (1 - n) - mu n (1 - exp(-decay (1 - n) T))
+//                             / (decay (1 - n)^2).
+// This follows from d/dt E[lambda_t] = decay * mu - (decay - excitation)
+// E[lambda_t] and holds only for n below one.
+double hawkes_expected_count(double mu, double alpha, double beta, double T) {
+  const double n = alpha / beta;
+  const double one_minus_n = 1.0 - n;
+  return mu * T / one_minus_n -
+         mu * n * (1.0 - std::exp(-beta * one_minus_n * T)) /
+             (beta * one_minus_n * one_minus_n);
+}
+
+double mean_hawkes_count(SimConfig cfg, int paths) {
+  double total = 0.0;
+  for (int i = 0; i < paths; ++i) {
+    Rng rng = rng_for_path(cfg.seed, static_cast<std::uint64_t>(i));
+    total += static_cast<double>(generate_hawkes(cfg, rng).size());
+  }
+  return total / paths;
+}
+
+}  // namespace
+
+TEST_CASE("with no excitation the Hawkes process is the Poisson baseline") {
+  SimConfig cfg = single_bucket_config();
+  cfg.arrival_model = ArrivalModel::Hawkes;
+  cfg.arrivals = ArrivalParams{3.0, 0.0, 1.0};
+  cfg.horizon_days = 10.0;
+  const double mean = mean_hawkes_count(cfg, 4000);
+  CHECK(mean == doctest::Approx(30.0).epsilon(0.03));
+  CHECK(mean == doctest::Approx(hawkes_expected_count(3.0, 0.0, 1.0, 10.0)).epsilon(0.03));
+}
+
+TEST_CASE("Hawkes event counts match the analytic mean") {
+  SimConfig cfg = single_bucket_config();
+  cfg.arrival_model = ArrivalModel::Hawkes;
+  cfg.horizon_days = 20.0;
+
+  SUBCASE("moderate excitation") {
+    cfg.arrivals = ArrivalParams{1.0, 0.5, 1.0};
+    const double expected = hawkes_expected_count(1.0, 0.5, 1.0, 20.0);
+    CHECK(mean_hawkes_count(cfg, 4000) == doctest::Approx(expected).epsilon(0.04));
+  }
+  SUBCASE("strong excitation and fast decay") {
+    cfg.arrivals = ArrivalParams{2.0, 1.5, 2.0};
+    const double expected = hawkes_expected_count(2.0, 1.5, 2.0, 20.0);
+    CHECK(mean_hawkes_count(cfg, 4000) == doctest::Approx(expected).epsilon(0.04));
+  }
+}
+
+TEST_CASE("excitation makes arrivals cluster") {
+  // Clustering is the reason the Hawkes process is here at all. With the same
+  // mean count, a clustered path has a larger variance of counts per day than
+  // a Poisson path, whose per day counts are independent.
+  auto count_variance = [](SimConfig cfg, int paths) {
+    double sum = 0.0, sumsq = 0.0;
+    int n = 0;
+    for (int p = 0; p < paths; ++p) {
+      Rng rng = rng_for_path(cfg.seed, static_cast<std::uint64_t>(p));
+      const std::vector<Arrival> arrivals = generate_arrivals(cfg, rng);
+      std::vector<int> per_day(static_cast<std::size_t>(cfg.horizon_days), 0);
+      for (const Arrival& a : arrivals) ++per_day[static_cast<std::size_t>(a.time)];
+      for (int c : per_day) {
+        sum += c;
+        sumsq += static_cast<double>(c) * c;
+        ++n;
+      }
+    }
+    const double mean = sum / n;
+    return sumsq / n - mean * mean;
+  };
+
+  SimConfig poisson = single_bucket_config();
+  poisson.horizon_days = 30.0;
+  poisson.arrival_model = ArrivalModel::Poisson;
+  // Matched so both processes produce the same expected count: a Hawkes
+  // process with branching ratio one half doubles its baseline.
+  poisson.arrivals = ArrivalParams{2.0, 0.0, 1.0};
+
+  SimConfig hawkes = poisson;
+  hawkes.arrival_model = ArrivalModel::Hawkes;
+  hawkes.arrivals = ArrivalParams{1.0, 0.5, 1.0};
+
+  CHECK(count_variance(hawkes, 1000) > 1.5 * count_variance(poisson, 1000));
+}
+
+TEST_CASE("validate refuses a Hawkes process that explodes") {
+  SimConfig cfg = single_bucket_config();
+  cfg.arrival_model = ArrivalModel::Hawkes;
+  cfg.arrivals = ArrivalParams{1.0, 1.0, 1.0};  // branching ratio one
+  CHECK_THROWS_AS(validate(cfg), std::invalid_argument);
+  cfg.arrivals = ArrivalParams{1.0, 2.0, 1.0};  // above one
+  CHECK_THROWS_AS(validate(cfg), std::invalid_argument);
+  cfg.arrivals = ArrivalParams{1.0, 0.99, 1.0};
+  CHECK_NOTHROW(validate(cfg));
+}
+
 TEST_CASE("cash liquidates whole with no cost") {
   Waterfall w({Bucket{"cash", 1000.0, 0.0, 0, 0.0}}, ImpactModel::SquareRoot);
   const double raised = w.raise(400.0, 0.0);

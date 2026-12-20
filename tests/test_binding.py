@@ -108,12 +108,20 @@ def test_a_breach_arriving_on_the_last_day_is_still_seen():
     assert result.time_to_first_breach <= cfg.horizon_days + cfg.redemption_window_days
 
 
-def test_the_hawkes_model_is_not_available_yet():
+def test_the_hawkes_model_runs():
     cfg = base_config()
     cfg.arrival_model = core.ArrivalModel.Hawkes
     cfg.arrivals = core.ArrivalParams(2.0, 0.5, 1.0)
-    with pytest.raises(RuntimeError, match="not implemented"):
-        core.run_path(cfg, 0)
+    result = core.run_path(cfg, 0)
+    assert result.arrivals > 0
+
+
+def test_a_hawkes_process_that_explodes_is_refused():
+    cfg = base_config()
+    cfg.arrival_model = core.ArrivalModel.Hawkes
+    cfg.arrivals = core.ArrivalParams(2.0, 1.0, 1.0)
+    with pytest.raises(ValueError, match="branching ratio"):
+        core.validate(cfg)
 
 
 @pytest.mark.parametrize(
