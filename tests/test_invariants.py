@@ -225,3 +225,53 @@ def test_more_excitation_never_means_fewer_arrivals_on_average(cfg, index):
     calm_mean = np.mean([core.run_path(calm, i).arrivals for i in range(40)])
     excited_mean = np.mean([core.run_path(excited, i).arrivals for i in range(40)])
     assert excited_mean >= calm_mean * 0.85
+
+
+# --- parallelism ------------------------------------------------------------
+
+
+def test_results_do_not_depend_on_the_worker_count():
+    """The guarantee the parallel path loop rests on.
+
+    Every path seeds its own generator from the path index rather than drawing
+    from a shared stream, and carries no state between paths, so splitting the
+    loop across workers must change the wall clock and nothing else. If this
+    ever fails, the parallelism is wrong, not the test.
+    """
+    import numpy as np
+
+    from pegstress import _core as core
+    from pegstress.config import load_scenario
+
+    scenario = load_scenario("scenarios/base.yaml")
+    baseline = None
+    for threads in (1, 2, 3, 4, 7):
+        cfg = scenario.to_core(paths=500, threads=threads)
+        arrays = core.run_paths_arrays(cfg)
+        if baseline is None:
+            baseline = {key: np.asarray(value).copy() for key, value in arrays.items()}
+            continue
+        for key, value in arrays.items():
+            produced = np.asarray(value)
+            if produced.dtype.kind == "f":
+                assert np.array_equal(baseline[key], produced, equal_nan=True), key
+            else:
+                assert np.array_equal(baseline[key], produced), key
+
+
+def test_more_workers_than_paths_is_harmless():
+    """A worker count above the path count must not spawn empty workers or drop
+    a path."""
+    from pegstress import _core as core
+    from pegstress.config import load_scenario
+
+    cfg = load_scenario("scenarios/base.yaml").to_core(paths=3, threads=16)
+    assert len(core.run_paths(cfg)) == 3
+
+
+def test_a_thread_count_of_zero_is_treated_as_serial():
+    from pegstress import _core as core
+    from pegstress.config import load_scenario
+
+    cfg = load_scenario("scenarios/base.yaml").to_core(paths=10, threads=0)
+    assert len(core.run_paths(cfg)) == 10

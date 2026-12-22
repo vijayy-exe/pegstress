@@ -165,7 +165,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readwrite("feedback", &SimConfig::feedback)
       .def_readwrite("holders", &SimConfig::holders)
       .def_readwrite("seed", &SimConfig::seed)
-      .def_readwrite("paths", &SimConfig::paths);
+      .def_readwrite("paths", &SimConfig::paths)
+      .def_readwrite("threads", &SimConfig::threads);
 
   py::class_<PathResult>(m, "PathResult")
       .def_readonly("breached", &PathResult::breached)

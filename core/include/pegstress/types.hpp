@@ -83,6 +83,12 @@ struct SimConfig {
   HolderParams holders;
   std::uint64_t seed = 0;
   std::uint64_t paths = 1;
+  // Worker threads for run_paths. One is serial. Every path has its own
+  // generator, seeded from the path index rather than drawn from a shared
+  // stream, and carries no state between paths, so a result does not depend on
+  // the thread count or on the order paths finish in. There is a test for
+  // exactly that, and if it ever fails the parallelism is wrong, not the test.
+  unsigned threads = 1;
 };
 
 struct PathResult {

@@ -70,24 +70,48 @@ a breach. `docs/model.md` gives the detail and the limits.
 
 ## Benchmarks
 
-Measured 21 Dec 2026 on an Apple M1, eight cores, macOS 26.7, CMake Release
-build, single threaded, on `scenarios/severe.yaml`. Full table and method in
-`docs/benchmarks.md`.
+Two machines, because the worker scaling was added later and measured elsewhere.
+Both tables, with the method, are in `docs/benchmarks.md`, which reports the
+hardware it ran on.
+
+Single threaded, on an Apple M1, eight cores, macOS 26.7, CMake Release, on
+`scenarios/severe.yaml`, measured 21 Dec 2026:
 
 | implementation | paths a second |
 | --- | --- |
 | C++ core | 17,673 |
 | numpy reference | 1,174 |
 
-About fifteen times faster than the reference on identical parameters, and
-within one percent of linear scaling from one thousand to one hundred thousand
-paths. The reference is written to be read rather than to be fast, so this is a
-measurement against that reference and not a claim about the fastest possible
-Python.
+Worker scaling, on a four core aarch64 Linux machine, same build and scenario,
+measured 22 Dec 2026 over forty thousand paths:
+
+| threads | paths a second | speedup | results identical |
+| --- | --- | --- | --- |
+| 1 | 16,454 | 1.00 | yes |
+| 2 | 32,191 | 1.96 | yes |
+| 4 | 61,638 | 3.75 | yes |
+
+The last column is the part that matters. Every path seeds its own generator
+from the path index and carries no state between paths, so the worker count
+changes the wall clock and nothing else. `tests/test_invariants.py` asserts that
+across one, two, three, four and seven workers.
+
+The fifteen times figure against the reference is weaker evidence. The reference
+is written to be read, and its inner loop is Python rather than vectorised
+numpy, so it is a readability baseline. A numpy implementation vectorised across
+paths is the baseline a reviewer should ask for and it does not exist yet;
+`docs/benchmarks.md` says what building it would take. Until then no claim is
+made about how this compares with well written numpy, Numba or batched tensors.
 
 The two implementations agree within four Monte Carlo standard errors across
 five parameter settings and the shipped base scenario, which is what
-`tests/test_reference_agreement.py` checks.
+`tests/test_reference_agreement.py` checks, and they agree under coverage
+feedback, depletion and a reduced direct redeemer share, which is what
+`tests/test_feedback.py` checks.
+
+The C++ tests also pass under the address sanitizer and the undefined behaviour
+sanitizer, built separately with `-DPEGSTRESS_ASAN=ON` and
+`-DPEGSTRESS_UBSAN=ON`.
 
 ## Prior art
 

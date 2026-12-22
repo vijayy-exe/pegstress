@@ -4,6 +4,8 @@
 #include <cmath>
 #include <deque>
 #include <stdexcept>
+#include <thread>
+#include <vector>
 
 #include "pegstress/arrivals.hpp"
 #include "pegstress/rng.hpp"
@@ -216,9 +218,33 @@ PathTrace run_path_traced(const SimConfig& cfg, std::uint64_t path_index) {
 
 std::vector<PathResult> run_paths(const SimConfig& cfg) {
   validate(cfg);
-  std::vector<PathResult> out;
-  out.reserve(cfg.paths);
-  for (std::uint64_t i = 0; i < cfg.paths; ++i) out.push_back(simulate(cfg, i, false).result);
+  std::vector<PathResult> out(cfg.paths);
+
+  const unsigned requested = cfg.threads == 0 ? 1u : cfg.threads;
+  const auto workers = static_cast<unsigned>(
+      std::min<std::uint64_t>(requested, std::max<std::uint64_t>(cfg.paths, 1)));
+
+  if (workers <= 1) {
+    for (std::uint64_t i = 0; i < cfg.paths; ++i) out[i] = simulate(cfg, i, false).result;
+    return out;
+  }
+
+  // Each worker takes a contiguous block and writes to its own slots, so no two
+  // threads touch the same element and no lock is needed. Writing by index
+  // rather than appending is what keeps the output order independent of which
+  // worker finishes first.
+  std::vector<std::thread> pool;
+  pool.reserve(workers);
+  const std::uint64_t block = (cfg.paths + workers - 1) / workers;
+  for (unsigned w = 0; w < workers; ++w) {
+    const std::uint64_t begin = static_cast<std::uint64_t>(w) * block;
+    if (begin >= cfg.paths) break;
+    const std::uint64_t end = std::min<std::uint64_t>(begin + block, cfg.paths);
+    pool.emplace_back([&cfg, &out, begin, end]() {
+      for (std::uint64_t i = begin; i < end; ++i) out[i] = simulate(cfg, i, false).result;
+    });
+  }
+  for (std::thread& worker : pool) worker.join();
   return out;
 }
 

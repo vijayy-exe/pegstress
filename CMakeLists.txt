@@ -16,6 +16,25 @@ add_library(pegstress_core STATIC ${PEGSTRESS_CORE_SOURCES})
 target_include_directories(pegstress_core PUBLIC core/include)
 set_property(TARGET pegstress_core PROPERTY POSITION_INDEPENDENT_CODE ON)
 
+# run_paths spreads paths across std::thread workers. Nothing else in the core
+# is concurrent.
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+find_package(Threads REQUIRED)
+target_link_libraries(pegstress_core PUBLIC Threads::Threads)
+
+# Sanitizers for the C++ tests, off by default. ASan and UBSan cannot both be
+# asked for at once here because they are set on the same target.
+option(PEGSTRESS_ASAN "Build with the address sanitizer" OFF)
+option(PEGSTRESS_UBSAN "Build with the undefined behaviour sanitizer" OFF)
+if(PEGSTRESS_ASAN)
+  target_compile_options(pegstress_core PUBLIC -fsanitize=address -fno-omit-frame-pointer -g)
+  target_link_options(pegstress_core PUBLIC -fsanitize=address)
+endif()
+if(PEGSTRESS_UBSAN)
+  target_compile_options(pegstress_core PUBLIC -fsanitize=undefined -fno-omit-frame-pointer -g)
+  target_link_options(pegstress_core PUBLIC -fsanitize=undefined)
+endif()
+
 find_package(pybind11 CONFIG REQUIRED)
 pybind11_add_module(_core bindings/module.cpp)
 target_link_libraries(_core PRIVATE pegstress_core)
