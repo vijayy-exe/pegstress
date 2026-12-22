@@ -1,5 +1,9 @@
 # pegstress
 
+**Start with [NOTE.md](NOTE.md).** It is three minutes and it carries the
+findings, the limitations and what this is not. This README is the detail.
+
+
 Unofficial simulator of stablecoin reserve adequacy under clustered redemption
 runs. A C++17 Monte Carlo core with a numpy reference implementation for cross
 checking, parameterised on the Monetary Authority of Singapore's September 2026

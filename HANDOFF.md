@@ -7,8 +7,23 @@ environment notes and gotchas still hold.
 
 ## What the second session changed
 
-Fifteen commits on top of the eleven. All tests pass: 203 Python, 23 C++ cases
-with 200,689 assertions, and the C++ tests also pass under ASan and UBSan.
+Twenty one commits on top of the eleven. All tests pass: 217 Python, 23 C++
+cases with 200,689 assertions, and the C++ tests also pass under ASan and UBSan.
+
+Since the clustering work, three more things landed and two of them went against
+this project's own design.
+
+- **Tested against a real episode.** `docs/usdc_2023.md` replays the March 2023
+  USDC outflow against Circle's reported reserve. The model matches the outcome
+  and misses the mechanism, because it has no price. `schedule_file` was added
+  so an observed run is replayed amount for amount: the real outflow peaked on
+  its second day and a front loaded decay is monotone falling by construction.
+- **The calibration was corrected.** What had been reported as clustering was
+  drift. See finding three in `NOTE.md`.
+- **The numpy baseline was built and it beats the core.** Arrival generation is
+  64 percent of a path and vectorised numpy does it 3.62 times faster. The
+  README and `docs/benchmarks.md` now say the C++ is not the fast choice and
+  state what it does earn instead.
 
 - **Phase A.** Gate 2 retried against the MAS landing page, which confirms
   consultation P015-2026, published 1 Sep 2026 and closed 16 Oct 2026. Gate 3's
@@ -30,6 +45,13 @@ with 200,689 assertions, and the C++ tests also pass under ASan and UBSan.
   attribution, so the loop closes in both directions.
 - **Gate 1b.** Run twice: once on search alone, then again after cloning and
   reading the competitor's source. See below.
+
+## Read NOTE.md first
+
+`NOTE.md` is the short account of the whole project: what it is, what it is not,
+the four findings with their files, the limitations in one place, and the
+commands that regenerate every document. Written 22 Dec 2026. If anything below
+contradicts it, it is older.
 
 ## Where this stands after the clustering work
 
@@ -154,13 +176,18 @@ float while the arrival side moves how much is redeemed at all.
 
 ## The work queue now
 
-1. **Phase E, the write up.** `docs/clustering.md`, `docs/calibration.md` and
-   `docs/findings.md` now carry the substance. What is missing is one short note
-   that puts them in order and states the limitations in one place, which is
-   what a reader should be handed first.
-2. **Intraday redemption data, if any can be reached.** The calibration's whole
+1. **Intraday redemption data, if any can be reached.** The calibration's whole
    limitation is daily resolution. Nothing else would improve this project more.
-3. **A numpy implementation vectorised across paths.** The benchmark page says
+2. **A secondary market price.** The USDC replay shows the gap plainly: the
+   episode turned on the price, not on whether the reserve was sufficient, and
+   this model has no price at all. PegGuard has one, with a required return and
+   a fear premium. This is the largest remaining modelling gap and it is the one
+   a reader of `docs/usdc_2023.md` will ask about.
+3. **A numpy implementation of the whole model vectorised across paths.** Only
+   the arrival component exists. Whether numpy beats the core end to end is
+   still unanswered, and the honest guess in `docs/benchmarks.md` is that it
+   would.
+4. **The old queue item, kept:** The benchmark page says
    what it would take: payment is first in first out, so unpaid requests are
    always a contiguous block and the queue collapses to an index and a
    remainder. Until it exists, no claim is made about how the core compares with
