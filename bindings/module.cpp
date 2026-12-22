@@ -90,22 +90,24 @@ PYBIND11_MODULE(_core, m) {
   py::class_<Bucket>(m, "Bucket")
       .def(py::init<>())
       .def(py::init([](std::string name, double notional, double haircut, int lag_days,
-                       double impact_k) {
+                       double impact_k, double reflexive) {
              Bucket b;
              b.name = std::move(name);
              b.notional = notional;
              b.haircut = haircut;
              b.lag_days = lag_days;
              b.impact_k = impact_k;
+             b.reflexive = reflexive;
              return b;
            }),
            py::arg("name") = "", py::arg("notional") = 0.0, py::arg("haircut") = 0.0,
-           py::arg("lag_days") = 0, py::arg("impact_k") = 0.0)
+           py::arg("lag_days") = 0, py::arg("impact_k") = 0.0, py::arg("reflexive") = 0.0)
       .def_readwrite("name", &Bucket::name)
       .def_readwrite("notional", &Bucket::notional)
       .def_readwrite("haircut", &Bucket::haircut)
       .def_readwrite("lag_days", &Bucket::lag_days)
-      .def_readwrite("impact_k", &Bucket::impact_k);
+      .def_readwrite("impact_k", &Bucket::impact_k)
+      .def_readwrite("reflexive", &Bucket::reflexive);
 
   py::class_<SizeDist>(m, "SizeDist")
       .def(py::init([](double mu, double sigma, std::vector<double> empirical) {

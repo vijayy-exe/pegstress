@@ -23,6 +23,7 @@ Waterfall::Waterfall(const std::vector<Bucket>& buckets, ImpactModel impact)
     if (b.haircut < 0.0 || b.haircut >= 1.0)
       throw std::invalid_argument("bucket haircut must be in [0, 1)");
     if (b.impact_k < 0.0) throw std::invalid_argument("impact_k is negative");
+    if (b.reflexive < 0.0) throw std::invalid_argument("reflexive is negative");
     if (b.lag_days < 0) throw std::invalid_argument("lag_days is negative");
     remaining_.push_back(b.notional);
   }
@@ -70,6 +71,17 @@ void Waterfall::settle_due(double now) {
   cash_ += credited;
 }
 
+void Waterfall::set_stress(double stress) {
+  stress_ = std::min(1.0, std::max(0.0, stress));
+}
+
+double Waterfall::haircut_for(std::size_t i) const {
+  const Bucket& b = buckets_[i];
+  // Capped just below one. At one the bucket raises nothing and
+  // max_useful_face would divide by a zero headroom.
+  return std::min(0.999999, b.haircut + b.reflexive * stress_);
+}
+
 double Waterfall::proceeds_for(std::size_t i, double face) const {
   const Bucket& b = buckets_[i];
   if (face <= 0.0 || b.notional <= 0.0) return 0.0;
@@ -77,7 +89,7 @@ double Waterfall::proceeds_for(std::size_t i, double face) const {
   const double impact = impact_ == ImpactModel::SquareRoot
                             ? b.impact_k * std::sqrt(fraction)
                             : b.impact_k * fraction;
-  const double unit = 1.0 - b.haircut - impact;
+  const double unit = 1.0 - haircut_for(i) - impact;
   return unit > 0.0 ? face * unit : 0.0;
 }
 
@@ -87,7 +99,7 @@ double Waterfall::max_useful_face(std::size_t i) const {
   // proceeds_for to zero.
   const Bucket& b = buckets_[i];
   if (b.impact_k <= 0.0) return remaining_[i];
-  const double headroom = 1.0 - b.haircut;
+  const double headroom = 1.0 - haircut_for(i);
   const double turning = impact_ == ImpactModel::SquareRoot
                              ? b.notional * std::pow(2.0 * headroom / (3.0 * b.impact_k), 2.0)
                              : b.notional * headroom / (2.0 * b.impact_k);

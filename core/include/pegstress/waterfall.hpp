@@ -27,6 +27,13 @@ class Waterfall {
   // Take amount out of settled cash to pay redemptions.
   void pay(double amount);
 
+  // Set the stress level, in [0, 1], that widens every bucket's haircut by its
+  // reflexive coefficient. The engine sets it once a step from the same measure
+  // the feedback driver reads, so the asset side and the arrival side respond
+  // to the same thing.
+  void set_stress(double stress);
+  double stress() const { return stress_; }
+
   double cash() const { return cash_; }
   double unsettled() const;
   double face_remaining() const;
@@ -66,7 +73,11 @@ class Waterfall {
   std::vector<Bucket> buckets_;
   std::vector<double> remaining_;
   std::vector<Pending> pending_;
+  // The haircut on bucket i at the current stress level, capped below one.
+  double haircut_for(std::size_t i) const;
+
   ImpactModel impact_;
+  double stress_ = 0.0;
   double cash_ = 0.0;
   double liquidation_cost_ = 0.0;
 };

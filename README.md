@@ -191,6 +191,26 @@ stablecoin reserve redemption, of mechanisms that exist in the literature but
 were not found implemented in open source for this problem, applied to Singapore
 under P015-2026, with a parallel compiled core cross checked against Python.
 
+## Reflexivity, on both sides
+
+Two channels, both off by default.
+
+The arrival side is a multiplier on redemption intensity, driven either by par
+coverage at book or by the squared gap between par and what the reserve could
+realise. The second is the form Hammerl uses. `docs/findings.md` measures both
+and reports that squaring the deviation costs most of the effect.
+
+The asset side is a reflexive haircut, `haircut + reflexive * stress`, taken
+from `mlassst/stablecoin-depeg-risk` with attribution. Stress is read from par
+coverage at book rather than from liquidation value, because liquidation value
+already depends on the haircut and driving stress from it would make the haircut
+depend on itself.
+
+Together they close the loop: redemptions force sales, sales widen haircuts,
+wider haircuts lower what the reserve can realise, and that draws more
+redemptions. Measured, the asset side is much the weaker of the two and the
+pair is close to additive rather than amplifying.
+
 ## Shipped scenarios
 
 Three, and every number in all of them is a placeholder.

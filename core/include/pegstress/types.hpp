@@ -32,6 +32,18 @@ struct Bucket {
   double haircut = 0.0;    // fraction of face lost on a forced sale
   int lag_days = 0;        // days from sale to settled proceeds
   double impact_k = 0.0;   // price impact coefficient
+  // How much wider the haircut gets as stress rises. The effective haircut is
+  // haircut + reflexive * stress, capped below one, with stress in [0, 1] and
+  // set by the engine each step. Zero leaves the haircut fixed, which is what
+  // it was before this existed.
+  //
+  // The form is taken from mlassst/stablecoin-depeg-risk, MIT licensed, whose
+  // stressed_haircut widens every tranche's haircut as stress rises. That is a
+  // reflexivity channel through the asset side, and pairing it with intensity
+  // feedback closes the loop in both directions: redemptions force sales, sales
+  // widen haircuts, wider haircuts lower what the reserve can realise, and that
+  // draws more redemptions.
+  double reflexive = 0.0;
 };
 
 // Redemption sizes. Lognormal by default. If empirical is not empty, sizes are

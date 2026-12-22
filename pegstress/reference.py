@@ -29,6 +29,7 @@ class RefBucket:
     haircut: float
     lag_days: int
     impact_k: float
+    reflexive: float = 0.0
 
 
 @dataclass
@@ -73,7 +74,7 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
         size_sigma=cfg.size.sigma,
         size_empirical=tuple(cfg.size.empirical),
         buckets=[
-            RefBucket(b.name, b.notional, b.haircut, b.lag_days, b.impact_k)
+            RefBucket(b.name, b.notional, b.haircut, b.lag_days, b.impact_k, b.reflexive)
             for b in cfg.buckets
         ],
         impact="linear" if cfg.impact == core.ImpactModel.Linear else "sqrt",
@@ -164,7 +165,16 @@ class _Stream:
         return out
 
 
-def _proceeds(cfg: RefConfig, bucket: RefBucket, face: float) -> float:
+def _haircut_for(bucket: RefBucket, stress: float) -> float:
+    """The haircut at the current stress level, mirroring Waterfall::haircut_for.
+
+    Capped just below one, because at one the bucket raises nothing and the
+    turning point below would divide by a zero headroom.
+    """
+    return min(0.999999, bucket.haircut + bucket.reflexive * stress)
+
+
+def _proceeds(cfg: RefConfig, bucket: RefBucket, face: float, stress: float = 0.0) -> float:
     if face <= 0.0 or bucket.notional <= 0.0:
         return 0.0
     fraction = face / bucket.notional
@@ -173,14 +183,16 @@ def _proceeds(cfg: RefConfig, bucket: RefBucket, face: float) -> float:
         if cfg.impact == "sqrt"
         else bucket.impact_k * fraction
     )
-    unit = 1.0 - bucket.haircut - impact
+    unit = 1.0 - _haircut_for(bucket, stress) - impact
     return face * unit if unit > 0.0 else 0.0
 
 
-def _max_useful_face(cfg: RefConfig, bucket: RefBucket, remaining: float) -> float:
+def _max_useful_face(
+    cfg: RefConfig, bucket: RefBucket, remaining: float, stress: float = 0.0
+) -> float:
     if bucket.impact_k <= 0.0:
         return remaining
-    headroom = 1.0 - bucket.haircut
+    headroom = 1.0 - _haircut_for(bucket, stress)
     if cfg.impact == "sqrt":
         turning = bucket.notional * (2.0 * headroom / (3.0 * bucket.impact_k)) ** 2
     else:
@@ -188,11 +200,13 @@ def _max_useful_face(cfg: RefConfig, bucket: RefBucket, remaining: float) -> flo
     return min(remaining, turning)
 
 
-def _size_sale(cfg: RefConfig, bucket: RefBucket, remaining: float, target: float):
-    cap = _max_useful_face(cfg, bucket, remaining)
+def _size_sale(
+    cfg: RefConfig, bucket: RefBucket, remaining: float, target: float, stress: float = 0.0
+):
+    cap = _max_useful_face(cfg, bucket, remaining, stress)
     if cap <= EPS or target <= 0.0:
         return 0.0, 0.0
-    cap_proceeds = _proceeds(cfg, bucket, cap)
+    cap_proceeds = _proceeds(cfg, bucket, cap, stress)
     if cap_proceeds <= target:
         return cap, cap_proceeds
     lo, hi = 0.0, cap
@@ -201,11 +215,11 @@ def _size_sale(cfg: RefConfig, bucket: RefBucket, remaining: float, target: floa
         if hi - lo <= tolerance:
             break
         mid = 0.5 * (lo + hi)
-        if _proceeds(cfg, bucket, mid) < target:
+        if _proceeds(cfg, bucket, mid, stress) < target:
             lo = mid
         else:
             hi = mid
-    return hi, _proceeds(cfg, bucket, hi)
+    return hi, _proceeds(cfg, bucket, hi, stress)
 
 
 def run_path(cfg: RefConfig, path_index: int) -> dict:
@@ -269,10 +283,24 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
         # Pressure read from the issuer at the start of the step, before this
         # step's arrivals, and held constant across it. Same convention as the
         # core, and the reason thinning stays valid.
+        # Stress on the asset side, from par coverage at book. Book value on
+        # purpose: liquidation value already depends on the haircut, so driving
+        # stress from it would make the haircut depend on itself. Mirrors the
+        # core.
+        in_flight = sum(amount for amount, _ in pending)
+        stress = 0.0
+        if reference_coverage > EPS:
+            liabilities_for_stress = cfg.circulation - total_paid
+            coverage_now = (
+                (cash + in_flight + sum(remaining)) / liabilities_for_stress
+                if liabilities_for_stress > EPS
+                else reference_coverage
+            )
+            stress = min(1.0, max(0.0, 1.0 - coverage_now / reference_coverage))
+
         multiplier = 1.0
         if cfg.coverage_sensitivity > 0.0:
             liabilities_now = cfg.circulation - total_paid
-            in_flight = sum(amount for amount, _ in pending)
             pressure = 0.0
             if cfg.driver == "peg_deviation":
                 if reference_realisable > EPS:
@@ -283,7 +311,10 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                         + in_flight
                         + sum(
                             _proceeds(
-                                cfg, b, min(remaining[i], _max_useful_face(cfg, b, remaining[i]))
+                                cfg,
+                                b,
+                                min(remaining[i], _max_useful_face(cfg, b, remaining[i], stress)),
+                                stress,
                             )
                             for i, b in enumerate(cfg.buckets)
                         )
@@ -329,7 +360,7 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                 for i, bucket in enumerate(cfg.buckets):
                     if remaining[i] <= EPS:
                         continue
-                    face, proceeds = _size_sale(cfg, bucket, remaining[i], want)
+                    face, proceeds = _size_sale(cfg, bucket, remaining[i], want, stress)
                     if proceeds <= EPS:
                         continue
                     unit_cost = (face - proceeds) / face

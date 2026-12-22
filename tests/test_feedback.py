@@ -334,3 +334,80 @@ def test_the_reference_agrees_with_the_core_under_the_peg_deviation_driver(base)
     assert float(np.mean(ref_arrays["total_demand"])) == pytest.approx(
         float(np.mean(core_arrays["total_demand"])), rel=0.08
     )
+
+
+# --- the reflexive haircut --------------------------------------------------
+
+
+def _reflexive(scenario, value, *, sensitivity=0.0):
+    changed = replace(
+        scenario,
+        coverage_sensitivity=sensitivity,
+        buckets=tuple(
+            b if b.asset_class == "cash" else replace(b, reflexive=value)
+            for b in scenario.buckets
+        ),
+    )
+    return changed.to_core()
+
+
+def test_a_zero_reflexive_coefficient_changes_nothing(base):
+    plain = core.run_paths_arrays(base.to_core())
+    stated = core.run_paths_arrays(_reflexive(base, 0.0))
+    for key in ("breached", "total_demand", "liquidation_cost", "peak_unmet"):
+        assert np.array_equal(plain[key], stated[key])
+
+
+def test_a_reflexive_haircut_never_lowers_liquidation_cost(base):
+    """Widening the haircut as stress rises can only make selling dearer."""
+    costs = [
+        float(np.mean(core.run_paths_arrays(_reflexive(base, value))["liquidation_cost"]))
+        for value in (0.0, 0.1, 0.3)
+    ]
+    for earlier, later in zip(costs, costs[1:]):
+        assert later >= earlier - 1e-6
+
+
+def test_a_negative_reflexive_coefficient_is_refused(base):
+    """Checked where the other bucket fields are checked, in the Waterfall
+    constructor rather than in validate, so it surfaces when a path runs. The
+    scenario loader rejects it earlier than that; this covers the core being
+    driven directly."""
+    with pytest.raises(ValueError, match="reflexive"):
+        core.run_path(_reflexive(base, -0.1), 0)
+
+
+def test_the_reflexive_coefficient_is_read_from_the_scenario_file():
+    import yaml
+
+    raw = yaml.safe_load(
+        """
+regulatory: {min_reserve_ratio: 1.0, redemption_window_days: 5}
+issuer: {circulation: 1000000}
+reserve:
+  - {name: cash, class: cash, weight: 0.5, haircut: 0.0, lag_days: 0, impact_k: 0.0}
+  - {name: sgs, class: sgs, weight: 0.5, haircut: 0.01, lag_days: 2, impact_k: 0.1, reflexive: 0.2}
+redemptions:
+  model: poisson
+  baseline_intensity: 1.0
+  size: {dist: lognormal, mu: 10.0, sigma: 1.0}
+simulation: {paths: 4, horizon_days: 10, seed: 1}
+"""
+    )
+    scenario = parse_scenario(raw)
+    by_name = {b.name: b for b in scenario.buckets}
+    assert by_name["sgs"].reflexive == 0.2
+    assert by_name["cash"].reflexive == 0.0
+    assert scenario.assumptions()["reserve.sgs.reflexive"] == 0.2
+
+
+def test_the_reference_agrees_with_the_core_with_a_reflexive_haircut(base):
+    cfg = _reflexive(base, 0.15, sensitivity=0.4)
+    core_arrays = core.run_paths_arrays(cfg)
+    ref_arrays = ref.run_paths_arrays(ref.from_core(cfg, paths=400))
+    assert float(np.mean(ref_arrays["total_demand"])) == pytest.approx(
+        float(np.mean(core_arrays["total_demand"])), rel=0.08
+    )
+    assert float(np.mean(ref_arrays["liquidation_cost"])) == pytest.approx(
+        float(np.mean(core_arrays["liquidation_cost"])), rel=0.15
+    )

@@ -126,6 +126,18 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
     // before this step's arrivals, and held constant across the step. Holding
     // it constant is what keeps the intensity falling between arrivals, which
     // is what makes thinning valid; see ArrivalStream.
+    // Stress on the asset side, read from par coverage at book. Book value is
+    // used here on purpose: liquidation value already depends on the haircut,
+    // so driving stress from it would make the haircut depend on itself. Book
+    // coverage has no such loop.
+    const double liabilities_for_stress = cfg.circulation - result.total_paid;
+    if (reference_coverage > kEps) {
+      const double coverage_now = liabilities_for_stress > kEps
+                                      ? reserve.assets_at_book() / liabilities_for_stress
+                                      : reference_coverage;
+      reserve.set_stress(std::max(0.0, 1.0 - coverage_now / reference_coverage));
+    }
+
     double multiplier = 1.0;
     if (cfg.feedback.coverage_sensitivity > 0.0) {
       const double liabilities_now = cfg.circulation - result.total_paid;

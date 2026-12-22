@@ -86,6 +86,7 @@ class BucketSpec:
     haircut: float
     lag_days: int
     impact_k: float
+    reflexive: float = 0.0
     yield_pa: float | None = None
     yield_source: str | None = None
 
@@ -158,6 +159,7 @@ class Scenario:
                 b.haircut,
                 b.lag_days,
                 b.impact_k,
+                b.reflexive,
             )
             for b in self.buckets
         ]
@@ -235,6 +237,7 @@ class Scenario:
             out[f"{prefix}.haircut"] = b.haircut
             out[f"{prefix}.lag_days"] = b.lag_days
             out[f"{prefix}.impact_k"] = b.impact_k
+            out[f"{prefix}.reflexive"] = b.reflexive
             out[f"{prefix}.yield_pa"] = b.yield_pa
             out[f"{prefix}.yield_source"] = b.yield_source
         return out
@@ -245,7 +248,8 @@ _TOP_LEVEL = {
     "feedback", "holders",
 }
 _BUCKET_KEYS = {
-    "name", "class", "weight", "haircut", "lag_days", "impact_k", "yield_pa", "yield_source",
+    "name", "class", "weight", "haircut", "lag_days", "impact_k", "reflexive",
+    "yield_pa", "yield_source",
 }
 
 
@@ -398,6 +402,11 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
                 haircut=_number(entry, at, "haircut", minimum=0.0, maximum=0.999),
                 lag_days=lag,
                 impact_k=_number(entry, at, "impact_k", minimum=0.0),
+                reflexive=(
+                    _number(entry, at, "reflexive", minimum=0.0)
+                    if "reflexive" in entry
+                    else 0.0
+                ),
                 yield_pa=_number(entry, at, "yield_pa", allow_none=True),
                 yield_source=entry.get("yield_source"),
             )

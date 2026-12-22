@@ -2,6 +2,37 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 22 Dec 2026: a reflexive haircut, borrowed from the competitor
+
+Reading `mlassst/stablecoin-depeg-risk` for gate 1b turned up one idea this
+repository did not have and should. Its `stressed_haircut` is
+`haircut + reflexive * stress`, widening every tranche's haircut as stress
+rises. That is reflexivity through the asset side, where everything added here
+on 22 Dec acts on the arrival side.
+
+Taken, with attribution in `core/include/pegstress/types.hpp`, the README and
+`docs/prebuild.md`. Pairing it with intensity feedback closes the loop in both
+directions: redemptions force sales, sales widen haircuts, wider haircuts lower
+what the reserve can realise, and that draws more redemptions.
+
+Stress is driven by par coverage at book, not by liquidation value. That is
+deliberate and not a shortcut: liquidation value already depends on the haircut,
+so driving stress from it would make the haircut depend on itself within a
+single step. Book coverage has no such loop.
+
+What it does, at 6,000 paths on `scenarios/feedback.yaml` with intensity
+feedback off: breach runs 0.0385 at a reflexive coefficient of zero, 0.0392 at
+0.05, 0.0405 at 0.15 and 0.0422 at 0.30, with mean liquidation cost rising from
+2.64 to 3.13 percent of the float. On its own the channel is weak. With
+intensity feedback at 0.7 as well, breach reaches 0.0815 against 0.0790 for
+intensity feedback alone, so the two are close to additive rather than
+amplifying each other.
+
+That is worth saying plainly because the two sided loop sounds like it should
+compound and here it does not. The asset side moves the cost of selling by
+tenths of a percent of the float, while the arrival side moves how much gets
+redeemed at all, and the second dominates.
+
 ## 22 Dec 2026: a second feedback driver, and what squaring it costs
 
 The coverage at book driver grips weakly, for an arithmetic reason recorded in
