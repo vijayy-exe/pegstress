@@ -33,6 +33,35 @@ Nine commits on top of the eleven. All tests pass: 168 Python, 23 C++ cases with
 
 ## Read this before claiming anything
 
+**Gate 1b was run properly on 22 Dec 2026 with GitHub access, and it failed on
+both criteria.** This supersedes everything below it in this section.
+
+`madhupolluru/IS4228-TeamBulge-PegGuard` is an NUS IS4228 course project with a
+live Streamlit deployment. Cloned and read. It has coverage driven panic
+feedback in the same functional form as the driver added here the same day, one
+plus a sensitivity times the shortfall below par, citing Diamond and Dybvig
+(1983). Its `panic_signal` chooses between true coverage and the market price,
+which is both drivers here as a single parameter, plus a reaction lag this
+lacks. It applies the MAS redemption window and per asset MAS eligibility. Its
+`survival_frontier` solves for the largest run that still pays on time across a
+rate shock grid.
+
+So coverage feedback is not distinct here, reverse stress output is not distinct
+here, and the Singapore framing is not distinct here. What is:
+
+- A stochastic, clustered arrival process. PegGuard's intra horizon schedule is
+  a deterministic front loaded decay and its Monte Carlo redraws assumptions
+  rather than arrival times, so no Poisson or Hawkes process exists in it.
+- Depletion of the redeemable base and a direct redeemer share.
+- The engineering: parallel compiled core, a second implementation to cross
+  check it, property tests, sanitizers, reproducible benchmarks.
+
+PegGuard is broader on behaviour and regulation. This is deeper on the arrival
+process and the engineering. Do not write either half of that more strongly than
+it is written. The full record is in `docs/prebuild.md`.
+
+### Older, superseded reasoning
+
 `mlassst/stablecoin-depeg-risk` has now been cloned and read in full, which two
 earlier fetch attempts could not manage. 428 lines of Python. Its Hawkes process
 is `bound = mu + excitation` and nothing else: there is no path by which
@@ -52,10 +81,8 @@ were not found implemented in open source for this problem, applied to Singapore
 reserve assets under P015-2026, with a parallel compiled core cross checked
 against a Python implementation of the same model.
 
-The remaining hole: the GitHub API still returns HTTP 403 without a linked
-account, so neither repository search nor code search could be run. Every
-negative rests on web search plus the repositories actually read. Connecting an
-account and rerunning gate 1b properly is still the first task below.
+That hole is now closed: an account was connected and the searches ran. See the
+section above, which supersedes this paragraph.
 
 ## Two findings worth keeping
 
@@ -88,8 +115,12 @@ float while the arrival side moves how much is redeemed at all.
 
 ## The work queue now
 
-1. **Connect a GitHub account and rerun gate 1b properly**, including code
-   search and a read of `mlassst/stablecoin-depeg-risk`. Needs Vijay.
+1. **Decide what this project is for, now that gate 1b has failed.** The
+   engineering stands and the stochastic arrival process is real, but the
+   positioning in the README is as narrow as it can honestly be made. Options
+   are: keep it as an engineering portfolio piece with honest framing; push the
+   arrival process further, which is the one axis where it leads; or stop. This
+   needs Vijay and nothing below matters much until it is settled.
 2. **A numpy implementation vectorised across paths.** The benchmark page says
    what it would take: payment is first in first out, so unpaid requests are
    always a contiguous block and the queue collapses to an index and a
