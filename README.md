@@ -243,6 +243,27 @@ process however its run size is drawn.
 A deterministic schedule is available as `model: schedule` with a `front_load`,
 so the comparison can be rerun rather than taken on trust.
 
+### Is the branching ratio a real number
+
+`docs/calibration.md` fits one to USDC's daily supply series, 2021 to 2023, by
+maximum likelihood on an exponential kernel. Over the whole series the fitted
+branching ratio is 0.802 with a likelihood ratio of 75.87 against a Poisson
+process, far past the five percent point. The severe scenario's chosen 0.800 was
+picked before any of this and happens to land in the same place, which is a
+coincidence rather than a calibration.
+
+The useful result there is a negative one. Over March and April 2023, the actual
+USDC run, the fit collapses to a Poisson process: a branching ratio of zero and
+a likelihood ratio of zero. The reason is mechanical. 45 of 60 days saw an
+outflow, so almost every day is an event and a daily grid has no room left to
+express clustering. Saturation at the measurement resolution is indistinguishable
+from no clustering at all. The two calm windows do not agree with each other
+either, 0.324 in 2021 against 0.840 in the first half of 2022.
+
+So there is no window in public data from which a stress branching ratio can
+honestly be read. Intraday redemption timestamps would be needed and they are
+not public. Nothing here is calibrated and the file says so.
+
 ## Reflexivity, on both sides
 
 Two channels, both off by default.
