@@ -7,7 +7,7 @@ environment notes and gotchas still hold.
 
 ## What the second session changed
 
-Twenty one commits on top of the eleven. All tests pass: 217 Python, 23 C++
+Twenty two commits on top of the eleven. All tests pass: 235 Python, 23 C++
 cases with 200,689 assertions, and the C++ tests also pass under ASan and UBSan.
 
 Since the clustering work, three more things landed and two of them went against
@@ -24,6 +24,26 @@ this project's own design.
   64 percent of a path and vectorised numpy does it 3.62 times faster. The
   README and `docs/benchmarks.md` now say the C++ is not the fast choice and
   state what it does earn instead.
+- **A secondary market price, which closed the gap the USDC replay exposed.**
+  Holders who cannot redeem directly get a price instead of par: expected
+  recovery per token, discounted for the wait, less a fear premium, capped at
+  par. Assets can be flagged `at_risk`, doubted by the market while the issuer
+  carries them at book. The price can also drive feedback, which is the driver
+  that matches what a holder can see.
+
+  Two bugs surfaced building it, both worth knowing about. Valuing the whole
+  book at forced sale value put the price below par on an untroubled issuer; a
+  holder redeeming a modest amount is paid par, so recovery is book value with
+  the doubt applied and realised liquidation cost reaches the price only by
+  reducing cash and face as sales happen. And the distress test compared
+  recovery against one exactly, so paying at par from an all cash reserve read
+  as distress through a rounding error. Both have tests.
+
+  On the USDC replay it reproduces the depeg: 0.9077 from writing the Silicon
+  Valley Bank deposit off, 0.9052 after the waiting discount, 0.8752 after a
+  three point fear premium, against an observed figure near 0.88. Reserve
+  arithmetic carries about three quarters of it, waiting almost none, and the
+  remainder is a free parameter. `docs/usdc_2023.md` says so.
 
 - **Phase A.** Gate 2 retried against the MAS landing page, which confirms
   consultation P015-2026, published 1 Sep 2026 and closed 16 Oct 2026. Gate 3's
@@ -178,16 +198,11 @@ float while the arrival side moves how much is redeemed at all.
 
 1. **Intraday redemption data, if any can be reached.** The calibration's whole
    limitation is daily resolution. Nothing else would improve this project more.
-2. **A secondary market price.** The USDC replay shows the gap plainly: the
-   episode turned on the price, not on whether the reserve was sufficient, and
-   this model has no price at all. PegGuard has one, with a required return and
-   a fear premium. This is the largest remaining modelling gap and it is the one
-   a reader of `docs/usdc_2023.md` will ask about.
-3. **A numpy implementation of the whole model vectorised across paths.** Only
+2. **A numpy implementation of the whole model vectorised across paths.** Only
    the arrival component exists. Whether numpy beats the core end to end is
    still unanswered, and the honest guess in `docs/benchmarks.md` is that it
    would.
-4. **The old queue item, kept:** The benchmark page says
+3. **The old queue item, kept:** The benchmark page says
    what it would take: payment is first in first out, so unpaid requests are
    always a contiguous block and the queue collapses to an index and a
    remainder. Until it exists, no claim is made about how the core compares with
