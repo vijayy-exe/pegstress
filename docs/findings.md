@@ -90,6 +90,32 @@ Removing the haircuts alone changes little. Removing price impact as well
 collapses the breach probability. So within this scenario the binding cost is
 price impact on forced sales, with the haircut a second order term.
 
+## What coverage feedback does, and does not, grip on
+
+Switching redemption intensity to respond to par coverage is the one mechanism
+the gate 1 repositories do not have, and gate 1b found it published anyway
+(Hammerl, arXiv 2508.09429, driven there by the square of the peg deviation).
+What matters more than its provenance is how weakly it grips.
+
+With a reserve opening at par and redemptions paid at par, coverage is
+arithmetically stable. Paying a request at par removes the same amount from
+assets and from liabilities, so the ratio barely moves, and when the reserve is
+over collateralised it moves upwards. Coverage therefore only falls through
+liquidation cost. A configuration where forced sales stay modest never lowers
+coverage, so a coverage driven loop never starts.
+
+`scenarios/feedback.yaml` shows the range. Holding everything else fixed and
+varying only who may redeem directly, the peak intensity multiplier reaches 1.22
+when the whole float may redeem, 1.08 at a direct share of 0.9, and never leaves
+1.00 at 0.6. The same measurement at a direct share of one and no depletion
+reaches the ceiling of 1.70.
+
+That is worth stating plainly because it bears on the choice of driver. Peg
+deviation responds to a liquidity shortfall directly. Par coverage responds to
+it only through the cost of selling, which is second order. The driver used here
+is the weaker of the two, and the published alternative is probably the better
+one.
+
 ## What this does not show
 
 This is one scenario, with assumed intensities, assumed sizes and assumed

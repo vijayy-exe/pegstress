@@ -1,0 +1,73 @@
+# PLACEHOLDER VALUES, as in base.yaml and severe.yaml. Nothing here is
+# calibrated to any issuer.
+#
+# This scenario exists to exercise the mechanisms the other two leave switched
+# off: redemption intensity that responds to par coverage, depletion of the
+# redeemable base, and a redeemable base smaller than the float.
+#
+# Note what had to give to make room for it. Feedback multiplies the intensity
+# and therefore the expected offspring per arrival, so the stationarity
+# condition is excitation times one plus the sensitivity below decay. The severe
+# scenario runs a branching ratio of 0.8, which leaves room for a sensitivity of
+# only 0.25. Here the branching ratio is cut to 0.4 and the baseline raised to
+# hold expected demand near three quarters of the float, which buys room for a
+# sensitivity of 0.7. Self excitation and coverage feedback compete for the same
+# budget, and that is a modelling choice rather than a free lunch.
+meta:
+  name: feedback
+  basis: "MAS PSA stablecoin consultation draft, 1 Sep to 16 Oct 2026 (not enacted)"
+  data_retrieved: null
+  notes:
+    - "Coverage feedback is an implementation of a published mechanism, not a
+       contribution of this project. Hammerl (arXiv 2508.09429) carries a
+       feedback term in the redemption intensity driven by the square of the peg
+       deviation; the driver here is par coverage instead."
+    - "The direct redeemer share follows Ma, Zeng and Zhang (NBER 33882), who
+       document that only a small set of arbitrageurs redeem directly with the
+       issuer while everyone else trades in secondary markets. The 0.6 here is a
+       placeholder, not an estimate from their data."
+    - "The direct redeemer share is left at one here, which is the whole float,
+       because reducing it switches the feedback loop off rather than
+       illustrating it. With a reserve at par and redemptions paid at par,
+       coverage only falls through liquidation cost, so a share small enough to
+       keep forced sales modest keeps coverage at its opening level and the
+       multiplier at one. Measured at 6,000 paths: a share of 1.0 reaches a peak
+       multiplier of 1.22, 0.9 reaches 1.08, and 0.6 never leaves 1.00. The two
+       tier structure is exercised in tests/test_feedback.py instead."
+    - "Reserve, intensity, size and impact values are placeholders. Price impact
+       in particular is the term the severe scenario's result turns on, and it is
+       the least defensible input in the model."
+
+regulatory:
+  min_reserve_ratio: 1.00
+  redemption_window_days: 5     # ASSUMPTION, not a draft value
+
+issuer:
+  circulation: 1000000000
+
+reserve:
+  - {name: cash,      class: cash,         weight: 0.05, haircut: 0.00,  lag_days: 0, impact_k: 0.00}
+  - {name: deposits,  class: bank_deposit, weight: 0.15, haircut: 0.00,  lag_days: 1, impact_k: 0.00}
+  - {name: mas_bills, class: mas_bill,     weight: 0.40, haircut: 0.003, lag_days: 2, impact_k: 0.05}
+  - {name: sgs,       class: sgs,          weight: 0.40, haircut: 0.015, lag_days: 3, impact_k: 0.15}
+
+redemptions:
+  model: hawkes
+  baseline_intensity: 4.5       # raised to hold demand near the severe case at a lower branching ratio
+  excitation: 0.4
+  decay: 1.0
+  size: {dist: lognormal, mu: 14.3, sigma: 1.2}
+
+feedback:
+  coverage_sensitivity: 0.7     # ceiling is 1.7; 0.4 * 1.7 = 0.68, below decay, so the process is stationary
+  depletion: 0.3
+
+holders:
+  direct_share: 1.0             # see the note below on why this is not reduced here
+
+simulation:
+  paths: 20000
+  horizon_days: 30
+  step_days: 1
+  seed: 12345
+  impact: sqrt

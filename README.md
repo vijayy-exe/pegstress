@@ -182,10 +182,29 @@ strict YAML validation and sanitizer clean tests.
 Every mechanism in the model is someone else's. The combination, the
 jurisdiction and the engineering are what this is.
 
+## Shipped scenarios
+
+Three, and every number in all of them is a placeholder.
+
+- `base.yaml`, a mild run with a branching ratio of 0.5.
+- `severe.yaml`, demand near three quarters of the float with a branching ratio
+  of 0.8, which is the scenario `docs/findings.md` reports on.
+- `feedback.yaml`, the same severity with the branching ratio cut to 0.4 to make
+  room for coverage feedback at a sensitivity of 0.7, plus depletion. Feedback
+  multiplies the intensity and so multiplies the expected offspring per arrival,
+  which means excitation times one plus the sensitivity has to stay below decay.
+  Self excitation and coverage feedback compete for the same stability budget and
+  the loader refuses a file where they do not fit.
+
 ## Limits
 
-Arrivals are exogenous, so the model cannot produce a run that starts because
-the reserve is visibly thin. There is one issuer and no contagion. There are no
+Arrivals respond to par coverage and to depletion of the redeemable base, but
+that response grips weakly: with a reserve at par and redemptions paid at par,
+coverage only falls through liquidation cost, so a run that does not force large
+sales never starts a feedback loop. Peg deviation, which the published version of
+this mechanism uses, would respond to a liquidity shortfall directly;
+`docs/findings.md` sets out the measurement and says plainly that the driver
+chosen here is the weaker of the two. There is one issuer and no contagion. There are no
 inflows, so published yields are reported for context and do not reach any
 result. Price impact is static and prices do not recover. Liquidation is
 cheapest first, which no real treasury is. Sizes are lognormal unless a file
