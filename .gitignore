@@ -6,3 +6,5 @@ __pycache__/
 .venv/
 data/cache/
 reports/
+.DS_Store
+*.so

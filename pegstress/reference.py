@@ -62,6 +62,10 @@ class RefConfig:
     market_writedown: float = 0.0
     market_fear_premium: float = 0.0
     depeg_threshold: float = 0.99
+    market_doubt_until_day: float = 0.0
+    business_days: bool = False
+    start_weekday: int = 0
+    holidays: tuple[int, ...] = ()
 
 
 def from_core(cfg, paths: int | None = None) -> RefConfig:
@@ -114,6 +118,10 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
         market_writedown=cfg.market.writedown,
         market_fear_premium=cfg.market.fear_premium,
         depeg_threshold=cfg.depeg_threshold,
+        market_doubt_until_day=cfg.market.doubt_until_day,
+        business_days=cfg.calendar.business_days,
+        start_weekday=cfg.calendar.start_weekday,
+        holidays=tuple(cfg.calendar.holidays),
     )
 
 
@@ -292,6 +300,25 @@ def _size_sale(
     return hi, _proceeds(cfg, bucket, hi, stress)
 
 
+def _is_open(cfg: RefConfig, day: int) -> bool:
+    if not cfg.business_days:
+        return True
+    return (cfg.start_weekday + day - 1) % 7 < 5 and day not in cfg.holidays
+
+
+def _days_after(cfg: RefConfig, day: float, count: float) -> float:
+    """`count` days after `day`, counting open days only when the calendar is on."""
+    if not cfg.business_days:
+        return day + count
+    reached = math.ceil(day - EPS)
+    left = round(count)
+    while left > 0:
+        reached += 1
+        if _is_open(cfg, reached):
+            left -= 1
+    return float(reached)
+
+
 def run_path(cfg: RefConfig, path_index: int) -> dict:
     rng = np.random.default_rng([cfg.seed, path_index])
     stream = _Stream(cfg, rng)
@@ -301,7 +328,7 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
     cash = 0.0
     liquidation_cost = 0.0
 
-    queue: list[list[float]] = []  # arrival time, outstanding
+    queue: list[list[float]] = []  # deadline, outstanding
     total_demand = 0.0
     total_paid = 0.0
     peak_unmet = 0.0
@@ -313,6 +340,7 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
     peak_multiplier = 1.0
     min_market_price = 1.0
     days_below_peg = 0.0
+    peak_overdue = 0.0
     # Carried between steps, as Waterfall holds it in the core: the market price
     # at the start of a step is read with the stress set at the end of the last.
     stress = 0.0
@@ -343,11 +371,12 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
         cfg.reference_coverage if cfg.reference_coverage > 0.0 else opening_realisable
     )
 
-    run_to = cfg.horizon_days + cfg.redemption_window_days
+    run_to = _days_after(cfg, cfg.horizon_days, cfg.redemption_window_days)
     steps = math.ceil(run_to / cfg.step_days - EPS)
 
     for step in range(steps):
         now = min((step + 1) * cfg.step_days, run_to)
+        is_open = _is_open(cfg, round(now))
 
         still_pending = []
         for amount, settles_at in pending:
@@ -370,7 +399,10 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
             # Book value with the market's doubt applied, matching
             # Waterfall::assets_at_market_value. Not forced sale value: a holder
             # redeeming a modest amount is paid par.
-            keep = 1.0 - min(1.0, max(0.0, cfg.market_writedown))
+            doubted = (
+                cfg.market_doubt_until_day <= 0.0 or now <= cfg.market_doubt_until_day + EPS
+            )
+            keep = 1.0 - (min(1.0, max(0.0, cfg.market_writedown)) if doubted else 0.0)
             realisable = cash + in_flight_now
             for i, b in enumerate(cfg.buckets):
                 realisable += remaining[i] * keep if b.at_risk else remaining[i]
@@ -379,7 +411,7 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
             waiting = (
                 cfg.redemption_window_days
                 if not queue
-                else max(0.0, queue[0][0] + cfg.redemption_window_days - now)
+                else max(0.0, queue[0][0] - now)
             )
             if cfg.market_required_return_pa > 0.0:
                 market_price /= 1.0 + cfg.market_required_return_pa * waiting / 365.0
@@ -467,12 +499,15 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
             admitted += size
             total_demand += size
             arrivals_admitted += 1
-            queue.append([float(arrived_at), size])
+            queue.append([_days_after(cfg, float(arrived_at), cfg.redemption_window_days), size])
 
         demand = sum(item[1] for item in queue)
 
-        if demand > cash + EPS:
-            want = demand - cash
+        # Proceeds already in flight count, or the same amount is sold again every
+        # day until the first sale settles.
+        covered = cash + sum(amount for amount, _ in pending)
+        if is_open and demand > covered + EPS:
+            want = demand - covered
             while want > EPS:
                 best = None
                 best_cost = float("inf")
@@ -502,9 +537,9 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                 if cfg.buckets[best].lag_days == 0:
                     cash += proceeds
                 else:
-                    pending.append((proceeds, now + cfg.buckets[best].lag_days))
+                    pending.append((proceeds, _days_after(cfg, now, cfg.buckets[best].lag_days)))
 
-        payable = min(demand, cash)
+        payable = min(demand, cash) if is_open else 0.0
         if payable > EPS:
             cash -= payable
             total_paid += payable
@@ -519,13 +554,11 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
         unmet = sum(item[1] for item in queue)
         peak_unmet = max(peak_unmet, unmet)
 
-        if not breached:
-            for arrived_at, _ in queue:
-                deadline = arrived_at + cfg.redemption_window_days
-                if now >= deadline - EPS:
-                    breached = True
-                    breach_time = deadline
-                    break
+        overdue = sum(left for deadline, left in queue if now >= deadline - EPS)
+        if overdue > 0.0:
+            if not breached:
+                breached, breach_time = True, queue[0][0]
+            peak_overdue = max(peak_overdue, overdue)
 
     liabilities = cfg.circulation - total_paid
     assets = cash + sum(amount for amount, _ in pending) + sum(remaining)
@@ -544,6 +577,7 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
         "peak_intensity_multiplier": peak_multiplier,
         "min_market_price": min_market_price,
         "days_below_peg": days_below_peg,
+        "peak_overdue": peak_overdue,
     }
 
 
@@ -559,6 +593,7 @@ def run_paths_arrays(cfg: RefConfig) -> dict:
         ),
         "min_market_price": np.array([r["min_market_price"] for r in results], dtype=float),
         "days_below_peg": np.array([r["days_below_peg"] for r in results], dtype=float),
+        "peak_overdue": np.array([r["peak_overdue"] for r in results], dtype=float),
         "arrivals_admitted": np.array(
             [r["arrivals_admitted"] for r in results], dtype=np.uint64
         ),

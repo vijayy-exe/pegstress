@@ -111,16 +111,21 @@ def mean_redemption_size(scenario: Scenario) -> float:
 def expected_arrivals(scenario: Scenario) -> float:
     """Expected number of arrivals over the horizon.
 
-    Poisson gives baseline times horizon. A Hawkes process with an exponential
-    kernel multiplies that by one over one minus the branching ratio, the
-    branching ratio being excitation over decay. The core already refuses a
-    branching ratio at or above one.
+    Poisson gives baseline times horizon. A Hawkes process started empty takes
+    time to build up its clustering, so the long run rate, baseline over one
+    minus the branching ratio, overstates a short horizon. With branching ratio
+    n and gap g = decay - excitation, the exact figure is
+        baseline / (1 - n) * (T - n * (1 - exp(-g T)) / g).
+    An earlier version used the long run rate, which on the severe scenario said
+    225 arrivals where the process produces 195, so comparisons described as
+    matched on expected demand were not.
     """
-    base = scenario.baseline_intensity * scenario.horizon_days
-    if scenario.arrival_model != "hawkes":
-        return base
-    branching = scenario.excitation / scenario.decay
-    return base / (1.0 - branching)
+    mu, horizon = scenario.baseline_intensity, scenario.horizon_days
+    if scenario.arrival_model != "hawkes" or scenario.excitation == 0.0:
+        return mu * horizon
+    n = scenario.excitation / scenario.decay
+    gap = scenario.decay - scenario.excitation
+    return mu / (1.0 - n) * (horizon - n * (1.0 - math.exp(-gap * horizon)) / gap)
 
 
 def expected_demand_fraction(scenario: Scenario) -> float:
@@ -161,9 +166,7 @@ def matched_poisson(scenario: Scenario) -> Scenario:
 
     Without this match, comparing the two says only that the Hawkes case
     produced more redemptions. With it, the comparison is about the shape of the
-    arrivals rather than their number. The baseline is raised by one over one
-    minus the branching ratio, which is exactly the clustering multiplier
-    removed when excitation goes to zero.
+    arrivals rather than their number.
     """
     if scenario.arrival_model != "hawkes":
         return scenario

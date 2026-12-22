@@ -17,6 +17,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from pegstress import _core as core
 from pegstress import frontier as F
 from pegstress.config import ConfigError, load_scenario
 
@@ -99,10 +100,14 @@ def test_expected_arrivals_matches_the_poisson_mean(base):
     )
 
 
-def test_hawkes_expected_arrivals_adds_the_branching_multiplier(severe):
-    branching = severe.excitation / severe.decay
-    flat = severe.baseline_intensity * severe.horizon_days
-    assert math.isclose(F.expected_arrivals(severe), flat / (1 - branching), rel_tol=1e-12)
+def test_hawkes_expected_arrivals_matches_the_process_itself(severe):
+    """Checked against the simulated count, not against a restatement of the
+    formula. The version this replaces restated the long run formula and so
+    agreed with a function that was fifteen percent wrong."""
+    cfg = replace(severe, paths=20000).to_core()
+    counts = core.run_paths_arrays(cfg)["arrivals"].astype(float)
+    error = counts.std() / math.sqrt(counts.size)
+    assert abs(counts.mean() - F.expected_arrivals(severe)) < 4 * error
 
 
 def test_lognormal_mean_size(base):
@@ -142,12 +147,13 @@ def test_matched_poisson_keeps_expected_demand_and_drops_excitation(severe):
     )
 
 
-def test_matched_poisson_raises_the_baseline_by_the_clustering_multiplier(severe):
-    flat = F.matched_poisson(severe)
-    branching = severe.excitation / severe.decay
-    assert math.isclose(
-        flat.baseline_intensity, severe.baseline_intensity / (1 - branching), rel_tol=1e-9
-    )
+def test_matched_poisson_produces_the_same_number_of_arrivals(severe):
+    means = []
+    for case in (severe, F.matched_poisson(severe)):
+        counts = core.run_paths_arrays(replace(case, paths=20000).to_core())["arrivals"]
+        means.append((counts.mean(), counts.std() / math.sqrt(counts.size)))
+    (a, ea), (b, eb) = means
+    assert abs(a - b) < 4 * math.hypot(ea, eb)
 
 
 def test_matched_poisson_leaves_a_poisson_scenario_untouched(base):

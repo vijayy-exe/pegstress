@@ -28,7 +28,7 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
   const std::size_t n = results.size();
 
   py::array_t<double> breach_time(n), peak_unmet(n), coverage(n), cost(n), demand(n), paid(n),
-      multiplier(n), min_price(n), below_peg(n);
+      multiplier(n), min_price(n), below_peg(n), overdue(n);
   py::array_t<bool> breached(n);
   py::array_t<std::uint64_t> arrivals(n), admitted(n);
 
@@ -44,6 +44,7 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
   auto mx = multiplier.mutable_unchecked<1>();
   auto mp = min_price.mutable_unchecked<1>();
   auto bp = below_peg.mutable_unchecked<1>();
+  auto od = overdue.mutable_unchecked<1>();
 
   for (std::size_t i = 0; i < n; ++i) {
     const PathResult& r = results[i];
@@ -53,6 +54,7 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
     mx(i) = r.peak_intensity_multiplier;
     mp(i) = r.min_market_price;
     bp(i) = r.days_below_peg;
+    od(i) = r.peak_overdue;
     cv(i) = r.terminal_par_coverage;
     ct(i) = r.liquidation_cost;
     dm(i) = r.total_demand;
@@ -72,6 +74,7 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
   out["peak_intensity_multiplier"] = multiplier;
   out["min_market_price"] = min_price;
   out["days_below_peg"] = below_peg;
+  out["peak_overdue"] = overdue;
   out["total_paid"] = paid;
   out["arrivals"] = arrivals;
   out["arrivals_admitted"] = admitted;
@@ -190,7 +193,18 @@ PYBIND11_MODULE(_core, m) {
            py::arg("fear_premium") = 0.0)
       .def_readwrite("required_return_pa", &MarketParams::required_return_pa)
       .def_readwrite("writedown", &MarketParams::writedown)
-      .def_readwrite("fear_premium", &MarketParams::fear_premium);
+      .def_readwrite("fear_premium", &MarketParams::fear_premium)
+      .def_readwrite("doubt_until_day", &MarketParams::doubt_until_day);
+
+  py::class_<CalendarParams>(m, "CalendarParams")
+      .def(py::init([](bool business_days, int start_weekday, std::vector<int> holidays) {
+             return CalendarParams{business_days, start_weekday, std::move(holidays)};
+           }),
+           py::arg("business_days") = false, py::arg("start_weekday") = 0,
+           py::arg("holidays") = std::vector<int>{})
+      .def_readwrite("business_days", &CalendarParams::business_days)
+      .def_readwrite("start_weekday", &CalendarParams::start_weekday)
+      .def_readwrite("holidays", &CalendarParams::holidays);
 
   py::class_<SimConfig>(m, "SimConfig")
       .def(py::init<>())
@@ -206,6 +220,7 @@ PYBIND11_MODULE(_core, m) {
       .def_readwrite("feedback", &SimConfig::feedback)
       .def_readwrite("holders", &SimConfig::holders)
       .def_readwrite("market", &SimConfig::market)
+      .def_readwrite("calendar", &SimConfig::calendar)
       .def_readwrite("depeg_threshold", &SimConfig::depeg_threshold)
       .def_readwrite("seed", &SimConfig::seed)
       .def_readwrite("paths", &SimConfig::paths)
@@ -223,7 +238,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("arrivals_admitted", &PathResult::arrivals_admitted)
       .def_readonly("peak_intensity_multiplier", &PathResult::peak_intensity_multiplier)
       .def_readonly("min_market_price", &PathResult::min_market_price)
-      .def_readonly("days_below_peg", &PathResult::days_below_peg);
+      .def_readonly("days_below_peg", &PathResult::days_below_peg)
+      .def_readonly("peak_overdue", &PathResult::peak_overdue);
 
   py::class_<StepRecord>(m, "StepRecord")
       .def_readonly("time", &StepRecord::time)

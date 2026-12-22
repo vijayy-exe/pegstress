@@ -17,7 +17,7 @@ namespace {
 constexpr double kEps = 1e-6;
 
 struct Request {
-  double arrived_at = 0.0;
+  double deadline = 0.0;
   double outstanding = 0.0;
 };
 
@@ -57,6 +57,16 @@ void validate(const SimConfig& cfg) {
     throw std::invalid_argument("depletion must be between 0 and 1");
   if (cfg.feedback.lag_days < 0.0)
     throw std::invalid_argument("feedback lag_days must not be negative");
+  if (cfg.market.doubt_until_day < 0.0)
+    throw std::invalid_argument("market doubt_until_day must not be negative");
+  if (cfg.calendar.business_days) {
+    if (cfg.step_days != 1.0)
+      throw std::invalid_argument("a business day calendar needs step_days of 1");
+    if (std::abs(cfg.redemption_window_days - std::round(cfg.redemption_window_days)) > 1e-9)
+      throw std::invalid_argument("a business day window must be a whole number of days");
+    if (cfg.calendar.start_weekday < 0 || cfg.calendar.start_weekday > 6)
+      throw std::invalid_argument("start_weekday must be 0 for Monday to 6 for Sunday");
+  }
   if (cfg.market.required_return_pa < 0.0)
     throw std::invalid_argument("market required_return_pa must not be negative");
   if (cfg.market.writedown < 0.0 || cfg.market.writedown > 1.0)
@@ -84,6 +94,29 @@ void validate(const SimConfig& cfg) {
 }
 
 namespace {
+
+// Which simulated days are open. Days are numbered from 1.
+class Calendar {
+ public:
+  explicit Calendar(const CalendarParams& p) : p_(p) {}
+  bool open(int day) const {
+    if (!p_.business_days) return true;
+    if ((p_.start_weekday + day - 1) % 7 >= 5) return false;
+    return std::find(p_.holidays.begin(), p_.holidays.end(), day) == p_.holidays.end();
+  }
+  // The day reached by counting `count` open days after `day`.
+  int after(int day, int count) const {
+    if (!p_.business_days) return day + count;
+    while (count > 0) {
+      ++day;
+      if (open(day)) --count;
+    }
+    return day;
+  }
+
+ private:
+  const CalendarParams& p_;
+};
 
 PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) {
   Rng rng = rng_for_path(cfg.seed, path_index);
@@ -125,7 +158,14 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
   // window past it. A request arriving on the last day still has the whole
   // window to be paid in, and cutting the loop at the horizon would report it
   // as met when it never was.
-  const double run_to = cfg.horizon_days + cfg.redemption_window_days;
+  const Calendar calendar(cfg.calendar);
+  const bool by_calendar = cfg.calendar.business_days;
+  const int window_days = static_cast<int>(std::lround(cfg.redemption_window_days));
+  const double run_to =
+      by_calendar ? static_cast<double>(calendar.after(
+                        static_cast<int>(std::ceil(cfg.horizon_days - kEps)), window_days))
+                  : cfg.horizon_days + cfg.redemption_window_days;
+  std::vector<double> settles_at(cfg.buckets.size());
   const auto step_count = static_cast<std::size_t>(std::ceil(run_to / cfg.step_days - kEps));
   double admitted = 0.0;  // cumulative demand admitted, capped at circulation
   // Pressure read at each step, so a lagged reaction can look back. Only as
@@ -137,6 +177,8 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
   for (std::size_t step = 0; step < step_count; ++step) {
     const double now = std::min(static_cast<double>(step + 1) * cfg.step_days, run_to);
 
+    const int day = by_calendar ? static_cast<int>(std::lround(now)) : 0;
+    const bool open = !by_calendar || calendar.open(day);
     reserve.settle_due(now);
 
     // Pressure is read from the issuer as it stands at the start of the step,
@@ -150,15 +192,17 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
     {
       const double liabilities_for_price = cfg.circulation - result.total_paid;
       if (liabilities_for_price > kEps) {
+        const bool doubted =
+            cfg.market.doubt_until_day <= 0.0 || now <= cfg.market.doubt_until_day + kEps;
         const double recovery =
-            reserve.assets_at_market_value(cfg.market.writedown) / liabilities_for_price;
+            reserve.assets_at_market_value(doubted ? cfg.market.writedown : 0.0) /
+            liabilities_for_price;
         market_price = std::min(1.0, recovery);
         // How long a buyer expects to wait for par. The oldest unpaid request
         // is the best available estimate; with nothing queued, the window is.
         const double waiting =
             queue.empty() ? cfg.redemption_window_days
-                          : std::max(0.0, queue.front().arrived_at +
-                                              cfg.redemption_window_days - now);
+                          : std::max(0.0, queue.front().deadline - now);
         if (cfg.market.required_return_pa > 0.0) {
           market_price /= 1.0 + cfg.market.required_return_pa * waiting / 365.0;
         }
@@ -237,7 +281,11 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
       const double size = std::min(a.size, redeemable - admitted);
       if (size <= kEps) continue;
       admitted += size;
-      queue.push_back(Request{a.time, size});
+      const double deadline =
+          by_calendar ? static_cast<double>(calendar.after(
+                            static_cast<int>(std::ceil(a.time - kEps)), window_days))
+                      : a.time + cfg.redemption_window_days;
+      queue.push_back(Request{deadline, size});
       result.total_demand += size;
       ++result.arrivals_admitted;
     }
@@ -248,11 +296,22 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
     // Cash first, then sales to cover what cash cannot. Proceeds from buckets
     // with no settlement lag land in cash inside raise and can pay out now;
     // anything lagged pays a later step.
-    if (demand > reserve.cash() + kEps) {
-      reserve.raise(demand - reserve.cash(), now);
+    //
+    // Proceeds already in flight count towards the demand. Leaving them out
+    // sells the same amount again every day until the first sale settles, which
+    // an earlier version of this did, in both implementations, overstating
+    // liquidation cost by half on the severe scenario.
+    const double covered = reserve.cash() + reserve.unsettled();
+    if (open && demand > covered + kEps) {
+      for (std::size_t i = 0; i < cfg.buckets.size(); ++i) {
+        const int lag = cfg.buckets[i].lag_days;
+        settles_at[i] = by_calendar ? static_cast<double>(calendar.after(day, lag))
+                                    : now + static_cast<double>(lag);
+      }
+      reserve.raise(demand - covered, now, settles_at);
     }
 
-    double payable = std::min(demand, reserve.cash());
+    double payable = open ? std::min(demand, reserve.cash()) : 0.0;
     if (payable > kEps) {
       reserve.pay(payable);
       result.total_paid += payable;
@@ -272,15 +331,18 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
 
     // A request must be paid in full within the window, counted from when it
     // arrived. The first one to pass that deadline unpaid is the breach.
-    if (!result.breached) {
-      for (const Request& r : queue) {
-        const double deadline = r.arrived_at + cfg.redemption_window_days;
-        if (now >= deadline - kEps) {
-          result.breached = true;
-          result.time_to_first_breach = deadline;
-          break;
-        }
+    // Deadlines are in order, so everything overdue sits at the front.
+    double overdue = 0.0;
+    for (const Request& r : queue) {
+      if (now < r.deadline - kEps) break;
+      overdue += r.outstanding;
+    }
+    if (overdue > 0.0) {
+      if (!result.breached) {
+        result.breached = true;
+        result.time_to_first_breach = queue.front().deadline;
       }
+      result.peak_overdue = std::max(result.peak_overdue, overdue);
     }
 
     if (record) {

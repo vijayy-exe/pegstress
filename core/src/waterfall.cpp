@@ -128,25 +128,40 @@ Waterfall::Sale Waterfall::size_sale(std::size_t i, double target) const {
   const double cap_proceeds = proceeds_for(i, cap);
   if (cap_proceeds <= target) return Sale{cap, cap_proceeds};
 
-  // Proceeds rise monotonically in face up to cap, so bisect for the face that
-  // raises exactly the target. The loop stops as soon as the bracket is tight
-  // relative to the target rather than running a fixed count, since this is the
-  // inner loop of the whole simulation.
-  double lo = 0.0;
-  double hi = cap;
-  const double tolerance = 1e-12 * std::max(target, 1.0);
-  for (int iter = 0; iter < 80 && hi - lo > tolerance; ++iter) {
-    const double mid = 0.5 * (lo + hi);
-    if (proceeds_for(i, mid) < target) {
-      lo = mid;
-    } else {
-      hi = mid;
+  // Proceeds are increasing and concave in face up to cap, so Newton started at
+  // or left of the root climbs to it without overshooting, and quadratically.
+  // target / (1 - haircut) ignores impact and is therefore such a start. The
+  // numpy reference still bisects, so the two implementations reach the same
+  // sale by different algorithms.
+  const Bucket& b = buckets_[i];
+  const double headroom = 1.0 - haircut_for(i);
+  double face = target / headroom;
+  if (b.impact_k > 0.0) {
+    for (int iter = 0; iter < 60; ++iter) {
+      const double fraction = face / b.notional;
+      const double impact = impact_ == ImpactModel::SquareRoot
+                                ? b.impact_k * std::sqrt(fraction)
+                                : b.impact_k * fraction;
+      const double slope =
+          headroom - (impact_ == ImpactModel::SquareRoot ? 1.5 : 2.0) * impact;
+      const double gap = target - face * (headroom - impact);
+      if (gap <= 1e-13 * target || slope <= 0.0) break;
+      face = std::min(cap, face + gap / slope);
     }
   }
-  return Sale{hi, proceeds_for(i, hi)};
+  face = std::min(face, cap);
+  return Sale{face, proceeds_for(i, face)};
 }
 
 double Waterfall::raise(double target, double now) {
+  std::vector<double> settles_at;
+  settles_at.reserve(buckets_.size());
+  for (const Bucket& b : buckets_) settles_at.push_back(now + static_cast<double>(b.lag_days));
+  return raise(target, now, settles_at);
+}
+
+double Waterfall::raise(double target, double now, const std::vector<double>& settles_at) {
+  (void)now;
   double raised = 0.0;
   double want = target;
   while (want > kEps) {
@@ -182,8 +197,7 @@ double Waterfall::raise(double target, double now) {
     if (buckets_[best].lag_days == 0) {
       cash_ += best_sale.proceeds;
     } else {
-      pending_.push_back(
-          Pending{best_sale.proceeds, now + static_cast<double>(buckets_[best].lag_days)});
+      pending_.push_back(Pending{best_sale.proceeds, settles_at[best]});
     }
   }
   return raised;

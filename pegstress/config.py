@@ -126,6 +126,10 @@ class Scenario:
     market_writedown: float = 0.0
     market_fear_premium: float = 0.0
     depeg_threshold: float = 0.99
+    market_doubt_until_day: float = 0.0
+    business_days: bool = False
+    start_weekday: int = 0
+    holidays: tuple[int, ...] = ()
     coverage_sensitivity: float = 0.0
     reference_coverage: float = 0.0
     depletion: float = 0.0
@@ -194,6 +198,12 @@ class Scenario:
             writedown=self.market_writedown,
             fear_premium=self.market_fear_premium,
         )
+        cfg.market.doubt_until_day = self.market_doubt_until_day
+        cfg.calendar = core.CalendarParams(
+            business_days=self.business_days,
+            start_weekday=self.start_weekday,
+            holidays=list(self.holidays),
+        )
         cfg.depeg_threshold = self.depeg_threshold
         cfg.seed = self.seed
         cfg.paths = self.paths
@@ -246,6 +256,12 @@ class Scenario:
             "market.writedown": self.market_writedown,
             "market.fear_premium": self.market_fear_premium,
             "market.depeg_threshold": self.depeg_threshold,
+            "market.doubt_until_day": self.market_doubt_until_day or None,
+            "calendar.business_days": self.business_days,
+            "calendar.start_weekday": (
+                _WEEKDAYS[self.start_weekday] if self.business_days else None
+            ),
+            "calendar.holidays": list(self.holidays) or None,
             "feedback.lag_days": self.feedback_lag_days,
             "feedback.coverage_sensitivity": self.coverage_sensitivity,
             "feedback.reference_coverage": self.reference_coverage or None,
@@ -279,8 +295,11 @@ class Scenario:
 
 _TOP_LEVEL = {
     "meta", "regulatory", "issuer", "reserve", "redemptions", "simulation", "sweep",
-    "feedback", "holders", "market",
+    "feedback", "holders", "market", "calendar",
 }
+_WEEKDAYS = (
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+)
 _BUCKET_KEYS = {
     "name", "class", "weight", "haircut", "lag_days", "impact_k", "reflexive",
     "at_risk", "yield_pa", "yield_source",
@@ -420,7 +439,7 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
     _reject_unknown(
         market,
         "market",
-        {"required_return_pa", "writedown", "fear_premium", "depeg_threshold"},
+        {"required_return_pa", "writedown", "fear_premium", "depeg_threshold", "doubt_until_day"},
     )
     market_required_return_pa = (
         _number(market, "market", "required_return_pa", minimum=0.0)
@@ -442,6 +461,24 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         if "depeg_threshold" in market
         else 0.99
     )
+
+    market_doubt_until_day = (
+        _number(market, "market", "doubt_until_day", minimum=0.0)
+        if "doubt_until_day" in market
+        else 0.0
+    )
+
+    calendar = raw.get("calendar") or {}
+    _reject_unknown(calendar, "calendar", {"business_days", "start_weekday", "holidays"})
+    business_days = calendar.get("business_days", False)
+    if not isinstance(business_days, bool):
+        _fail("calendar.business_days", "must be true or false")
+    weekday = str(calendar.get("start_weekday", "monday")).lower()
+    if weekday not in _WEEKDAYS:
+        _fail("calendar.start_weekday", f"expected a weekday name, found {weekday!r}")
+    holidays = calendar.get("holidays") or []
+    if not all(isinstance(h, int) and not isinstance(h, bool) and h >= 1 for h in holidays):
+        _fail("calendar.holidays", "expected whole day numbers counted from 1")
 
     reserve = raw["reserve"]
     if not isinstance(reserve, list) or not reserve:
@@ -613,6 +650,10 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         market_writedown=market_writedown,
         market_fear_premium=market_fear_premium,
         depeg_threshold=depeg_threshold,
+        market_doubt_until_day=market_doubt_until_day,
+        business_days=business_days,
+        start_weekday=_WEEKDAYS.index(weekday),
+        holidays=tuple(holidays),
         coverage_sensitivity=coverage_sensitivity,
         reference_coverage=reference_coverage,
         depletion=depletion,

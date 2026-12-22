@@ -152,10 +152,25 @@ struct HolderParams {
 // All three parameters at their defaults leave the price at par at all times and
 // nothing in the model reads it, so a configuration that ignores this gets the
 // behaviour it had before this existed.
+//
+// doubt_until_day ends the writedown, because doubt ends when news arrives. The
+// writedown applies on days up to and including it. Zero means it never ends.
 struct MarketParams {
   double required_return_pa = 0.0;  // yearly return a buyer wants while waiting
   double writedown = 0.0;           // share of at risk assets the market writes off
   double fear_premium = 0.0;        // flat discount while in distress, in price units
+  double doubt_until_day = 0.0;     // last day the writedown applies; 0 is forever
+};
+
+// The MAS framework of 15 August 2023 counts the redemption window in business
+// days, so weekends are part of the rule and not a detail. With this on, holders
+// still ask on closed days, but nothing is sold, settled or paid on them, and
+// both settlement lags and the redemption window count open days only.
+// Day 1 is the first simulated day.
+struct CalendarParams {
+  bool business_days = false;
+  int start_weekday = 0;         // weekday of day 1, Monday 0 to Sunday 6
+  std::vector<int> holidays;     // closed days, numbered from day 1
 };
 
 struct SimConfig {
@@ -171,6 +186,7 @@ struct SimConfig {
   FeedbackParams feedback;
   HolderParams holders;
   MarketParams market;
+  CalendarParams calendar;
   std::uint64_t seed = 0;
   std::uint64_t paths = 1;
   // Worker threads for run_paths. One is serial. Every path has its own
@@ -197,6 +213,9 @@ struct PathResult {
   double peak_intensity_multiplier = 1.0;  // the most pressure feedback applied on this path
   double min_market_price = 1.0;           // deepest the secondary market fell
   double days_below_peg = 0.0;             // time spent under the depeg threshold
+  // The most that was ever past its deadline and unpaid. A breach says a deadline
+  // was missed by some amount; this says by how much.
+  double peak_overdue = 0.0;
 };
 
 // The state of one path at the end of one step. Recorded only when a trace is

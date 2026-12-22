@@ -24,6 +24,10 @@ class Waterfall {
   // lag are available to pay out in the same step.
   double raise(double target, double now);
 
+  // As above, with the settlement date of each bucket given by the caller, one
+  // entry a bucket, which is how a business day calendar reaches a sale.
+  double raise(double target, double now, const std::vector<double>& settles_at);
+
   // Take amount out of settled cash to pay redemptions.
   void pay(double amount);
 
