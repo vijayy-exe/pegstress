@@ -48,6 +48,10 @@ class RefConfig:
     seed: int
     paths: int
     size_empirical: tuple[float, ...] = ()
+    coverage_sensitivity: float = 0.0
+    reference_coverage: float = 0.0
+    depletion: float = 0.0
+    direct_share: float = 1.0
 
 
 def from_core(cfg, paths: int | None = None) -> RefConfig:
@@ -74,49 +78,84 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
         impact="linear" if cfg.impact == core.ImpactModel.Linear else "sqrt",
         seed=cfg.seed,
         paths=paths if paths is not None else cfg.paths,
+        coverage_sensitivity=cfg.feedback.coverage_sensitivity,
+        reference_coverage=cfg.feedback.reference_coverage,
+        depletion=cfg.feedback.depletion,
+        direct_share=cfg.holders.direct_share,
     )
 
 
-def _arrival_times(cfg: RefConfig, rng: np.random.Generator) -> np.ndarray:
-    if cfg.arrival_model == "poisson":
-        mu = cfg.baseline_intensity
-        if mu <= 0.0:
-            return np.zeros(0)
-        # Draw a generous block of gaps at once and extend if the block runs
-        # short, which is the numpy way of writing the core's while loop.
-        times: list[float] = []
-        t = 0.0
-        block = max(16, int(mu * cfg.horizon_days * 1.5) + 16)
-        while True:
-            gaps = rng.exponential(1.0 / mu, size=block)
-            cumulative = t + np.cumsum(gaps)
-            inside = cumulative[cumulative < cfg.horizon_days]
-            times.extend(inside.tolist())
-            if inside.size < block:
-                break
-            t = float(cumulative[-1])
-        return np.array(times)
+class _Stream:
+    """The reference arrival process, lazy for the same reason the core's is.
 
-    # Hawkes by Ogata thinning, the same loop as the core.
-    mu, alpha, beta = cfg.baseline_intensity, cfg.excitation, cfg.decay
-    if mu <= 0.0 and alpha <= 0.0:
-        return np.zeros(0)
-    times = []
-    t = 0.0
-    excitation = 0.0
-    while True:
-        bound = mu + excitation
-        if bound <= 0.0:
-            break
-        wait = rng.exponential(1.0 / bound)
-        t += wait
-        if t >= cfg.horizon_days:
-            break
-        excitation *= math.exp(-beta * wait)
-        if rng.random() * bound <= mu + excitation:
-            times.append(t)
-            excitation += alpha
-    return np.array(times)
+    An intensity that responds to par coverage cannot be generated before the
+    path runs, because coverage depends on payments that have not happened. So
+    arrivals come out one advance at a time, with the multiplier that holds over
+    that advance supplied by the caller.
+
+    This mirrors `ArrivalStream` in `core/src/arrivals.cpp` step for step. It
+    does not mirror it draw for draw: this draws from numpy's generator and the
+    core draws from its own, so the two agree in distribution and are compared
+    statistically in `tests/test_reference_agreement.py`.
+    """
+
+    def __init__(self, cfg: RefConfig, rng: np.random.Generator) -> None:
+        self.cfg = cfg
+        self.rng = rng
+        self.feedback_on = cfg.coverage_sensitivity > 0.0 or cfg.depletion > 0.0
+        # The coverage multiplier tops out at one plus the sensitivity. Depletion
+        # only ever reduces intensity, so it does not raise the ceiling.
+        self.max_multiplier = 1.0 + max(0.0, cfg.coverage_sensitivity)
+        self.thin = self.feedback_on or cfg.arrival_model == "hawkes"
+        self.t = 0.0
+        self.excitation = 0.0
+        self.pending = False
+        self.pending_bound = 0.0
+        self.done = False
+
+    def _draw_size(self) -> float:
+        if self.cfg.size_empirical:
+            table = np.asarray(self.cfg.size_empirical, dtype=float)
+            return float(table[self.rng.integers(0, table.size)])
+        return float(self.rng.lognormal(self.cfg.size_mu, self.cfg.size_sigma))
+
+    def advance(self, until: float, multiplier: float) -> list[tuple[float, float]]:
+        cfg = self.cfg
+        mu = cfg.baseline_intensity
+        alpha = cfg.excitation if cfg.arrival_model == "hawkes" else 0.0
+        beta = cfg.decay
+        out: list[tuple[float, float]] = []
+
+        while not self.done:
+            if not self.pending:
+                bound = (mu + self.excitation) * self.max_multiplier if self.thin else mu
+                if bound <= 1e-12:
+                    self.done = True
+                    return out
+                wait = float(self.rng.exponential(1.0 / bound))
+                candidate = self.t + wait
+                if candidate >= cfg.horizon_days:
+                    self.done = True
+                    return out
+                self.excitation *= math.exp(-beta * wait)
+                self.t = candidate
+                self.pending_bound = bound
+                self.pending = True
+
+            if self.t > until:
+                return out  # a later advance owns it, under a multiplier not yet known
+
+            if not self.thin:
+                out.append((self.t, self._draw_size()))
+                self.pending = False
+                continue
+
+            intensity = (mu + self.excitation) * multiplier
+            if float(self.rng.random()) * self.pending_bound <= intensity:
+                out.append((self.t, self._draw_size()))
+                self.excitation += alpha
+            self.pending = False
+        return out
 
 
 def _proceeds(cfg: RefConfig, bucket: RefBucket, face: float) -> float:
@@ -165,15 +204,7 @@ def _size_sale(cfg: RefConfig, bucket: RefBucket, remaining: float, target: floa
 
 def run_path(cfg: RefConfig, path_index: int) -> dict:
     rng = np.random.default_rng([cfg.seed, path_index])
-    times = _arrival_times(cfg, rng)
-    if times.size == 0:
-        sizes = np.zeros(0)
-    elif cfg.size_empirical:
-        # Resampled uniformly with replacement, as the core does.
-        table = np.asarray(cfg.size_empirical, dtype=float)
-        sizes = table[rng.integers(0, table.size, size=times.size)]
-    else:
-        sizes = rng.lognormal(cfg.size_mu, cfg.size_sigma, size=times.size)
+    stream = _Stream(cfg, rng)
 
     remaining = [b.notional for b in cfg.buckets]
     pending: list[tuple[float, float]] = []  # amount, settles at
@@ -188,10 +219,19 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
     breached = False
     breach_time = float("nan")
     arrivals_admitted = 0
+    arrivals_seen = 0
+    peak_multiplier = 1.0
+
+    redeemable = cfg.circulation * cfg.direct_share
+    opening_coverage = (
+        sum(b.notional for b in cfg.buckets) / cfg.circulation if cfg.circulation > EPS else 1.0
+    )
+    reference_coverage = (
+        cfg.reference_coverage if cfg.reference_coverage > 0.0 else opening_coverage
+    )
 
     run_to = cfg.horizon_days + cfg.redemption_window_days
     steps = math.ceil(run_to / cfg.step_days - EPS)
-    next_arrival = 0
 
     for step in range(steps):
         now = min((step + 1) * cfg.step_days, run_to)
@@ -204,16 +244,33 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                 still_pending.append((amount, settles_at))
         pending = still_pending
 
-        while next_arrival < times.size and times[next_arrival] <= now + EPS:
-            size = min(float(sizes[next_arrival]), cfg.circulation - admitted)
-            arrived_at = float(times[next_arrival])
-            next_arrival += 1
+        # Pressure read from the issuer at the start of the step, before this
+        # step's arrivals, and held constant across it. Same convention as the
+        # core, and the reason thinning stays valid.
+        multiplier = 1.0
+        if cfg.coverage_sensitivity > 0.0 and reference_coverage > EPS:
+            liabilities_now = cfg.circulation - total_paid
+            # Book value, matching Waterfall::assets_at_book: cash, proceeds
+            # sold but not yet settled, and unsold face value. No haircut is
+            # taken here, because nothing has been sold yet.
+            assets_now = cash + sum(amount for amount, _ in pending) + sum(remaining)
+            coverage = assets_now / liabilities_now if liabilities_now > EPS else 1.0
+            shortfall = max(0.0, 1.0 - coverage / reference_coverage)
+            multiplier *= 1.0 + cfg.coverage_sensitivity * shortfall
+        if cfg.depletion > 0.0 and redeemable > EPS:
+            share_left = max(0.0, (redeemable - admitted) / redeemable)
+            multiplier *= 1.0 - cfg.depletion * (1.0 - share_left)
+        peak_multiplier = max(peak_multiplier, multiplier)
+
+        for arrived_at, raw_size in stream.advance(now + EPS, multiplier):
+            arrivals_seen += 1
+            size = min(float(raw_size), redeemable - admitted)
             if size <= EPS:
                 continue
             admitted += size
             total_demand += size
             arrivals_admitted += 1
-            queue.append([arrived_at, size])
+            queue.append([float(arrived_at), size])
 
         demand = sum(item[1] for item in queue)
 
@@ -285,8 +342,9 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
         "liquidation_cost": liquidation_cost,
         "total_demand": total_demand,
         "total_paid": total_paid,
-        "arrivals": int(times.size),
+        "arrivals": arrivals_seen,
         "arrivals_admitted": arrivals_admitted,
+        "peak_intensity_multiplier": peak_multiplier,
     }
 
 
@@ -297,6 +355,9 @@ def run_paths_arrays(cfg: RefConfig) -> dict:
     out = {
         "breached": np.array([r["breached"] for r in results], dtype=bool),
         "arrivals": np.array([r["arrivals"] for r in results], dtype=np.uint64),
+        "peak_intensity_multiplier": np.array(
+            [r["peak_intensity_multiplier"] for r in results], dtype=float
+        ),
         "arrivals_admitted": np.array(
             [r["arrivals_admitted"] for r in results], dtype=np.uint64
         ),

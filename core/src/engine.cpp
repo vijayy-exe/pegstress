@@ -45,21 +45,51 @@ void validate(const SimConfig& cfg) {
       throw std::invalid_argument("every empirical redemption size must be positive");
   }
   if (cfg.buckets.empty()) throw std::invalid_argument("the reserve has no buckets");
+  if (cfg.feedback.coverage_sensitivity < 0.0)
+    throw std::invalid_argument("coverage_sensitivity must not be negative");
+  if (cfg.feedback.reference_coverage < 0.0)
+    throw std::invalid_argument("reference_coverage must not be negative");
+  if (cfg.feedback.depletion < 0.0 || cfg.feedback.depletion > 1.0)
+    throw std::invalid_argument("depletion must be between 0 and 1");
+  if (!(cfg.holders.direct_share > 0.0) || cfg.holders.direct_share > 1.0)
+    throw std::invalid_argument("direct_share must be above 0 and at most 1");
+  // Feedback multiplies the intensity, and therefore the expected number of
+  // offspring each arrival produces. The stationarity condition is not
+  // excitation below decay any more but excitation times the largest
+  // multiplier below decay. Without this check a sensitivity that looks modest
+  // turns a stable Hawkes process into an explosive one, and the first sign of
+  // it is the arrival vector exhausting memory.
+  if (cfg.arrival_model == ArrivalModel::Hawkes) {
+    const double ceiling = 1.0 + cfg.feedback.coverage_sensitivity;
+    if (cfg.arrivals.excitation * ceiling >= cfg.arrivals.decay)
+      throw std::invalid_argument(
+          "excitation times one plus coverage_sensitivity must stay below "
+          "decay, otherwise feedback pushes the branching ratio to one and the "
+          "process explodes; lower the sensitivity or the excitation");
+  }
 }
 
 namespace {
 
 PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) {
   Rng rng = rng_for_path(cfg.seed, path_index);
-  const std::vector<Arrival> arrivals = generate_arrivals(cfg, rng);
+  ArrivalStream stream(cfg, rng);
+  std::vector<Arrival> arrivals;  // reused each step, not the whole path
 
   Waterfall reserve(cfg.buckets, cfg.impact);
   std::deque<Request> queue;
   PathTrace trace;
   PathResult& result = trace.result;
-  result.arrivals = arrivals.size();
 
-  std::size_t next_arrival = 0;
+  // Only a share of the float may redeem with the issuer. The rest reach
+  // redemption through those holders, which this model does not represent, so
+  // the redeemable base is the cap on cumulative admitted demand.
+  const double redeemable = cfg.circulation * cfg.holders.direct_share;
+  const double opening_coverage =
+      cfg.circulation > kEps ? reserve.assets_at_book() / cfg.circulation : 1.0;
+  const double reference_coverage = cfg.feedback.reference_coverage > 0.0
+                                        ? cfg.feedback.reference_coverage
+                                        : opening_coverage;
   // Arrivals stop at the horizon but the path runs on for one redemption
   // window past it. A request arriving on the last day still has the whole
   // window to be paid in, and cutting the loop at the horizon would report it
@@ -73,13 +103,33 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
 
     reserve.settle_due(now);
 
-    while (next_arrival < arrivals.size() && arrivals[next_arrival].time <= now + kEps) {
-      const Arrival& a = arrivals[next_arrival];
-      ++next_arrival;
-      // Nobody can redeem more than is in circulation. Demand past that point
-      // is truncated rather than dropped, so a run that asks for everything
-      // asks for exactly the circulation and no more.
-      const double size = std::min(a.size, cfg.circulation - admitted);
+    // Pressure is read from the issuer as it stands at the start of the step,
+    // before this step's arrivals, and held constant across the step. Holding
+    // it constant is what keeps the intensity falling between arrivals, which
+    // is what makes thinning valid; see ArrivalStream.
+    double multiplier = 1.0;
+    if (cfg.feedback.coverage_sensitivity > 0.0 && reference_coverage > kEps) {
+      const double liabilities_now = cfg.circulation - result.total_paid;
+      const double coverage =
+          liabilities_now > kEps ? reserve.assets_at_book() / liabilities_now : 1.0;
+      const double shortfall = std::max(0.0, 1.0 - coverage / reference_coverage);
+      multiplier *= 1.0 + cfg.feedback.coverage_sensitivity * shortfall;
+    }
+    if (cfg.feedback.depletion > 0.0 && redeemable > kEps) {
+      const double remaining = std::max(0.0, (redeemable - admitted) / redeemable);
+      multiplier *= 1.0 - cfg.feedback.depletion * (1.0 - remaining);
+    }
+    result.peak_intensity_multiplier =
+        std::max(result.peak_intensity_multiplier, multiplier);
+
+    arrivals.clear();
+    stream.advance(now + kEps, multiplier, arrivals);
+    for (const Arrival& a : arrivals) {
+      ++result.arrivals;
+      // Nobody can redeem more than the redeemable base holds. Demand past that
+      // point is truncated rather than dropped, so a run that asks for
+      // everything asks for exactly the base and no more.
+      const double size = std::min(a.size, redeemable - admitted);
       if (size <= kEps) continue;
       admitted += size;
       queue.push_back(Request{a.time, size});
@@ -140,6 +190,7 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
       rec.par_coverage =
           rec.liabilities > kEps ? reserve.assets_at_book() / rec.liabilities : 1.0;
       rec.liquidation_cost_cumulative = reserve.liquidation_cost();
+      rec.intensity_multiplier = multiplier;
       trace.steps.push_back(rec);
     }
   }

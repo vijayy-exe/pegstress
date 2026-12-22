@@ -38,6 +38,37 @@ struct ArrivalParams {
   double decay = 1.0;
 };
 
+// How redemption pressure responds to the issuer. Two multipliers on the
+// arrival intensity, both one when switched off, so a configuration that
+// leaves them off reproduces an exogenous run exactly.
+//
+// coverage_sensitivity drives the feedback loop a run is made of: as par
+// coverage falls below where it opened, redeeming becomes more attractive and
+// intensity rises. The multiplier is
+//   1 + coverage_sensitivity * max(0, 1 - coverage / reference_coverage)
+// which is one at or above the reference and at most 1 + coverage_sensitivity
+// when coverage reaches zero. That ceiling is what bounds thinning, so no
+// separate bound parameter exists to fall out of step with it.
+//
+// depletion is the other direction. A redeemable base that has mostly redeemed
+// cannot keep redeeming, so intensity falls towards the share of the base still
+// held. The multiplier is 1 - depletion * (1 - remaining share), which is one
+// at depletion zero and the remaining share at depletion one. It never exceeds
+// one, so it cannot break the bound above.
+struct FeedbackParams {
+  double coverage_sensitivity = 0.0;
+  double reference_coverage = 0.0;  // zero means use the coverage the path opened at
+  double depletion = 0.0;
+};
+
+// Who may redeem with the issuer. Ma, Zeng and Zhang (NBER 33882) document that
+// only a small set of arbitrageurs redeem directly while everyone else trades in
+// secondary markets, so the redeemable base is a share of the float rather than
+// all of it. One is the whole float, which is the behaviour before this existed.
+struct HolderParams {
+  double direct_share = 1.0;
+};
+
 struct SimConfig {
   double circulation = 0.0;
   double redemption_window_days = 0.0;
@@ -48,6 +79,8 @@ struct SimConfig {
   SizeDist size;
   std::vector<Bucket> buckets;
   ImpactModel impact = ImpactModel::SquareRoot;
+  FeedbackParams feedback;
+  HolderParams holders;
   std::uint64_t seed = 0;
   std::uint64_t paths = 1;
 };
@@ -61,7 +94,8 @@ struct PathResult {
   double total_demand = 0.0;
   double total_paid = 0.0;
   std::uint64_t arrivals = 0;            // events the arrival process produced
-  std::uint64_t arrivals_admitted = 0;   // events after capping demand at circulation
+  std::uint64_t arrivals_admitted = 0;   // events after capping demand at the redeemable base
+  double peak_intensity_multiplier = 1.0;  // the most pressure feedback applied on this path
 };
 
 // The state of one path at the end of one step. Recorded only when a trace is
@@ -77,6 +111,7 @@ struct StepRecord {
   double liabilities = 0.0;        // circulation less what has been paid
   double par_coverage = 0.0;
   double liquidation_cost_cumulative = 0.0;
+  double intensity_multiplier = 1.0;  // feedback times depletion, as applied over this step
 };
 
 struct PathTrace {

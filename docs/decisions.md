@@ -2,6 +2,72 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 22 Dec 2026: redemption intensity responds to coverage, by a multiplier
+
+The one mechanism no repository in the gate 1 list has. `NEXT_PHASE.md` asked
+for the options to be written down before any code, so here they are.
+
+Three were considered. A multiplier on the intensity as a function of par
+coverage. An additive term in the Hawkes intensity driven by the coverage
+shortfall. A regime switch at a coverage threshold. The multiplier was chosen:
+it is the only one of the three whose ceiling is known in closed form, and that
+ceiling is what makes thinning valid. The additive term needs a separate bound
+that can drift out of step with the term itself, and the regime switch makes the
+intensity jump upwards between arrivals, which breaks the bound outright.
+
+The form is 1 + coverage_sensitivity times max(0, 1 - coverage / reference),
+so it is one at or above the reference coverage and at most
+1 + coverage_sensitivity when coverage reaches zero. The reference defaults to
+the coverage the path opened at. No separate maximum multiplier parameter
+exists, because a second parameter that must agree with the first is a bug
+waiting to happen.
+
+Depletion is the other multiplier, 1 - depletion times (1 - share of the
+redeemable base still held). It never exceeds one, so it cannot raise the
+ceiling. Together with a direct redeemer share, from Ma, Zeng and Zhang
+(NBER 33882), the redeemable base is a share of the float rather than all of it.
+
+### The arrival process had to become lazy
+
+Arrivals were generated for a whole path before the path ran. An intensity that
+depends on coverage cannot work that way, because coverage depends on payments
+that have not happened. `ArrivalStream` replaces it, advanced one step at a
+time with the multiplier that holds over that step.
+
+Switching feedback off reproduces the old arrivals draw for draw, not merely in
+distribution. Three things make that true. The bound uses the ceiling rather
+than the current multiplier, and with feedback off the ceiling is one, so the
+bound is the plain Hawkes bound. A candidate time drawn past the end of an
+advance is held rather than tested, and nothing else draws from the generator in
+between, so the draw order is unchanged. And a flat Poisson process with no
+feedback skips thinning entirely, exactly as before. The pinned sequence in
+`tests/test_feedback.py` is there to catch any future change to this.
+
+### A stability condition that was not obvious
+
+Feedback multiplies the intensity and therefore the expected offspring per
+arrival, so the stationarity condition is no longer excitation below decay but
+excitation times the ceiling below decay. Without that check a modest looking
+sensitivity turns a stable process into an explosive one, and the first sign is
+the arrival vector exhausting memory. That is how it was found. `validate` now
+refuses it.
+
+This has a consequence worth stating. Self excitation and coverage feedback
+compete for the same stability budget. The base scenario, at a branching ratio
+of 0.5, has room for a sensitivity of 1.0. The severe scenario, at 0.8, has room
+for only 0.25. A modeller who wants strong feedback has to accept weaker self
+excitation, and the two are not independent choices.
+
+### What it does
+
+On a variant of the severe scenario with the branching ratio lowered to 0.4 and
+expected demand matched, breach probability runs 0.0385 at no feedback, 0.0577
+at sensitivity 0.3, 0.0735 at 0.7 and 0.1047 at 1.2, with the peak multiplier
+reaching 2.2. Depletion at 0.5 takes breach to 0.0008 by cutting mean demand
+from 0.73 to 0.57 of the float. A direct share of 0.5 on the severe scenario
+takes breach to zero, because demand then caps at 0.47 of the float against a
+reserve at par.
+
 ## 22 Dec 2026: the frontier gets a reserve ratio lever, not only a cash share
 
 The 22 Dec revision asked for a reverse stress frontier over the cash share.

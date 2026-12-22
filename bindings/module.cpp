@@ -27,7 +27,8 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
   }
   const std::size_t n = results.size();
 
-  py::array_t<double> breach_time(n), peak_unmet(n), coverage(n), cost(n), demand(n), paid(n);
+  py::array_t<double> breach_time(n), peak_unmet(n), coverage(n), cost(n), demand(n), paid(n),
+      multiplier(n);
   py::array_t<bool> breached(n);
   py::array_t<std::uint64_t> arrivals(n), admitted(n);
 
@@ -40,12 +41,14 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
   auto br = breached.mutable_unchecked<1>();
   auto ar = arrivals.mutable_unchecked<1>();
   auto ad = admitted.mutable_unchecked<1>();
+  auto mx = multiplier.mutable_unchecked<1>();
 
   for (std::size_t i = 0; i < n; ++i) {
     const PathResult& r = results[i];
     bt(i) = r.breached ? r.time_to_first_breach
                        : std::numeric_limits<double>::quiet_NaN();
     pu(i) = r.peak_unmet;
+    mx(i) = r.peak_intensity_multiplier;
     cv(i) = r.terminal_par_coverage;
     ct(i) = r.liquidation_cost;
     dm(i) = r.total_demand;
@@ -62,6 +65,7 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
   out["terminal_par_coverage"] = coverage;
   out["liquidation_cost"] = cost;
   out["total_demand"] = demand;
+  out["peak_intensity_multiplier"] = multiplier;
   out["total_paid"] = paid;
   out["arrivals"] = arrivals;
   out["arrivals_admitted"] = admitted;
@@ -123,6 +127,30 @@ PYBIND11_MODULE(_core, m) {
       .def_readwrite("excitation", &ArrivalParams::excitation)
       .def_readwrite("decay", &ArrivalParams::decay);
 
+  py::class_<FeedbackParams>(m, "FeedbackParams")
+      .def(py::init([](double coverage_sensitivity, double reference_coverage,
+                       double depletion) {
+             FeedbackParams f;
+             f.coverage_sensitivity = coverage_sensitivity;
+             f.reference_coverage = reference_coverage;
+             f.depletion = depletion;
+             return f;
+           }),
+           py::arg("coverage_sensitivity") = 0.0, py::arg("reference_coverage") = 0.0,
+           py::arg("depletion") = 0.0)
+      .def_readwrite("coverage_sensitivity", &FeedbackParams::coverage_sensitivity)
+      .def_readwrite("reference_coverage", &FeedbackParams::reference_coverage)
+      .def_readwrite("depletion", &FeedbackParams::depletion);
+
+  py::class_<HolderParams>(m, "HolderParams")
+      .def(py::init([](double direct_share) {
+             HolderParams h;
+             h.direct_share = direct_share;
+             return h;
+           }),
+           py::arg("direct_share") = 1.0)
+      .def_readwrite("direct_share", &HolderParams::direct_share);
+
   py::class_<SimConfig>(m, "SimConfig")
       .def(py::init<>())
       .def_readwrite("circulation", &SimConfig::circulation)
@@ -134,6 +162,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readwrite("size", &SimConfig::size)
       .def_readwrite("buckets", &SimConfig::buckets)
       .def_readwrite("impact", &SimConfig::impact)
+      .def_readwrite("feedback", &SimConfig::feedback)
+      .def_readwrite("holders", &SimConfig::holders)
       .def_readwrite("seed", &SimConfig::seed)
       .def_readwrite("paths", &SimConfig::paths);
 
@@ -146,7 +176,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("total_demand", &PathResult::total_demand)
       .def_readonly("total_paid", &PathResult::total_paid)
       .def_readonly("arrivals", &PathResult::arrivals)
-      .def_readonly("arrivals_admitted", &PathResult::arrivals_admitted);
+      .def_readonly("arrivals_admitted", &PathResult::arrivals_admitted)
+      .def_readonly("peak_intensity_multiplier", &PathResult::peak_intensity_multiplier);
 
   py::class_<StepRecord>(m, "StepRecord")
       .def_readonly("time", &StepRecord::time)
@@ -158,7 +189,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("liabilities", &StepRecord::liabilities)
       .def_readonly("par_coverage", &StepRecord::par_coverage)
       .def_readonly("liquidation_cost_cumulative",
-                    &StepRecord::liquidation_cost_cumulative);
+                    &StepRecord::liquidation_cost_cumulative)
+      .def_readonly("intensity_multiplier", &StepRecord::intensity_multiplier);
 
   py::class_<PathTrace>(m, "PathTrace")
       .def_readonly("result", &PathTrace::result)

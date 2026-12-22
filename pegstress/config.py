@@ -34,6 +34,9 @@ SWEEPABLE = {
     "seed",
     "impact",
     "arrival_model",
+    "coverage_sensitivity",
+    "depletion",
+    "direct_share",
 }
 
 
@@ -111,6 +114,10 @@ class Scenario:
     step_days: float
     seed: int
     impact: str
+    coverage_sensitivity: float = 0.0
+    reference_coverage: float = 0.0
+    depletion: float = 0.0
+    direct_share: float = 1.0
     size_file: str | None = None
     size_samples: tuple[float, ...] = ()
     source: Path | None = None
@@ -156,6 +163,12 @@ class Scenario:
         cfg.impact = (
             core.ImpactModel.Linear if self.impact == "linear" else core.ImpactModel.SquareRoot
         )
+        cfg.feedback = core.FeedbackParams(
+            coverage_sensitivity=self.coverage_sensitivity,
+            reference_coverage=self.reference_coverage,
+            depletion=self.depletion,
+        )
+        cfg.holders = core.HolderParams(direct_share=self.direct_share)
         cfg.seed = self.seed
         cfg.paths = self.paths
         for key, value in overrides.items():
@@ -192,6 +205,15 @@ class Scenario:
             "redemptions.size_sample_mean": (
                 sum(self.size_samples) / len(self.size_samples) if self.size_samples else None
             ),
+            "feedback.coverage_sensitivity": self.coverage_sensitivity,
+            "feedback.reference_coverage": self.reference_coverage or None,
+            "feedback.depletion": self.depletion,
+            "feedback.effective_branching_ceiling": (
+                self.excitation * (1.0 + self.coverage_sensitivity) / self.decay
+                if self.arrival_model == "hawkes"
+                else 0.0
+            ),
+            "holders.direct_share": self.direct_share,
             "simulation.paths": self.paths,
             "simulation.horizon_days": self.horizon_days,
             "simulation.step_days": self.step_days,
@@ -211,7 +233,10 @@ class Scenario:
         return out
 
 
-_TOP_LEVEL = {"meta", "regulatory", "issuer", "reserve", "redemptions", "simulation", "sweep"}
+_TOP_LEVEL = {
+    "meta", "regulatory", "issuer", "reserve", "redemptions", "simulation", "sweep",
+    "feedback", "holders",
+}
 _BUCKET_KEYS = {
     "name", "class", "weight", "haircut", "lag_days", "impact_k", "yield_pa", "yield_source",
 }
@@ -301,6 +326,36 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
     circulation = _number(issuer, "issuer", "circulation", minimum=0.0)
     if circulation <= 0.0:
         _fail("issuer.circulation", "must be positive")
+
+    feedback = raw.get("feedback") or {}
+    _reject_unknown(
+        feedback, "feedback", {"coverage_sensitivity", "reference_coverage", "depletion"}
+    )
+    coverage_sensitivity = (
+        _number(feedback, "feedback", "coverage_sensitivity", minimum=0.0)
+        if "coverage_sensitivity" in feedback
+        else 0.0
+    )
+    reference_coverage = (
+        _number(feedback, "feedback", "reference_coverage", minimum=0.0)
+        if "reference_coverage" in feedback
+        else 0.0
+    )
+    depletion = (
+        _number(feedback, "feedback", "depletion", minimum=0.0, maximum=1.0)
+        if "depletion" in feedback
+        else 0.0
+    )
+
+    holders = raw.get("holders") or {}
+    _reject_unknown(holders, "holders", {"direct_share"})
+    direct_share = (
+        _number(holders, "holders", "direct_share", minimum=0.0, maximum=1.0)
+        if "direct_share" in holders
+        else 1.0
+    )
+    if direct_share <= 0.0:
+        _fail("holders.direct_share", "must be above 0; nobody could redeem at all")
 
     reserve = raw["reserve"]
     if not isinstance(reserve, list) or not reserve:
@@ -428,6 +483,10 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         step_days=step,
         seed=seed,
         impact=impact,
+        coverage_sensitivity=coverage_sensitivity,
+        reference_coverage=reference_coverage,
+        depletion=depletion,
+        direct_share=direct_share,
         source=source,
         notes=tuple(str(n) for n in notes),
         sweep=parse_sweep(raw.get("sweep")),
