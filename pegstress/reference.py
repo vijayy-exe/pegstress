@@ -38,10 +38,11 @@ class RefConfig:
     redemption_window_days: float
     horizon_days: float
     step_days: float
-    arrival_model: str  # "poisson" or "hawkes"
+    arrival_model: str  # "poisson", "hawkes" or "schedule"
     baseline_intensity: float
     excitation: float
     decay: float
+    front_load: float
     size_mu: float
     size_sigma: float
     buckets: list[RefBucket]
@@ -66,10 +67,17 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
         redemption_window_days=cfg.redemption_window_days,
         horizon_days=cfg.horizon_days,
         step_days=cfg.step_days,
-        arrival_model="hawkes" if cfg.arrival_model == core.ArrivalModel.Hawkes else "poisson",
+        arrival_model=(
+            "hawkes"
+            if cfg.arrival_model == core.ArrivalModel.Hawkes
+            else "schedule"
+            if cfg.arrival_model == core.ArrivalModel.Schedule
+            else "poisson"
+        ),
         baseline_intensity=cfg.arrivals.baseline_intensity,
         excitation=cfg.arrivals.excitation,
         decay=cfg.arrivals.decay,
+        front_load=cfg.arrivals.front_load,
         size_mu=cfg.size.mu,
         size_sigma=cfg.size.sigma,
         size_empirical=tuple(cfg.size.empirical),
@@ -119,6 +127,11 @@ class _Stream:
         self.pending = False
         self.pending_bound = 0.0
         self.done = False
+        # Schedule only: per day shares, the total they divide, and how far
+        # through the horizon the stream has walked.
+        self.shares: list[float] = []
+        self.total = 0.0
+        self.day = 0
 
     def _draw_size(self) -> float:
         if self.cfg.size_empirical:
@@ -126,8 +139,35 @@ class _Stream:
             return float(table[self.rng.integers(0, table.size)])
         return float(self.rng.lognormal(self.cfg.size_mu, self.cfg.size_sigma))
 
+    def _mean_size(self) -> float:
+        if self.cfg.size_empirical:
+            return sum(self.cfg.size_empirical) / len(self.cfg.size_empirical)
+        return math.exp(self.cfg.size_mu + 0.5 * self.cfg.size_sigma**2)
+
     def advance(self, until: float, multiplier: float) -> list[tuple[float, float]]:
         cfg = self.cfg
+        if cfg.arrival_model == "schedule":
+            # Deterministic, so no draw is taken. Mirrors ArrivalStream.
+            days = math.ceil(cfg.horizon_days - 1e-12)
+            if days <= 0:
+                self.done = True
+                return []
+            if not self.shares:
+                decay = 1.0 - min(0.95, max(0.0, cfg.front_load))
+                weights = [decay**d for d in range(days)]
+                total_weight = sum(weights)
+                self.shares = [w / total_weight for w in weights]
+                self.total = cfg.baseline_intensity * cfg.horizon_days * self._mean_size()
+            out: list[tuple[float, float]] = []
+            while self.day < days:
+                when = self.day + 0.5
+                if when > until:
+                    return out
+                out.append((when, self.total * self.shares[self.day] * multiplier))
+                self.day += 1
+            self.done = True
+            return out
+
         mu = cfg.baseline_intensity
         alpha = cfg.excitation if cfg.arrival_model == "hawkes" else 0.0
         beta = cfg.decay

@@ -47,6 +47,8 @@ void validate(const SimConfig& cfg) {
       throw std::invalid_argument("every empirical redemption size must be positive");
   }
   if (cfg.buckets.empty()) throw std::invalid_argument("the reserve has no buckets");
+  if (cfg.arrivals.front_load < 0.0 || cfg.arrivals.front_load > 0.95)
+    throw std::invalid_argument("front_load must be between 0 and 0.95");
   if (cfg.feedback.coverage_sensitivity < 0.0)
     throw std::invalid_argument("coverage_sensitivity must not be negative");
   if (cfg.feedback.reference_coverage < 0.0)

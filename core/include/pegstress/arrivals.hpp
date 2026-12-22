@@ -58,6 +58,11 @@ class ArrivalStream {
   bool pending_ = false;        // a candidate time is drawn and awaiting its test
   double pending_bound_ = 0.0;
   bool done_ = false;
+  // Schedule only: the per day shares, the total they divide, and how far
+  // through the horizon the stream has walked.
+  std::vector<double> shares_;
+  double total_ = 0.0;
+  int day_ = 0;
 };
 
 // Arrival times on [0, horizon), in increasing order, with a size drawn for

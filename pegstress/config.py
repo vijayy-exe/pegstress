@@ -34,6 +34,7 @@ SWEEPABLE = {
     "seed",
     "impact",
     "arrival_model",
+    "front_load",
     "coverage_sensitivity",
     "depletion",
     "direct_share",
@@ -115,6 +116,7 @@ class Scenario:
     step_days: float
     seed: int
     impact: str
+    front_load: float = 0.0
     feedback_driver: str = "coverage_book"
     coverage_sensitivity: float = 0.0
     reference_coverage: float = 0.0
@@ -137,15 +139,15 @@ class Scenario:
         cfg.redemption_window_days = self.redemption_window_days
         cfg.horizon_days = self.horizon_days
         cfg.step_days = self.step_days
-        cfg.arrival_model = (
-            core.ArrivalModel.Hawkes
-            if self.arrival_model == "hawkes"
-            else core.ArrivalModel.Poisson
-        )
+        cfg.arrival_model = {
+            "hawkes": core.ArrivalModel.Hawkes,
+            "schedule": core.ArrivalModel.Schedule,
+        }.get(self.arrival_model, core.ArrivalModel.Poisson)
         cfg.arrivals = core.ArrivalParams(
             baseline_intensity=self.baseline_intensity,
             excitation=self.excitation,
             decay=self.decay,
+            front_load=self.front_load,
         )
         cfg.size = core.SizeDist(
             mu=self.size_mu,
@@ -197,6 +199,9 @@ class Scenario:
             "issuer.circulation": self.circulation,
             "reserve.total_face_value": self.reserve_total,
             "redemptions.model": self.arrival_model,
+            "redemptions.front_load": (
+                self.front_load if self.arrival_model == "schedule" else None
+            ),
             "redemptions.baseline_intensity_per_day": self.baseline_intensity,
             "redemptions.excitation": self.excitation,
             "redemptions.decay": self.decay,
@@ -419,12 +424,15 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
     _reject_unknown(
         redemptions,
         "redemptions",
-        {"model", "baseline_intensity", "excitation", "decay", "size"},
+        {"model", "baseline_intensity", "excitation", "decay", "size", "front_load"},
     )
     _require(redemptions, "redemptions", ["model", "baseline_intensity", "size"])
     model = redemptions["model"]
-    if model not in {"poisson", "hawkes"}:
-        _fail("redemptions.model", f"must be poisson or hawkes, found {model!r}")
+    if model not in {"poisson", "hawkes", "schedule"}:
+        _fail(
+            "redemptions.model",
+            f"must be poisson, hawkes or schedule, found {model!r}",
+        )
     baseline = _number(redemptions, "redemptions", "baseline_intensity", minimum=0.0)
     decay = _number(redemptions, "redemptions", "decay", minimum=1e-12) if "decay" in redemptions else 1.0
     excitation = (
@@ -432,8 +440,21 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         if "excitation" in redemptions
         else 0.0
     )
-    if model == "poisson" and excitation:
-        _fail("redemptions.excitation", "must be zero or absent when the model is poisson")
+    if model in {"poisson", "schedule"} and excitation:
+        _fail(
+            "redemptions.excitation",
+            f"must be zero or absent when the model is {model}",
+        )
+    front_load = (
+        _number(redemptions, "redemptions", "front_load", minimum=0.0, maximum=0.95)
+        if "front_load" in redemptions
+        else 0.0
+    )
+    if model != "schedule" and front_load:
+        _fail(
+            "redemptions.front_load",
+            "only applies to the schedule model, which is the deterministic one",
+        )
     if model == "hawkes" and excitation >= decay:
         _fail(
             "redemptions.excitation",
@@ -494,6 +515,7 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         circulation=circulation,
         buckets=tuple(buckets),
         arrival_model=model,
+        front_load=front_load,
         baseline_intensity=baseline,
         excitation=excitation,
         decay=decay,

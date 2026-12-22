@@ -214,6 +214,35 @@ do not is a stochastic clustered arrival process, holder depletion, a two tier
 holder structure, and a compiled core with a second implementation to check it
 against.
 
+## The experiment this exists to run
+
+Every stablecoin stress tool found in gate 1b delivers the run on a schedule: a
+fixed share of the total each day. `docs/clustering.md` asks what that costs, by
+holding the expected total fixed and changing only how the arrivals are spread.
+
+Matched on the same expected total, 0.75 of the float, a deterministic schedule
+puts the probability of failing to redeem at par within the window at zero, at
+every shape tried including one that lands 95 percent of the run on day one.
+Arrivals drawn at random put it at 0.0326, and clustered arrivals at a branching
+ratio of 0.8 put it at 0.0932.
+
+The split matters more than that headline, and it is not what was expected.
+Clustering works mostly by making the run more likely to exhaust the redeemable
+base at all, from 1.6 to 7.5 percent of paths. The pure timing effect, breach
+among paths that never exhausted it, is real but smaller: 1.6 to 2.6 percent.
+
+What this does not say is that an assumed spread is the wrong size. PegGuard
+redraws run size from a lognormal with a sigma of 0.25, which on a run of three
+quarters of the float is a standard deviation near 0.19, and the spread
+clustering produces here is about 0.20. Same order of magnitude. What it says is
+narrower: a spread that comes out of a clustering parameter is connected to
+something estimable from observed redemption timestamps, and a spread that is
+assumed is not. The timing channel is invisible to any tool without an arrival
+process however its run size is drawn.
+
+A deterministic schedule is available as `model: schedule` with a `front_load`,
+so the comparison can be rerun rather than taken on trust.
+
 ## Reflexivity, on both sides
 
 Two channels, both off by default.

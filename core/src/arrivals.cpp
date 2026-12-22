@@ -10,6 +10,22 @@ namespace {
 constexpr double kEps = 1e-12;
 }
 
+namespace {
+
+// Mean redemption size, used to turn an intensity into a total for the
+// deterministic schedule. Lognormal mean is exp(mu + sigma squared over two);
+// an empirical table is resampled uniformly so its mean is the sample mean.
+double mean_size(const SimConfig& cfg) {
+  if (!cfg.size.empirical.empty()) {
+    double total = 0.0;
+    for (double value : cfg.size.empirical) total += value;
+    return total / static_cast<double>(cfg.size.empirical.size());
+  }
+  return std::exp(cfg.size.mu + 0.5 * cfg.size.sigma * cfg.size.sigma);
+}
+
+}  // namespace
+
 ArrivalStream::ArrivalStream(const SimConfig& cfg, Rng& rng) : cfg_(cfg), rng_(rng) {
   feedback_on_ = cfg.feedback.coverage_sensitivity > 0.0 || cfg.feedback.depletion > 0.0;
   // The coverage multiplier tops out at one plus the sensitivity, when coverage
@@ -26,6 +42,38 @@ double ArrivalStream::draw_size() {
 }
 
 void ArrivalStream::advance(double until, double multiplier, std::vector<Arrival>& out) {
+  if (cfg_.arrival_model == ArrivalModel::Schedule) {
+    // One deterministic arrival a day, sized by the decay shares. The
+    // multiplier still applies, so feedback works here too, but no draw is
+    // taken from the generator: the timing carries no randomness at all.
+    const auto days = static_cast<int>(std::ceil(cfg_.horizon_days - 1e-12));
+    if (days <= 0) {
+      done_ = true;
+      return;
+    }
+    if (shares_.empty()) {
+      const double decay = 1.0 - std::min(0.95, std::max(0.0, cfg_.arrivals.front_load));
+      double sum = 0.0;
+      shares_.reserve(days);
+      for (int d = 0; d < days; ++d) {
+        const double w = std::pow(decay, d);
+        shares_.push_back(w);
+        sum += w;
+      }
+      for (double& w : shares_) w /= sum;
+      total_ = cfg_.arrivals.baseline_intensity * cfg_.horizon_days * mean_size(cfg_);
+    }
+    while (day_ < days) {
+      // Placed mid day so it falls strictly inside that day's step.
+      const double when = static_cast<double>(day_) + 0.5;
+      if (when > until) return;
+      out.push_back(Arrival{when, total_ * shares_[day_] * multiplier});
+      ++day_;
+    }
+    done_ = true;
+    return;
+  }
+
   const double mu = cfg_.arrivals.baseline_intensity;
   const double alpha =
       cfg_.arrival_model == ArrivalModel::Hawkes ? cfg_.arrivals.excitation : 0.0;
@@ -86,6 +134,7 @@ std::vector<Arrival> generate_arrivals(const SimConfig& cfg, Rng& rng) {
   switch (cfg.arrival_model) {
     case ArrivalModel::Poisson:
     case ArrivalModel::Hawkes:
+    case ArrivalModel::Schedule:
       return collect(cfg, rng);
   }
   throw std::runtime_error("unknown arrival model");

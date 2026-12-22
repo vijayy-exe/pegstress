@@ -6,7 +6,15 @@
 
 namespace pegstress {
 
-enum class ArrivalModel { Poisson, Hawkes };
+// Schedule is not a stochastic process. It is a deterministic front loaded
+// decay, the shape used by madhupolluru/IS4228-TeamBulge-PegGuard, where the
+// share of the run arriving on day d is proportional to (1 - front_load)^d and
+// the shares sum to one. It is here to be compared against, not because it is a
+// better model: holding every parameter fixed it gives one answer rather than a
+// distribution, because nothing about the timing is random. Matching it against
+// Poisson and Hawkes at the same expected total is what measures the cost of
+// assuming a run arrives smoothly.
+enum class ArrivalModel { Poisson, Hawkes, Schedule };
 
 // What the feedback multiplier reads off the issuer.
 //
@@ -63,6 +71,12 @@ struct ArrivalParams {
   double baseline_intensity = 0.0;
   double excitation = 0.0;
   double decay = 1.0;
+  // Schedule only. Higher puts more of the run on the first day. Capped at 0.95
+  // as in the source this shape is taken from. The total the schedule delivers
+  // is baseline_intensity * horizon_days * the mean redemption size, which is
+  // exactly the expected total of a Poisson process with the same baseline, so
+  // the two are matched by construction.
+  double front_load = 0.0;
 };
 
 // How redemption pressure responds to the issuer. Two multipliers on the

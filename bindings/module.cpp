@@ -81,7 +81,8 @@ PYBIND11_MODULE(_core, m) {
 
   py::enum_<ArrivalModel>(m, "ArrivalModel")
       .value("Poisson", ArrivalModel::Poisson)
-      .value("Hawkes", ArrivalModel::Hawkes);
+      .value("Hawkes", ArrivalModel::Hawkes)
+      .value("Schedule", ArrivalModel::Schedule);
 
   py::enum_<ImpactModel>(m, "ImpactModel")
       .value("SquareRoot", ImpactModel::SquareRoot)
@@ -120,14 +121,16 @@ PYBIND11_MODULE(_core, m) {
       .def_readwrite("empirical", &SizeDist::empirical);
 
   py::class_<ArrivalParams>(m, "ArrivalParams")
-      .def(py::init([](double baseline_intensity, double excitation, double decay) {
-             return ArrivalParams{baseline_intensity, excitation, decay};
+      .def(py::init([](double baseline_intensity, double excitation, double decay,
+                       double front_load) {
+             return ArrivalParams{baseline_intensity, excitation, decay, front_load};
            }),
            py::arg("baseline_intensity") = 0.0, py::arg("excitation") = 0.0,
-           py::arg("decay") = 1.0)
+           py::arg("decay") = 1.0, py::arg("front_load") = 0.0)
       .def_readwrite("baseline_intensity", &ArrivalParams::baseline_intensity)
       .def_readwrite("excitation", &ArrivalParams::excitation)
-      .def_readwrite("decay", &ArrivalParams::decay);
+      .def_readwrite("decay", &ArrivalParams::decay)
+      .def_readwrite("front_load", &ArrivalParams::front_load);
 
   py::enum_<FeedbackDriver>(m, "FeedbackDriver")
       .value("CoverageBook", FeedbackDriver::CoverageBook)

@@ -88,7 +88,7 @@ def test_a_good_scenario_parses():
         (tweak(regulatory={"min_reserve_ratio": -1}), "min_reserve_ratio"),
         (tweak(issuer={"circulation": 0}), "circulation"),
         (tweak(reserve=[]), "reserve"),
-        (tweak(redemptions={"model": "cox"}), "poisson or hawkes"),
+        (tweak(redemptions={"model": "cox"}), "poisson, hawkes or schedule"),
         (tweak(redemptions={"excitation": 1.0, "decay": 1.0}), "branching ratio"),
         (tweak(redemptions={"model": "poisson", "excitation": 0.5}), "poisson"),
         (tweak(simulation={"paths": 0}), "paths"),
