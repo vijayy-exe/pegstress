@@ -51,6 +51,7 @@ class RefConfig:
     paths: int
     size_empirical: tuple[float, ...] = ()
     driver: str = "coverage_book"  # coverage_book or peg_deviation
+    lag_days: float = 0.0
     coverage_sensitivity: float = 0.0
     reference_coverage: float = 0.0
     depletion: float = 0.0
@@ -93,6 +94,7 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
             if cfg.feedback.driver == core.FeedbackDriver.PegDeviation
             else "coverage_book"
         ),
+        lag_days=cfg.feedback.lag_days,
         coverage_sensitivity=cfg.feedback.coverage_sensitivity,
         reference_coverage=cfg.feedback.reference_coverage,
         depletion=cfg.feedback.depletion,
@@ -281,6 +283,8 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
     arrivals_admitted = 0
     arrivals_seen = 0
     peak_multiplier = 1.0
+    pressure_history: list[float] = []
+    lag_steps = max(0, int(math.floor(cfg.lag_days / cfg.step_days + 1e-9)))
 
     redeemable = cfg.circulation * cfg.direct_share
     opening_coverage = (
@@ -373,7 +377,16 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                 assets_now = cash + in_flight + sum(remaining)
                 coverage = assets_now / liabilities_now if liabilities_now > EPS else 1.0
                 pressure = max(0.0, 1.0 - coverage / reference_coverage)
-            multiplier *= 1.0 + cfg.coverage_sensitivity * min(1.0, pressure)
+            # Recorded every step so a lagged reading has a history to look
+            # back through. Only reached when feedback is on, which is the only
+            # time the history is read. Mirrors the core.
+            pressure_history.append(min(1.0, pressure))
+            index = (
+                len(pressure_history) - 1 - lag_steps
+                if len(pressure_history) > lag_steps
+                else 0
+            )
+            multiplier *= 1.0 + cfg.coverage_sensitivity * pressure_history[index]
         if cfg.depletion > 0.0 and redeemable > EPS:
             share_left = max(0.0, (redeemable - admitted) / redeemable)
             multiplier *= 1.0 - cfg.depletion * (1.0 - share_left)

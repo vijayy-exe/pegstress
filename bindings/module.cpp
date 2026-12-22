@@ -138,17 +138,19 @@ PYBIND11_MODULE(_core, m) {
 
   py::class_<FeedbackParams>(m, "FeedbackParams")
       .def(py::init([](double coverage_sensitivity, double reference_coverage,
-                       double depletion, FeedbackDriver driver) {
+                       double depletion, FeedbackDriver driver, double lag_days) {
              FeedbackParams f;
              f.coverage_sensitivity = coverage_sensitivity;
              f.reference_coverage = reference_coverage;
              f.depletion = depletion;
              f.driver = driver;
+             f.lag_days = lag_days;
              return f;
            }),
            py::arg("coverage_sensitivity") = 0.0, py::arg("reference_coverage") = 0.0,
            py::arg("depletion") = 0.0,
-           py::arg("driver") = FeedbackDriver::CoverageBook)
+           py::arg("driver") = FeedbackDriver::CoverageBook, py::arg("lag_days") = 0.0)
+      .def_readwrite("lag_days", &FeedbackParams::lag_days)
       .def_readwrite("driver", &FeedbackParams::driver)
       .def_readwrite("coverage_sensitivity", &FeedbackParams::coverage_sensitivity)
       .def_readwrite("reference_coverage", &FeedbackParams::reference_coverage)

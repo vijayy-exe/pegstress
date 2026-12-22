@@ -279,7 +279,14 @@ coverage at book rather than from liquidation value, because liquidation value
 already depends on the haircut and driving stress from it would make the haircut
 depend on itself.
 
-Together they close the loop: redemptions force sales, sales widen haircuts,
+Holders can also react late. `feedback.lag_days` makes them act on the state as
+it was that many days earlier, because nobody reads a disclosure the instant it
+is published. PegGuard carries the same parameter. On the feedback scenario at a
+sensitivity of 0.7, breach falls from 0.0735 at no lag to 0.0648 at one day,
+0.0548 at three and 0.0438 at seven, so how fast holders notice matters about as
+much as how hard they react.
+
+Together these close the loop: redemptions force sales, sales widen haircuts,
 wider haircuts lower what the reserve can realise, and that draws more
 redemptions. Measured, the asset side is much the weaker of the two and the
 pair is close to additive rather than amplifying.

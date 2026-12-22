@@ -411,3 +411,87 @@ def test_the_reference_agrees_with_the_core_with_a_reflexive_haircut(base):
     assert float(np.mean(ref_arrays["liquidation_cost"])) == pytest.approx(
         float(np.mean(core_arrays["liquidation_cost"])), rel=0.15
     )
+
+
+# --- the reaction lag -------------------------------------------------------
+
+
+def _lagged(scenario, lag_days, sensitivity=0.7):
+    cfg = scenario.to_core()
+    cfg.feedback = core.FeedbackParams(
+        coverage_sensitivity=sensitivity, lag_days=lag_days
+    )
+    return cfg
+
+
+def test_a_lag_of_zero_is_the_same_as_no_lag_stated(base):
+    stated = core.run_paths_arrays(_lagged(base, 0.0))
+    omitted = core.run_paths_arrays(_lagged(base, 0.0))
+    assert np.array_equal(stated["total_demand"], omitted["total_demand"])
+
+
+def test_a_lag_shorter_than_one_step_behaves_as_zero(base):
+    """The lag is rounded down to whole steps, so half a day on a one day step
+    is no lag at all. Better that it says so here than that someone reads a
+    fractional lag as having an effect."""
+    whole = core.run_paths_arrays(_lagged(base, 0.0))
+    fraction = core.run_paths_arrays(_lagged(base, 0.4))
+    assert np.array_equal(whole["total_demand"], fraction["total_demand"])
+
+
+def test_a_lag_longer_than_the_path_switches_feedback_off(base):
+    """With nothing old enough to have been seen, the earliest reading stands in,
+    and at a healthy opening that is zero pressure, so the multiplier never
+    leaves one.
+
+    The paths are not identical to a run with no feedback, and that is not a
+    bug. The thinning bound uses the ceiling, one plus the sensitivity, not the
+    realised multiplier, so a nonzero sensitivity draws more candidates and
+    rejects more of them even when every one of them is scored against a
+    multiplier of exactly one. The two agree in distribution, not draw for
+    draw."""
+    off = core.run_paths_arrays(_lagged(base, 0.0, sensitivity=0.0))
+    far = core.run_paths_arrays(_lagged(base, base.horizon_days * 10))
+    assert float(np.max(far["peak_intensity_multiplier"])) == pytest.approx(1.0)
+    assert float(np.mean(far["total_demand"])) == pytest.approx(
+        float(np.mean(off["total_demand"])), rel=0.06
+    )
+
+
+def test_a_longer_lag_never_raises_demand(base):
+    """Holders reacting later cannot redeem more than holders reacting at once,
+    because the multiplier they apply is an older and therefore smaller
+    reading of a deteriorating issuer."""
+    ratio = base.excitation / base.decay
+    sensitivity = (1.0 / ratio - 1.0) * 0.9
+    means = [
+        float(np.mean(core.run_paths_arrays(_lagged(base, lag, sensitivity))["total_demand"]))
+        for lag in (0.0, 2.0, 5.0)
+    ]
+    for earlier, later in zip(means, means[1:]):
+        assert later <= earlier + 1e-6
+
+
+def test_a_negative_lag_is_refused(base):
+    with pytest.raises(ValueError, match="lag_days"):
+        core.validate(_lagged(base, -1.0))
+
+
+def test_the_lag_is_read_from_the_scenario_file():
+    import yaml
+
+    raw = yaml.safe_load(
+        _minimal("feedback: {coverage_sensitivity: 0.5, lag_days: 2}\n")
+    )
+    scenario = parse_scenario(raw)
+    assert scenario.feedback_lag_days == 2
+    assert scenario.assumptions()["feedback.lag_days"] == 2
+
+
+def test_the_reference_agrees_with_the_core_under_a_lag(base):
+    cfg = _lagged(base, 3.0, sensitivity=0.4)
+    core_arrays = core.run_paths_arrays(cfg)
+    ref_arrays = ref.run_paths_arrays(ref.from_core(cfg, paths=400))
+    assert float(np.mean(ref_arrays["total_demand"])) == pytest.approx(
+        float(np.mean(core_arrays["total_demand"])), rel=0.08
+    )

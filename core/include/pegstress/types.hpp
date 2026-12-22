@@ -100,6 +100,12 @@ struct ArrivalParams {
 // one, so it cannot break the bound above.
 struct FeedbackParams {
   FeedbackDriver driver = FeedbackDriver::CoverageBook;
+  // Days between the issuer's state and holders reacting to it. Zero means they
+  // react to the state at the start of the same step. A real holder reads a
+  // disclosure, a dashboard or a news report, none of which is instant, and
+  // madhupolluru/IS4228-TeamBulge-PegGuard carries the same parameter. Rounded
+  // to whole steps, so a lag below one step behaves as zero.
+  double lag_days = 0.0;
   double coverage_sensitivity = 0.0;
   double reference_coverage = 0.0;  // zero means use the coverage the path opened at
   double depletion = 0.0;

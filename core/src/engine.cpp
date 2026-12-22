@@ -55,6 +55,8 @@ void validate(const SimConfig& cfg) {
     throw std::invalid_argument("reference_coverage must not be negative");
   if (cfg.feedback.depletion < 0.0 || cfg.feedback.depletion > 1.0)
     throw std::invalid_argument("depletion must be between 0 and 1");
+  if (cfg.feedback.lag_days < 0.0)
+    throw std::invalid_argument("feedback lag_days must not be negative");
   if (!(cfg.holders.direct_share > 0.0) || cfg.holders.direct_share > 1.0)
     throw std::invalid_argument("direct_share must be above 0 and at most 1");
   // Feedback multiplies the intensity, and therefore the expected number of
@@ -118,6 +120,11 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
   const double run_to = cfg.horizon_days + cfg.redemption_window_days;
   const auto step_count = static_cast<std::size_t>(std::ceil(run_to / cfg.step_days - kEps));
   double admitted = 0.0;  // cumulative demand admitted, capped at circulation
+  // Pressure read at each step, so a lagged reaction can look back. Only as
+  // long as the lag needs, since a whole path of history is never wanted.
+  std::vector<double> pressure_history;
+  const auto lag_steps = static_cast<std::size_t>(
+      std::max(0.0, std::floor(cfg.feedback.lag_days / cfg.step_days + 1e-9)));
 
   for (std::size_t step = 0; step < step_count; ++step) {
     const double now = std::min(static_cast<double>(step + 1) * cfg.step_days, run_to);
@@ -159,7 +166,14 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
             liabilities_now > kEps ? reserve.assets_at_book() / liabilities_now : 1.0;
         pressure = std::max(0.0, 1.0 - coverage / reference_coverage);
       }
-      multiplier *= 1.0 + cfg.feedback.coverage_sensitivity * std::min(1.0, pressure);
+      // Recorded every step so a lagged reading has a history to look back
+      // through. Holders act on what they could see `lag_steps` steps ago;
+      // before that much history exists there is nothing to have seen, so the
+      // earliest reading stands in, which is zero at a healthy opening.
+      pressure_history.push_back(std::min(1.0, pressure));
+      const std::size_t index =
+          pressure_history.size() > lag_steps ? pressure_history.size() - 1 - lag_steps : 0;
+      multiplier *= 1.0 + cfg.feedback.coverage_sensitivity * pressure_history[index];
     }
     if (cfg.feedback.depletion > 0.0 && redeemable > kEps) {
       const double remaining = std::max(0.0, (redeemable - admitted) / redeemable);

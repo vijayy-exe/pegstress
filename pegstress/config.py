@@ -118,6 +118,7 @@ class Scenario:
     impact: str
     front_load: float = 0.0
     feedback_driver: str = "coverage_book"
+    feedback_lag_days: float = 0.0
     coverage_sensitivity: float = 0.0
     reference_coverage: float = 0.0
     depletion: float = 0.0
@@ -177,6 +178,7 @@ class Scenario:
             coverage_sensitivity=self.coverage_sensitivity,
             reference_coverage=self.reference_coverage,
             depletion=self.depletion,
+            lag_days=self.feedback_lag_days,
         )
         cfg.holders = core.HolderParams(direct_share=self.direct_share)
         cfg.seed = self.seed
@@ -219,6 +221,7 @@ class Scenario:
                 sum(self.size_samples) / len(self.size_samples) if self.size_samples else None
             ),
             "feedback.driver": self.feedback_driver,
+            "feedback.lag_days": self.feedback_lag_days,
             "feedback.coverage_sensitivity": self.coverage_sensitivity,
             "feedback.reference_coverage": self.reference_coverage or None,
             "feedback.depletion": self.depletion,
@@ -347,7 +350,7 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
     _reject_unknown(
         feedback,
         "feedback",
-        {"driver", "coverage_sensitivity", "reference_coverage", "depletion"},
+        {"driver", "coverage_sensitivity", "reference_coverage", "depletion", "lag_days"},
     )
     feedback_driver = str(feedback.get("driver", "coverage_book"))
     if feedback_driver not in {"coverage_book", "peg_deviation"}:
@@ -368,6 +371,11 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
     depletion = (
         _number(feedback, "feedback", "depletion", minimum=0.0, maximum=1.0)
         if "depletion" in feedback
+        else 0.0
+    )
+    feedback_lag_days = (
+        _number(feedback, "feedback", "lag_days", minimum=0.0)
+        if "lag_days" in feedback
         else 0.0
     )
 
@@ -530,6 +538,7 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         seed=seed,
         impact=impact,
         feedback_driver=feedback_driver,
+        feedback_lag_days=feedback_lag_days,
         coverage_sensitivity=coverage_sensitivity,
         reference_coverage=reference_coverage,
         depletion=depletion,
