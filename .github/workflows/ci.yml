@@ -1,0 +1,46 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  python:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -e ".[dev]"
+      - run: python -m pytest -q
+  study:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - run: python bench/study.py
+  sanitizers:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        option: [PEGSTRESS_ASAN, PEGSTRESS_UBSAN]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pybind11
+      - run: cmake -S . -B build -DPEGSTRESS_BUILD_TESTS=ON -D${{ matrix.option }}=ON -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+      - run: cmake --build build --target core_tests -j4
+      - run: ./build/core_tests
+        env:
+          UBSAN_OPTIONS: halt_on_error=1

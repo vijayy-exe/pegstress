@@ -1,13 +1,7 @@
 # CLAUDE.md
 
-Standing instructions for work in this repository. Read PROJECT_SPEC.md for
-what is being built and PREBUILD_CHECKS.md for the gates that come first.
-
-## Before anything
-
-Do not write code until the gates in PREBUILD_CHECKS.md have been run and
-their results recorded in `docs/prebuild.md` with dates and queries. If a gate
-fails, stop and say so.
+Standing instructions for work in this repository. Read README.md first.
+The original plan is in docs/history and is superseded.
 
 ## What this project is not
 
@@ -27,8 +21,11 @@ used and where it is displayed.
 - Date every claim about regulation, and name the document it came from.
 - If prior art overlaps part of this work, cite it in the README rather than
   working around it quietly.
-- Never write first, only, novel or state of the art. The novelty searching
-  behind this project was incomplete and GitHub was never searched.
+- Never write first, only, novel or state of the art. Close prior
+  art exists, including a tool with Hawkes redemptions. See the README.
+- Prose claims about results belong in bench/study.py next to an assertion, so
+  they cannot outlive their numbers. Do not edit generated documents by hand.
+- Before timing the core, check that the call timed does not build Python objects.
 - Where something is unverified, write that it is unverified.
 
 ## Writing style for docs, README and reports
@@ -40,13 +37,15 @@ README rather than burying them.
 ## Engineering rules
 
 - No new third party dependency without asking first. The approved set is in
-  PROJECT_SPEC.md.
+  docs/history/PROJECT_SPEC.md.
 - Every invariant listed in the spec gets a property test, not just an
   example test.
 - Fixed seed runs must be reproducible. Any nondeterminism is a bug.
 - The numpy reference implementation in `pegstress/reference.py` must stay in
   step with the C++ core. If core behaviour changes, update the reference and
-  re run the agreement test in the same commit.
+  re run the agreement test in the same commit. The browser engine in
+  `explorer/index.html` must stay in step too, and `tests/test_explorer.py`
+  compares it with the core path by path.
 - Benchmarks state the hardware they ran on.
 - Keep finance assumptions out of the C++ core. The core takes parameters and
   runs paths. Defaults live in YAML.

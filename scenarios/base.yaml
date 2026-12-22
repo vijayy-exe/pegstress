@@ -9,12 +9,15 @@ meta:
   notes:
     - "Redemption sizes are chosen so that calm month demand is roughly a fifth
        of the float. They are not drawn from any issuer's disclosures."
-    - "The redemption window is an assumption, not a draft value. MAS has not
-       published a figure. See docs/decisions.md, 21 Dec 2026."
+    - "The redemption window is the five business days of the MAS framework of
+       15 August 2023. The 2026 draft leaves the period for MAS to prescribe."
 
 regulatory:
   min_reserve_ratio: 1.00       # draft: at least 100 percent of par
-  redemption_window_days: 5     # ASSUMPTION, not a draft value. MAS will specify.
+  redemption_window_days: 5     # business days, MAS framework of 15 Aug 2023.
+
+# MAS counts the window in business days (framework of 15 August 2023).
+calendar: {business_days: true, start_weekday: monday}
 
 issuer:
   circulation: 1000000000       # placeholder, in SGD

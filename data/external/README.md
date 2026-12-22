@@ -16,3 +16,8 @@ not reach that host. Fetching it from the source would be better and is the
 first thing to do if the allowlist changes.
 
 The MIT licence permits this with attribution, which is what this file is.
+
+## usdc_price_hourly_mar2023.csv
+
+USDC price in dollars, hourly, 7 to 15 March 2023. Same repository, licence and
+date of copying. Its own README records the source as the DefiLlama coins API.

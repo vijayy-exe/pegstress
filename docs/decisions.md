@@ -2,6 +2,38 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+Older entries are kept as written. They mention files since removed or moved to
+`docs/history`, and some of their claims are corrected in the first entry.
+
+## 22 Dec 2026: an audit of this repository's own claims
+
+Seven things written here were wrong.
+
+1. **Assets were sold twice.** Proceeds on their way were not counted, so the same
+   demand triggered a new sale each day until the first one settled. The core and
+   the reference had the same mistake, so their agreement did not show it.
+   Agreement catches slips in code, not a shared misunderstanding.
+   `tests/test_settlement.py` now has cases worked by hand.
+2. **numpy is not 3.62 times faster than the core at arrivals.** The timing
+   included building a Python object per arrival. Timed fairly the two are close to
+   level on one thread. See `docs/benchmarks.md`.
+3. **The clustering comparison was not matched.** The long run formula for expected
+   arrivals was used on a thirty day horizon and overstated the clustered case by
+   about fifteen percent. The exact finite horizon formula is used now, and the
+   effect of clustering came out larger.
+4. **Another tool does have clustered arrivals.** `mlassst/stablecoin-depeg-risk`
+   uses a Hawkes process. This was recorded in one place and denied in others.
+5. **MAS has published a window.** Five business days, in the framework of 15 August
+   2023. The model now counts business days.
+6. **The cash share does matter.** It hardly changes the chance of a miss but
+   changes its size a great deal. Only the chance was being counted.
+7. **The USDC depeg was not reproduced.** The level was matched by tuning a premium
+   and the timing was off by more than a week.
+
+Chosen: one script, `bench/study.py`, runs every experiment and asserts each claim
+it prints. A third implementation, in the browser, is compared with the core path
+by path.
+
 ## 22 Dec 2026: gate 1b run properly, and the claim cut to what is left
 
 A GitHub account was connected and gate 1b ran with repository and code search

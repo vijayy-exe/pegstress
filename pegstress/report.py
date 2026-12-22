@@ -32,16 +32,16 @@ DISCLAIMER = (
 )
 
 LIMITS = [
-    "Redemption arrivals are exogenous. The intensity does not respond to the "
-    "issuer's remaining reserve, to a depeg, or to news, so the model cannot "
-    "produce a run that starts because the reserve is visibly thin.",
+    "Nothing is calibrated. Price impact, request sizes and clustering are "
+    "assumptions, and the answer depends on all three. See docs/findings.md.",
+    "Redemptions react to the issuer's state only when the scenario sets "
+    "feedback, and not at all to news.",
     "There is one issuer. Contagion between issuers is out of scope.",
     "There are no inflows. No yield is accrued and no stablecoins are issued "
     "during a path, so reserve assets can only fall. Published yields are "
     "reported for context and do not feed the simulation.",
-    "Price impact is a static function of the fraction of a bucket sold. There "
-    "is no market that remembers earlier sales, and no recovery of prices over "
-    "a path.",
+    "Each sale is priced on its own size, as if the market had fully recovered "
+    "from the one before, which understates the cost of selling day after day.",
     "Liquidation is cheapest first, with a shorter settlement lag breaking a "
     "tie. A real treasury would weigh cost against urgency; this one does not.",
     "The redemption window, the required reserve ratio and every haircut, lag "

@@ -66,7 +66,7 @@ def test_a_report_without_cached_data_says_so(small, tmp_path):
 def test_a_report_lists_its_limits_and_how_to_reproduce_it(small, tmp_path, cache):
     text = build(small, out_dir=tmp_path, charts=False, cache_dir=cache).read_text()
     assert "## Limits" in text
-    assert "Redemption arrivals are exogenous" in text
+    assert "Nothing is calibrated" in text
     assert f"Seed: {small.seed}" in text
     assert "pegstress run" in text
 

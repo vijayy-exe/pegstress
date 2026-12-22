@@ -129,8 +129,10 @@ def test_only_assets_flagged_at_risk_are_written_down(usdc):
 def test_a_fear_premium_does_not_discount_an_untroubled_issuer(all_cash):
     """Otherwise a calm issuer would trade below par for no reason. An all cash
     reserve that pays everything on arrival is never in distress, so the premium
-    must never bite."""
-    arrays = core.run_paths_arrays(_market(all_cash, market_fear_premium=0.05))
+    must never bite. The calendar is off because a weekend leaves requests
+    waiting, which the premium does read as distress; docs/model.md lists that."""
+    arrays = core.run_paths_arrays(
+        _market(replace(all_cash, business_days=False), market_fear_premium=0.05))
     assert float(np.min(arrays["min_market_price"])) == pytest.approx(1.0, abs=1e-12)
 
 
@@ -138,7 +140,7 @@ def test_a_fear_premium_does_not_discount_an_untroubled_issuer(all_cash):
 
 
 def test_the_usdc_replay_reproduces_the_observed_depeg(usdc):
-    """The decomposition in docs/usdc_2023.md, as a test. Writing the Silicon
+    """The decomposition in docs/findings.md, as a test. Writing the Silicon
     Valley Bank deposit off entirely accounts for about nine of the twelve
     points of the observed depeg before any sentiment is added."""
     arithmetic = core.run_paths_arrays(_market(usdc, market_writedown=1.0))

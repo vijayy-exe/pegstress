@@ -169,7 +169,7 @@ more than double the likelihood gain with one fewer parameter, so even there
 drift is the better explanation. There is no timescale at which clustering is the
 preferred reading of this series.
 
-So the branching ratios in `docs/clustering.md` are not supported by this data.
+So the branching ratios in `docs/findings.md` are not supported by this data.
 They are not refuted either, because daily aggregation cannot see the timescale
 they describe, and `the run, Mar to Apr 2023` shows why: {next(r[1] for r in free_rows if r[0].startswith('the run'))}
 of {int(next(r[2] for r in free_rows if r[0].startswith('the run')))} days saw an

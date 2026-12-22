@@ -2,7 +2,7 @@
 
 Where the rates come from, and why not from MAS directly: the MAS API Gateway
 served a maintenance page on every attempt on 20 and 21 Dec 2026, so the
-fallback named in PREBUILD_CHECKS.md is used instead. The dataset below is
+fallback named in docs/history/PREBUILD_CHECKS.md is used instead. The dataset below is
 published on data.gov.sg by the Singapore Department of Statistics, which
 names the Monetary Authority of Singapore as its source and SingStat table
 M700071 as the table it was adapted from.
@@ -13,7 +13,7 @@ here implies that MAS endorses this tool; the licence forbids that and so does
 CLAUDE.md.
 
 A note for anyone extending this: the API returns 403 to a request with no User
-Agent header. The novelty research behind PREBUILD_CHECKS.md recorded 403s on
+Agent header. The novelty research behind docs/history/PREBUILD_CHECKS.md recorded 403s on
 every call, which is the same symptom.
 """
 

@@ -1,4 +1,4 @@
-"""Property tests for the invariants in PROJECT_SPEC.md.
+"""Property tests for the invariants in docs/history/PROJECT_SPEC.md.
 
 These use generated parameters rather than fixed examples, because an invariant
 that only holds for one scenario is not an invariant. One invariant from the

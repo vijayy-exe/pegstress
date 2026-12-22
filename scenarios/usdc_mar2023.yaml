@@ -2,11 +2,11 @@
 #
 # This is the only scenario here whose numbers come from somewhere. Reserve
 # figures are Circle's, the outflow is derived from published supply, and the
-# redemption window is the one MAS proposes. Haircuts and price impact are still
+# redemption window is the one in the MAS 2023 framework. Haircuts and price impact are still
 # assumptions, because no public source gives them.
 #
 # Its purpose is a test the simulator had never faced: given a real reserve and
-# a real run, does it say what happened? See docs/usdc_2023.md.
+# a real run, does it say what happened? See docs/findings.md.
 meta:
   name: usdc_mar2023
   basis: "USDC reserve as reported 6 Mar 2023; outflow derived from published supply"
@@ -22,7 +22,7 @@ meta:
     - "That bucket is flagged at_risk, which is a fact about the asset and not an
        assumption about the market: on 11 March the deposit was at a bank that
        had failed the day before. How much of it the market wrote off is a
-       market parameter and is swept in bench/usdc_validation.py rather than
+       market parameter and is set in bench/study.py rather than
        fixed here."
     - "The outflow in scenarios/data/usdc_mar2023_outflow.txt is the day on day
        fall in circulating supply from DefiLlama, 11 to 21 March 2023, so it is
@@ -31,13 +31,16 @@ meta:
     - "Haircuts, price impact and settlement lags are ASSUMPTIONS. No public
        source gives what Circle actually paid to liquidate. The Treasury bill
        figures are set low because the Circle Reserve Fund held short bills."
-    - "The redemption window is the five business days MAS proposes in P015-2026,
+    - "The redemption window is the five business days of the MAS 2023 framework,
        applied to a US issuer it never governed, because the point is to test the
        model against a real run and not to assess Circle against Singapore law."
 
 regulatory:
   min_reserve_ratio: 1.0        # see the reserve below; the real ratio is set by the amounts
-  redemption_window_days: 5     # MAS draft, applied to a non Singapore issuer for the test
+  redemption_window_days: 5     # MAS 2023 framework, applied to a non Singapore issuer for the test
+
+# Day 1 is Saturday 11 March 2023, so the first two days are closed.
+calendar: {business_days: true, start_weekday: saturday}
 
 issuer:
   circulation: 43744257742

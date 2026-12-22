@@ -1,31 +1,10 @@
-"""A numpy arrival generator vectorised across paths, for an honest benchmark.
+"""Hawkes arrivals in numpy, vectorised across paths, as a speed baseline.
 
-`docs/benchmarks.md` compared the C++ core against `pegstress/reference.py`,
-which is written to be read and loops in Python one path at a time. That is a
-readability baseline, not a speed one, and the page said so. This is the speed
-one, for the component that profiling shows dominates.
-
-Scope, stated up front because it bounds what the numbers mean. This vectorises
-arrival generation only, across paths, for the Poisson and Hawkes models with no
-feedback. It does not run the waterfall, the queue or the payout, so it is not a
-second implementation of the model and it is not checked against the core for
-path by path agreement. It answers one question: on the part that costs the most,
-can well written numpy keep up?
-
-The thinning loop vectorises because every path can take one candidate step at a
-time. Each iteration draws a wait and a uniform for every path still inside the
-horizon, decays every excitation, and accepts or rejects in one masked
-comparison. The iteration count is the number of candidate steps the busiest
-path needs, not the total number of events, so the work per iteration is O(paths)
-and numpy does it at memory speed.
+Arrival generation only: no waterfall and no queue. Every path still inside the
+horizon takes one thinning step per iteration. Used by bench/benchmark.py.
 """
 
 from __future__ import annotations
-
-import argparse
-import math
-import sys
-import time
 
 import numpy as np
 
@@ -93,49 +72,3 @@ def generate_arrivals_vectorised(
             excitation_state[accepted] += excitation
 
     return counts, totals
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--paths", type=int, default=20000)
-    parser.add_argument("--scenario", default="scenarios/severe.yaml")
-    args = parser.parse_args()
-
-    from dataclasses import replace
-
-    from pegstress import _core as core
-    from pegstress.config import load_scenario
-
-    scenario = replace(load_scenario(args.scenario), paths=args.paths)
-
-    start = time.perf_counter()
-    counts, totals = generate_arrivals_vectorised(
-        paths=args.paths,
-        horizon=scenario.horizon_days,
-        baseline=scenario.baseline_intensity,
-        excitation=scenario.excitation,
-        decay=scenario.decay,
-        size_mu=scenario.size_mu,
-        size_sigma=scenario.size_sigma,
-        seed=scenario.seed,
-    )
-    vectorised = time.perf_counter() - start
-
-    cfg = scenario.to_core()
-    start = time.perf_counter()
-    core_counts = [len(core.sample_arrivals(cfg, i)) for i in range(args.paths)]
-    compiled = time.perf_counter() - start
-
-    print(f"scenario: {args.scenario}, {args.paths:,} paths, arrival generation only")
-    print(f"  numpy across paths : {vectorised:8.3f} s  {args.paths / vectorised:12,.0f} paths/s")
-    print(f"  C++ one at a time  : {compiled:8.3f} s  {args.paths / compiled:12,.0f} paths/s")
-    print(f"  ratio              : {compiled / vectorised:8.2f} x in numpy's favour"
-          if vectorised < compiled
-          else f"  ratio              : {vectorised / compiled:8.2f} x in the core's favour")
-    print(f"  mean arrivals/path : numpy {counts.mean():.2f}  core {np.mean(core_counts):.2f}")
-    print(f"  (distributional check only; the two use different generators)")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

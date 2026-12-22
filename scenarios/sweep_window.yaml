@@ -1,6 +1,6 @@
 # PLACEHOLDER VALUES, as in base.yaml. The severe run, swept across the one
-# regulatory lever MAS has said it will set but has not published: the
-# redemption window. Also swept across the required reserve ratio, which the
+# regulatory lever the MAS framework of 15 August 2023 puts at five business days:
+# the redemption window. Also swept across the required reserve ratio, which the
 # draft puts at one.
 #
 # Each point reruns from the same seed, so a difference between two points is a
@@ -10,12 +10,14 @@ meta:
   basis: "MAS PSA stablecoin consultation draft, 1 Sep to 16 Oct 2026 (not enacted)"
   data_retrieved: null
   notes:
-    - "The window values swept here are illustrative. MAS has published no
-       figure, so none of them is a draft value."
+    - "Five business days is the figure in the MAS framework of 15 August 2023.
+       The others are here for comparison."
 
 regulatory:
   min_reserve_ratio: 1.00
   redemption_window_days: 5
+
+calendar: {business_days: true, start_weekday: monday}
 
 issuer:
   circulation: 1000000000

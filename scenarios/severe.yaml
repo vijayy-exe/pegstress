@@ -17,7 +17,10 @@ meta:
 
 regulatory:
   min_reserve_ratio: 1.00
-  redemption_window_days: 5     # ASSUMPTION, not a draft value
+  redemption_window_days: 5     # business days, MAS framework of 15 Aug 2023
+
+# MAS counts the window in business days (framework of 15 August 2023).
+calendar: {business_days: true, start_weekday: monday}
 
 issuer:
   circulation: 1000000000

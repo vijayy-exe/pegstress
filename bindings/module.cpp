@@ -269,6 +269,27 @@ PYBIND11_MODULE(_core, m) {
   m.def("run_paths", &run_paths, py::arg("config"));
   m.def("run_paths_arrays", &run_paths_arrays, py::arg("config"));
 
+  // Arrival generation for every path without leaving C++, so that timing it
+  // measures the process and not the cost of building Python objects.
+  m.def(
+      "arrival_totals",
+      [](const SimConfig& cfg) {
+        py::array_t<std::uint64_t> counts(cfg.paths);
+        py::array_t<double> totals(cfg.paths);
+        auto c = counts.mutable_unchecked<1>();
+        auto t = totals.mutable_unchecked<1>();
+        for (std::uint64_t i = 0; i < cfg.paths; ++i) {
+          Rng rng = rng_for_path(cfg.seed, i);
+          const auto arrivals = generate_arrivals(cfg, rng);
+          double total = 0.0;
+          for (const Arrival& a : arrivals) total += a.size;
+          c(i) = arrivals.size();
+          t(i) = total;
+        }
+        return py::make_tuple(counts, totals);
+      },
+      py::arg("config"));
+
   // Exposed so the arrival process can be tested directly against the numpy
   // reference without going through a whole path.
   m.def(

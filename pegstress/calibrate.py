@@ -1,6 +1,6 @@
 """Estimating the clustering parameter instead of choosing it.
 
-`docs/clustering.md` measures what a branching ratio does to the tail, but the
+`docs/findings.md` measures what a branching ratio does to the tail, but the
 ratios there are chosen. This fits one to observed redemption behaviour, so the
 number has a provenance.
 
