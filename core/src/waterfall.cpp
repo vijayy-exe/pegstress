@@ -57,6 +57,22 @@ double Waterfall::assets_at_liquidation_value() const {
   return total;
 }
 
+double Waterfall::assets_at_market_value(double writedown) const {
+  // Book value with the market's doubt applied, not forced sale value.
+  //
+  // Valuing the whole book at what dumping all of it would fetch would put the
+  // price below par on an untroubled issuer, which is wrong: a holder redeeming
+  // a modest amount is paid par, and the cost of selling everything is not a
+  // cost anyone is paying. Liquidation cost already reaches this figure the only
+  // way it should, by reducing cash and remaining face as sales actually happen.
+  const double keep = 1.0 - std::min(1.0, std::max(0.0, writedown));
+  double total = cash_ + unsettled();
+  for (std::size_t i = 0; i < buckets_.size(); ++i) {
+    total += buckets_[i].at_risk ? remaining_[i] * keep : remaining_[i];
+  }
+  return total;
+}
+
 void Waterfall::settle_due(double now) {
   double credited = 0.0;
   auto it = std::remove_if(pending_.begin(), pending_.end(),

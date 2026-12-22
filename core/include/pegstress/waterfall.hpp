@@ -53,6 +53,12 @@ class Waterfall {
   // deviation driver uses it for exactly that reason.
   double assets_at_liquidation_value() const;
 
+  // Book value as the secondary market sees it: assets flagged at_risk are
+  // written down by `writedown`, everything else counts at face. The issuer's
+  // own accounting is unaffected, which is the point. A writedown of zero gives
+  // the same answer as assets_at_book.
+  double assets_at_market_value(double writedown) const;
+
  private:
   struct Pending {
     double amount = 0.0;

@@ -57,6 +57,14 @@ void validate(const SimConfig& cfg) {
     throw std::invalid_argument("depletion must be between 0 and 1");
   if (cfg.feedback.lag_days < 0.0)
     throw std::invalid_argument("feedback lag_days must not be negative");
+  if (cfg.market.required_return_pa < 0.0)
+    throw std::invalid_argument("market required_return_pa must not be negative");
+  if (cfg.market.writedown < 0.0 || cfg.market.writedown > 1.0)
+    throw std::invalid_argument("market writedown must be between 0 and 1");
+  if (cfg.market.fear_premium < 0.0 || cfg.market.fear_premium > 1.0)
+    throw std::invalid_argument("market fear_premium must be between 0 and 1");
+  if (cfg.depeg_threshold < 0.0 || cfg.depeg_threshold > 1.0)
+    throw std::invalid_argument("depeg_threshold must be between 0 and 1");
   if (!(cfg.holders.direct_share > 0.0) || cfg.holders.direct_share > 1.0)
     throw std::invalid_argument("direct_share must be above 0 and at most 1");
   // Feedback multiplies the intensity, and therefore the expected number of
@@ -135,6 +143,41 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
     // before this step's arrivals, and held constant across the step. Holding
     // it constant is what keeps the intensity falling between arrivals, which
     // is what makes thinning valid; see ArrivalStream.
+    // The secondary market price, as a holder who cannot redeem directly would
+    // see it. Computed before this step's arrivals so that a holder acts on what
+    // was quoted, not on the consequences of their own decision.
+    double market_price = 1.0;
+    {
+      const double liabilities_for_price = cfg.circulation - result.total_paid;
+      if (liabilities_for_price > kEps) {
+        const double recovery =
+            reserve.assets_at_market_value(cfg.market.writedown) / liabilities_for_price;
+        market_price = std::min(1.0, recovery);
+        // How long a buyer expects to wait for par. The oldest unpaid request
+        // is the best available estimate; with nothing queued, the window is.
+        const double waiting =
+            queue.empty() ? cfg.redemption_window_days
+                          : std::max(0.0, queue.front().arrived_at +
+                                              cfg.redemption_window_days - now);
+        if (cfg.market.required_return_pa > 0.0) {
+          market_price /= 1.0 + cfg.market.required_return_pa * waiting / 365.0;
+        }
+        // The fear premium applies only while something is actually wrong,
+        // otherwise a calm issuer would trade below par for no reason. The
+        // tolerance is load bearing: paying at par from an all cash reserve
+        // removes the same amount from assets and liabilities, so recovery is
+        // one in exact arithmetic and one minus a rounding error in practice,
+        // and a bare comparison against one reads that as distress.
+        const bool distressed = !queue.empty() || recovery < 1.0 - 1e-9;
+        if (cfg.market.fear_premium > 0.0 && distressed) {
+          market_price -= cfg.market.fear_premium;
+        }
+        market_price = std::min(1.0, std::max(0.0, market_price));
+      }
+    }
+    result.min_market_price = std::min(result.min_market_price, market_price);
+    if (market_price < cfg.depeg_threshold) result.days_below_peg += cfg.step_days;
+
     // Stress on the asset side, read from par coverage at book. Book value is
     // used here on purpose: liquidation value already depends on the haircut,
     // so driving stress from it would make the haircut depend on itself. Book
@@ -161,6 +204,8 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
               std::max(0.0, 1.0 - std::min(1.0, realisable / reference_realisable));
           pressure = deviation * deviation;  // the square, as in Hammerl
         }
+      } else if (cfg.feedback.driver == FeedbackDriver::MarketPrice) {
+        pressure = std::max(0.0, 1.0 - market_price);
       } else if (reference_coverage > kEps) {
         const double coverage =
             liabilities_now > kEps ? reserve.assets_at_book() / liabilities_now : 1.0;
@@ -251,6 +296,7 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
           rec.liabilities > kEps ? reserve.assets_at_book() / rec.liabilities : 1.0;
       rec.liquidation_cost_cumulative = reserve.liquidation_cost();
       rec.intensity_multiplier = multiplier;
+      rec.market_price = market_price;
       trace.steps.push_back(rec);
     }
   }

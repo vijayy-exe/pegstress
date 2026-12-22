@@ -286,6 +286,35 @@ What would settle it is intraday redemption timestamps. Stablecoin redemptions
 are on chain burns timed to the second, so the data exists and is public; access
 is what is missing here. Nothing else would improve this project as much.
 
+## A secondary market, because most holders have no other option
+
+Only a direct redeemer share can redeem with the issuer. Everyone else sells,
+and what they get is a price rather than par: the value a buyer who can redeem
+expects to recover per token, discounted for how long they must wait, less a
+premium for being wrong. Capped at par, since nobody pays above par for a claim
+worth par.
+
+Recovery is book value with the market's doubt applied, not forced sale value. An
+asset can be flagged `at_risk`, meaning the market doubts it while the issuer
+still carries it at book, which is the position of a deposit at a bank that
+failed this morning. Valuing the whole book at what dumping all of it would
+fetch was the first attempt and it was wrong: it put the price below par on an
+untroubled issuer, when a holder redeeming a modest amount is simply paid par.
+Realised liquidation cost reaches the price the only way it should, by reducing
+cash and remaining face as sales actually happen.
+
+The price can also drive the feedback loop, as `feedback.driver: market_price`.
+That is the driver which matches what a holder can see, since the other two read
+a balance sheet holders do not have.
+
+On the USDC replay it reproduces the depeg. Writing the Silicon Valley Bank
+deposit off entirely gives 0.9077, the waiting discount takes it to 0.9052, and a
+three point fear premium takes it to 0.8752 against an observed figure near 0.88.
+Read that as an accounting rather than a prediction: the write off is an extreme
+case rather than a fitted value, and the fear premium is a free parameter. What
+the decomposition says is that reserve arithmetic explains about three quarters
+of the depeg and the cost of waiting explains almost none of it.
+
 ## Reflexivity, on both sides
 
 Two channels, both off by default.

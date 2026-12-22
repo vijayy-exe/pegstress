@@ -81,11 +81,13 @@ with the Silicon Valley Bank deposit written off entirely, which matches the
 outcome. That is weak confirmation, and the file says so: the reserve was near
 par and the run took under a fifth of the float.
 
-It also records what the model cannot do. The episode turned on USDC trading at
-0.88 while the reserve was probably sufficient, because holders could not tell
-whether 3.3 billion would come back. There is no secondary market here and no
-price, so an outcome is paid or unpaid and nothing else. The model reproduces the
-outcome and misses the mechanism.
+It also prices the depeg, which is what the episode actually turned on. Holders
+could not tell whether 3.3 billion would come back, and USDC traded near 0.88
+while the reserve was probably sufficient. Writing that deposit off entirely
+gives 0.9077, the cost of waiting takes it to 0.9052, and a three point fear
+premium takes it to 0.8752. Reserve arithmetic explains about three quarters of
+the depeg, waiting explains almost none of it, and the remainder is a free
+parameter. That is an accounting of the depeg, not a derivation of it.
 
 ## The limitations, in one place
 
@@ -94,7 +96,10 @@ outcome and misses the mechanism.
   turns on, so the result is sensitive to the least defensible input.
 - The clustering parameter is unsupported by the only public data available, for
   a measurement resolution reason rather than a modelling one.
-- One issuer, no contagion, no secondary market, no price.
+- One issuer and no contagion. The secondary market price is a single number
+  derived from the reserve, not a market with participants or depth.
+- The fear premium is a free parameter, and on the one episode available it
+  carries a quarter of the observed depeg.
 - Coverage feedback grips weakly by construction: paying at par removes the same
   amount from assets and liabilities, so coverage falls only through liquidation
   cost.

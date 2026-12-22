@@ -30,6 +30,7 @@ class RefBucket:
     lag_days: int
     impact_k: float
     reflexive: float = 0.0
+    at_risk: bool = False
 
 
 @dataclass
@@ -57,6 +58,10 @@ class RefConfig:
     reference_coverage: float = 0.0
     depletion: float = 0.0
     direct_share: float = 1.0
+    market_required_return_pa: float = 0.0
+    market_writedown: float = 0.0
+    market_fear_premium: float = 0.0
+    depeg_threshold: float = 0.99
 
 
 def from_core(cfg, paths: int | None = None) -> RefConfig:
@@ -85,7 +90,9 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
         size_sigma=cfg.size.sigma,
         size_empirical=tuple(cfg.size.empirical),
         buckets=[
-            RefBucket(b.name, b.notional, b.haircut, b.lag_days, b.impact_k, b.reflexive)
+            RefBucket(
+                b.name, b.notional, b.haircut, b.lag_days, b.impact_k, b.reflexive, b.at_risk
+            )
             for b in cfg.buckets
         ],
         impact="linear" if cfg.impact == core.ImpactModel.Linear else "sqrt",
@@ -94,6 +101,8 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
         driver=(
             "peg_deviation"
             if cfg.feedback.driver == core.FeedbackDriver.PegDeviation
+            else "market_price"
+            if cfg.feedback.driver == core.FeedbackDriver.MarketPrice
             else "coverage_book"
         ),
         lag_days=cfg.feedback.lag_days,
@@ -101,6 +110,10 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
         reference_coverage=cfg.feedback.reference_coverage,
         depletion=cfg.feedback.depletion,
         direct_share=cfg.holders.direct_share,
+        market_required_return_pa=cfg.market.required_return_pa,
+        market_writedown=cfg.market.writedown,
+        market_fear_premium=cfg.market.fear_premium,
+        depeg_threshold=cfg.depeg_threshold,
     )
 
 
@@ -298,6 +311,11 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
     arrivals_admitted = 0
     arrivals_seen = 0
     peak_multiplier = 1.0
+    min_market_price = 1.0
+    days_below_peg = 0.0
+    # Carried between steps, as Waterfall holds it in the core: the market price
+    # at the start of a step is read with the stress set at the end of the last.
+    stress = 0.0
     pressure_history: list[float] = []
     lag_steps = max(0, int(math.floor(cfg.lag_days / cfg.step_days + 1e-9)))
 
@@ -342,6 +360,38 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
         # Pressure read from the issuer at the start of the step, before this
         # step's arrivals, and held constant across it. Same convention as the
         # core, and the reason thinning stays valid.
+        # The secondary market price, as a holder who cannot redeem directly
+        # would see it. Before this step's arrivals, so a holder acts on what was
+        # quoted. Mirrors the core.
+        in_flight_now = sum(amount for amount, _ in pending)
+        market_price = 1.0
+        liabilities_for_price = cfg.circulation - total_paid
+        if liabilities_for_price > EPS:
+            # Book value with the market's doubt applied, matching
+            # Waterfall::assets_at_market_value. Not forced sale value: a holder
+            # redeeming a modest amount is paid par.
+            keep = 1.0 - min(1.0, max(0.0, cfg.market_writedown))
+            realisable = cash + in_flight_now
+            for i, b in enumerate(cfg.buckets):
+                realisable += remaining[i] * keep if b.at_risk else remaining[i]
+            recovery = realisable / liabilities_for_price
+            market_price = min(1.0, recovery)
+            waiting = (
+                cfg.redemption_window_days
+                if not queue
+                else max(0.0, queue[0][0] + cfg.redemption_window_days - now)
+            )
+            if cfg.market_required_return_pa > 0.0:
+                market_price /= 1.0 + cfg.market_required_return_pa * waiting / 365.0
+            # The tolerance matters; see the note in the core. Paying at par
+            # leaves recovery at one minus a rounding error, not at one.
+            if cfg.market_fear_premium > 0.0 and (queue or recovery < 1.0 - 1e-9):
+                market_price -= cfg.market_fear_premium
+            market_price = min(1.0, max(0.0, market_price))
+        min_market_price = min(min_market_price, market_price)
+        if market_price < cfg.depeg_threshold:
+            days_below_peg += cfg.step_days
+
         # Stress on the asset side, from par coverage at book. Book value on
         # purpose: liquidation value already depends on the haircut, so driving
         # stress from it would make the haircut depend on itself. Mirrors the
@@ -385,6 +435,8 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                     )
                     deviation = max(0.0, 1.0 - min(1.0, realisable / reference_realisable))
                     pressure = deviation * deviation
+            elif cfg.driver == "market_price":
+                pressure = max(0.0, 1.0 - market_price)
             elif reference_coverage > EPS:
                 # Book value, matching Waterfall::assets_at_book: cash, proceeds
                 # sold but not yet settled, and unsold face value. No haircut is
@@ -490,6 +542,8 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
         "arrivals": arrivals_seen,
         "arrivals_admitted": arrivals_admitted,
         "peak_intensity_multiplier": peak_multiplier,
+        "min_market_price": min_market_price,
+        "days_below_peg": days_below_peg,
     }
 
 
@@ -503,6 +557,8 @@ def run_paths_arrays(cfg: RefConfig) -> dict:
         "peak_intensity_multiplier": np.array(
             [r["peak_intensity_multiplier"] for r in results], dtype=float
         ),
+        "min_market_price": np.array([r["min_market_price"] for r in results], dtype=float),
+        "days_below_peg": np.array([r["days_below_peg"] for r in results], dtype=float),
         "arrivals_admitted": np.array(
             [r["arrivals_admitted"] for r in results], dtype=np.uint64
         ),

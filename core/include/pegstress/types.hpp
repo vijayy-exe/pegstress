@@ -29,7 +29,7 @@ enum class ArrivalModel { Poisson, Hawkes, Schedule };
 // necessary rather than after its cost has settled. This is the driver Hammerl
 // uses (arXiv 2508.09429), where the feedback term is driven by the square of
 // the peg deviation, and the square is kept here.
-enum class FeedbackDriver { CoverageBook, PegDeviation };
+enum class FeedbackDriver { CoverageBook, PegDeviation, MarketPrice };
 enum class ImpactModel { SquareRoot, Linear };
 
 // One reserve asset bucket. Finance defaults do not live here; every field is
@@ -52,6 +52,13 @@ struct Bucket {
   // widen haircuts, wider haircuts lower what the reserve can realise, and that
   // draws more redemptions.
   double reflexive = 0.0;
+  // The secondary market doubts this asset even though the issuer still carries
+  // it at book. A deposit at a bank that failed this morning is the case this
+  // exists for: the issuer has not written it down and may never have to, but a
+  // holder deciding whether to sell at 0.95 does not know that yet. Marked
+  // assets are valued at one minus market_writedown when pricing the secondary
+  // market and at book everywhere else.
+  bool at_risk = false;
 };
 
 // Redemption sizes. Lognormal by default. If empirical is not empty, sizes are
@@ -98,6 +105,11 @@ struct ArrivalParams {
 //
 //   CoverageBook:  1 + s * max(0, 1 - coverage / reference_coverage)
 //   PegDeviation:  1 + s * (1 - min(1, liquidation value / liabilities))^2
+//   MarketPrice:   1 + s * (1 - secondary market price)
+//
+// MarketPrice is the driver that matches what a holder can actually see. The
+// other two read the issuer's balance sheet, which a holder does not have. A
+// quoted price is public and it is what a run is observed through.
 //
 // depletion is the other direction. A redeemable base that has mostly redeemed
 // cannot keep redeeming, so intensity falls towards the share of the base still
@@ -125,6 +137,27 @@ struct HolderParams {
   double direct_share = 1.0;
 };
 
+// The secondary market most holders have to use, because only a direct redeemer
+// share can redeem with the issuer at all.
+//
+// The price is what a buyer who can redeem would pay: the value they expect to
+// recover per token, discounted for how long they must wait for it, less a
+// premium for the risk that they are wrong. Capped at par, because nobody pays
+// above par for a claim worth par.
+//
+//   recovery = (liquidation value - writedown on at risk assets) / liabilities
+//   price    = min(1, recovery) / (1 + required_return_pa * wait / 365)
+//              - fear_premium, while the issuer is in distress
+//
+// All three parameters at their defaults leave the price at par at all times and
+// nothing in the model reads it, so a configuration that ignores this gets the
+// behaviour it had before this existed.
+struct MarketParams {
+  double required_return_pa = 0.0;  // yearly return a buyer wants while waiting
+  double writedown = 0.0;           // share of at risk assets the market writes off
+  double fear_premium = 0.0;        // flat discount while in distress, in price units
+};
+
 struct SimConfig {
   double circulation = 0.0;
   double redemption_window_days = 0.0;
@@ -137,6 +170,7 @@ struct SimConfig {
   ImpactModel impact = ImpactModel::SquareRoot;
   FeedbackParams feedback;
   HolderParams holders;
+  MarketParams market;
   std::uint64_t seed = 0;
   std::uint64_t paths = 1;
   // Worker threads for run_paths. One is serial. Every path has its own
@@ -145,6 +179,9 @@ struct SimConfig {
   // the thread count or on the order paths finish in. There is a test for
   // exactly that, and if it ever fails the parallelism is wrong, not the test.
   unsigned threads = 1;
+  // A price below this counts as a depeg, for reporting only. It changes no
+  // behaviour; it decides what days_below_peg counts.
+  double depeg_threshold = 0.99;
 };
 
 struct PathResult {
@@ -158,6 +195,8 @@ struct PathResult {
   std::uint64_t arrivals = 0;            // events the arrival process produced
   std::uint64_t arrivals_admitted = 0;   // events after capping demand at the redeemable base
   double peak_intensity_multiplier = 1.0;  // the most pressure feedback applied on this path
+  double min_market_price = 1.0;           // deepest the secondary market fell
+  double days_below_peg = 0.0;             // time spent under the depeg threshold
 };
 
 // The state of one path at the end of one step. Recorded only when a trace is
@@ -174,6 +213,7 @@ struct StepRecord {
   double par_coverage = 0.0;
   double liquidation_cost_cumulative = 0.0;
   double intensity_multiplier = 1.0;  // feedback times depletion, as applied over this step
+  double market_price = 1.0;          // secondary market price at the end of the step
 };
 
 struct PathTrace {

@@ -28,7 +28,7 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
   const std::size_t n = results.size();
 
   py::array_t<double> breach_time(n), peak_unmet(n), coverage(n), cost(n), demand(n), paid(n),
-      multiplier(n);
+      multiplier(n), min_price(n), below_peg(n);
   py::array_t<bool> breached(n);
   py::array_t<std::uint64_t> arrivals(n), admitted(n);
 
@@ -42,6 +42,8 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
   auto ar = arrivals.mutable_unchecked<1>();
   auto ad = admitted.mutable_unchecked<1>();
   auto mx = multiplier.mutable_unchecked<1>();
+  auto mp = min_price.mutable_unchecked<1>();
+  auto bp = below_peg.mutable_unchecked<1>();
 
   for (std::size_t i = 0; i < n; ++i) {
     const PathResult& r = results[i];
@@ -49,6 +51,8 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
                        : std::numeric_limits<double>::quiet_NaN();
     pu(i) = r.peak_unmet;
     mx(i) = r.peak_intensity_multiplier;
+    mp(i) = r.min_market_price;
+    bp(i) = r.days_below_peg;
     cv(i) = r.terminal_par_coverage;
     ct(i) = r.liquidation_cost;
     dm(i) = r.total_demand;
@@ -66,6 +70,8 @@ py::dict run_paths_arrays(const SimConfig& cfg) {
   out["liquidation_cost"] = cost;
   out["total_demand"] = demand;
   out["peak_intensity_multiplier"] = multiplier;
+  out["min_market_price"] = min_price;
+  out["days_below_peg"] = below_peg;
   out["total_paid"] = paid;
   out["arrivals"] = arrivals;
   out["arrivals_admitted"] = admitted;
@@ -91,8 +97,9 @@ PYBIND11_MODULE(_core, m) {
   py::class_<Bucket>(m, "Bucket")
       .def(py::init<>())
       .def(py::init([](std::string name, double notional, double haircut, int lag_days,
-                       double impact_k, double reflexive) {
+                       double impact_k, double reflexive, bool at_risk) {
              Bucket b;
+             b.at_risk = at_risk;
              b.name = std::move(name);
              b.notional = notional;
              b.haircut = haircut;
@@ -102,13 +109,15 @@ PYBIND11_MODULE(_core, m) {
              return b;
            }),
            py::arg("name") = "", py::arg("notional") = 0.0, py::arg("haircut") = 0.0,
-           py::arg("lag_days") = 0, py::arg("impact_k") = 0.0, py::arg("reflexive") = 0.0)
+           py::arg("lag_days") = 0, py::arg("impact_k") = 0.0, py::arg("reflexive") = 0.0,
+           py::arg("at_risk") = false)
       .def_readwrite("name", &Bucket::name)
       .def_readwrite("notional", &Bucket::notional)
       .def_readwrite("haircut", &Bucket::haircut)
       .def_readwrite("lag_days", &Bucket::lag_days)
       .def_readwrite("impact_k", &Bucket::impact_k)
-      .def_readwrite("reflexive", &Bucket::reflexive);
+      .def_readwrite("reflexive", &Bucket::reflexive)
+      .def_readwrite("at_risk", &Bucket::at_risk);
 
   py::class_<SizeDist>(m, "SizeDist")
       .def(py::init([](double mu, double sigma, std::vector<double> empirical) {
@@ -137,7 +146,8 @@ PYBIND11_MODULE(_core, m) {
 
   py::enum_<FeedbackDriver>(m, "FeedbackDriver")
       .value("CoverageBook", FeedbackDriver::CoverageBook)
-      .value("PegDeviation", FeedbackDriver::PegDeviation);
+      .value("PegDeviation", FeedbackDriver::PegDeviation)
+      .value("MarketPrice", FeedbackDriver::MarketPrice);
 
   py::class_<FeedbackParams>(m, "FeedbackParams")
       .def(py::init([](double coverage_sensitivity, double reference_coverage,
@@ -168,6 +178,20 @@ PYBIND11_MODULE(_core, m) {
            py::arg("direct_share") = 1.0)
       .def_readwrite("direct_share", &HolderParams::direct_share);
 
+  py::class_<MarketParams>(m, "MarketParams")
+      .def(py::init([](double required_return_pa, double writedown, double fear_premium) {
+             MarketParams p;
+             p.required_return_pa = required_return_pa;
+             p.writedown = writedown;
+             p.fear_premium = fear_premium;
+             return p;
+           }),
+           py::arg("required_return_pa") = 0.0, py::arg("writedown") = 0.0,
+           py::arg("fear_premium") = 0.0)
+      .def_readwrite("required_return_pa", &MarketParams::required_return_pa)
+      .def_readwrite("writedown", &MarketParams::writedown)
+      .def_readwrite("fear_premium", &MarketParams::fear_premium);
+
   py::class_<SimConfig>(m, "SimConfig")
       .def(py::init<>())
       .def_readwrite("circulation", &SimConfig::circulation)
@@ -181,6 +205,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readwrite("impact", &SimConfig::impact)
       .def_readwrite("feedback", &SimConfig::feedback)
       .def_readwrite("holders", &SimConfig::holders)
+      .def_readwrite("market", &SimConfig::market)
+      .def_readwrite("depeg_threshold", &SimConfig::depeg_threshold)
       .def_readwrite("seed", &SimConfig::seed)
       .def_readwrite("paths", &SimConfig::paths)
       .def_readwrite("threads", &SimConfig::threads);
@@ -195,7 +221,9 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("total_paid", &PathResult::total_paid)
       .def_readonly("arrivals", &PathResult::arrivals)
       .def_readonly("arrivals_admitted", &PathResult::arrivals_admitted)
-      .def_readonly("peak_intensity_multiplier", &PathResult::peak_intensity_multiplier);
+      .def_readonly("peak_intensity_multiplier", &PathResult::peak_intensity_multiplier)
+      .def_readonly("min_market_price", &PathResult::min_market_price)
+      .def_readonly("days_below_peg", &PathResult::days_below_peg);
 
   py::class_<StepRecord>(m, "StepRecord")
       .def_readonly("time", &StepRecord::time)
@@ -208,7 +236,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("par_coverage", &StepRecord::par_coverage)
       .def_readonly("liquidation_cost_cumulative",
                     &StepRecord::liquidation_cost_cumulative)
-      .def_readonly("intensity_multiplier", &StepRecord::intensity_multiplier);
+      .def_readonly("intensity_multiplier", &StepRecord::intensity_multiplier)
+      .def_readonly("market_price", &StepRecord::market_price);
 
   py::class_<PathTrace>(m, "PathTrace")
       .def_readonly("result", &PathTrace::result)

@@ -103,6 +103,33 @@ def main() -> int:
             )
         )
 
+    # The depeg, decomposed. The write off is a scenario extreme rather than a
+    # fitted value, the required return is the default PegGuard uses, and the
+    # fear premium is whatever is left over.
+    price_rows = []
+    for writedown, required, fear in (
+        (0.0, 0.0, 0.0),
+        (1.0, 0.0, 0.0),
+        (1.0, 0.20, 0.0),
+        (1.0, 0.20, 0.03),
+    ):
+        priced = replace(
+            base,
+            market_writedown=writedown,
+            market_required_return_pa=required,
+            market_fear_premium=fear,
+        )
+        arrays = run_scenario(priced)
+        price_rows.append(
+            (
+                writedown,
+                required,
+                fear,
+                float(arrays["min_market_price"][0]),
+                float(arrays["days_below_peg"][0]),
+            )
+        )
+
     loss_table = "\n".join(
         f"| {loss:.0%} | {o['coverage']:.4f} | {o['paid'] / 1e9:.3f} | "
         f"{o['unmet'] / 1e9:.3f} | {'yes' if o['breached'] else 'no'} |"
@@ -116,6 +143,10 @@ def main() -> int:
     stochastic_table = "\n".join(
         f"| {label} | {ratio:.1f} | {mean:.4f} | {breach:.4f} |"
         for label, ratio, breach, mean in stochastic_rows
+    )
+    price_table = "\n".join(
+        f"| {writedown:.0%} | {required:.0%} | {fear:.3f} | {price:.4f} | {days:.0f} |"
+        for writedown, required, fear, price, days in price_rows
     )
     first_break = next((m for m, _, o in scaled_rows if o["breached"]), None)
     survived = all(not o["breached"] for _, o in loss_rows)
@@ -165,18 +196,37 @@ reserve was close to a hundred percent of the float and the run was
 {observed_share:.1%} of it, so arithmetic alone nearly settles the answer. A
 model that failed here would be badly wrong; passing does not make it right.
 
-## Question two: the mechanism
+## Question two: the mechanism, which is the price
 
 The episode's defining feature was not a shortfall of assets. It was that USDC
-traded at 0.88 while the reserve was almost certainly sufficient, because holders
-could not tell whether 3.3 bn would come back.
+traded near 0.88 while the reserve was almost certainly sufficient, because
+holders could not tell whether 3.3 bn would come back.
 
-This model has nothing to say about that. It has no secondary market and no
-price: an outcome is paid or unpaid, within the window or not. So it reproduces
-the outcome and misses the mechanism, and the gap is the one PegGuard fills with
-a secondary market price, a required return and a fear premium. On this episode
-their model structure answers the more interesting question and this one does
-not.
+The model now prices that. Most holders cannot redeem with the issuer, so what
+they can get is a secondary market price: what a buyer who can redeem would pay,
+being the value they expect to recover per token, discounted for the wait, less a
+premium for being wrong. The Silicon Valley Bank deposit is flagged as doubted by
+the market while the issuer still carries it at book, which is exactly the
+position on 11 March 2023.
+
+| market writes off the deposit | required return | fear premium | lowest price | days under 0.99 |
+| --- | --- | --- | --- | --- |
+{price_table}
+
+Observed, USDC traded near 0.88.
+
+Read the rows as a decomposition rather than a fit. Writing the deposit off
+entirely is the extreme case, not a tuned value, and it accounts for about nine
+of the twelve points of the observed depeg on its own. The waiting discount at
+twenty percent a year, which is the default PegGuard uses, adds a quarter of a
+point: the queue clears quickly, so there is little waiting to charge for. The
+remaining three points are the fear premium, and that is a free parameter chosen
+to land on the observed figure.
+
+So the honest reading is that reserve arithmetic under a total loss assumption
+explains roughly three quarters of the depeg, the cost of waiting explains almost
+none of it, and the rest is sentiment the model does not derive. That last part
+is not a prediction and this file does not present it as one.
 
 ## Question three: how much more could it have taken
 
@@ -216,8 +266,8 @@ The same expected total, arriving at random rather than as observed.
 A run this size against a reserve this large is survived whatever the arrival
 pattern. Clustering changes outcomes when a run is near the edge, and this one
 was not: the reserve was roughly a hundred percent of the float and the run took
-less than a fifth of it. The place clustering mattered in March 2023 was the
-price, which this model does not have.
+less than a fifth of it. What moved in March 2023 was the price, not the
+solvency, which is why the price section above is the one that matters here.
 
 ## What this file does not establish
 
@@ -227,9 +277,13 @@ modelled figure and not a measured one. The outflow is net rather than gross. Th
 redemption window is the five days MAS proposes, applied to an issuer MAS never
 governed, because the purpose is to test the model and not to assess Circle.
 
+The fear premium is a free parameter and the write off is an assumption about
+what the market believed, which nobody recorded. The decomposition above is an
+accounting of the depeg, not a derivation of it.
+
 The honest summary: the model gets the outcome right on the one real episode it
-can be checked against, cannot speak to the mechanism that made the episode
-famous, and gives a usable answer to how much more that reserve could have taken.
+can be checked against, accounts for about three quarters of the observed depeg
+from reserve arithmetic alone, and needs a free parameter for the rest.
 """
 
     if args.write:

@@ -88,6 +88,7 @@ class BucketSpec:
     lag_days: int
     impact_k: float
     reflexive: float = 0.0
+    at_risk: bool = False
     yield_pa: float | None = None
     yield_source: str | None = None
 
@@ -121,6 +122,10 @@ class Scenario:
     schedule_amounts: tuple[float, ...] = ()
     feedback_driver: str = "coverage_book"
     feedback_lag_days: float = 0.0
+    market_required_return_pa: float = 0.0
+    market_writedown: float = 0.0
+    market_fear_premium: float = 0.0
+    depeg_threshold: float = 0.99
     coverage_sensitivity: float = 0.0
     reference_coverage: float = 0.0
     depletion: float = 0.0
@@ -166,6 +171,7 @@ class Scenario:
                 b.lag_days,
                 b.impact_k,
                 b.reflexive,
+                b.at_risk,
             )
             for b in self.buckets
         ]
@@ -173,17 +179,22 @@ class Scenario:
             core.ImpactModel.Linear if self.impact == "linear" else core.ImpactModel.SquareRoot
         )
         cfg.feedback = core.FeedbackParams(
-            driver=(
-                core.FeedbackDriver.PegDeviation
-                if self.feedback_driver == "peg_deviation"
-                else core.FeedbackDriver.CoverageBook
-            ),
+            driver={
+                "peg_deviation": core.FeedbackDriver.PegDeviation,
+                "market_price": core.FeedbackDriver.MarketPrice,
+            }.get(self.feedback_driver, core.FeedbackDriver.CoverageBook),
             coverage_sensitivity=self.coverage_sensitivity,
             reference_coverage=self.reference_coverage,
             depletion=self.depletion,
             lag_days=self.feedback_lag_days,
         )
         cfg.holders = core.HolderParams(direct_share=self.direct_share)
+        cfg.market = core.MarketParams(
+            required_return_pa=self.market_required_return_pa,
+            writedown=self.market_writedown,
+            fear_premium=self.market_fear_premium,
+        )
+        cfg.depeg_threshold = self.depeg_threshold
         cfg.seed = self.seed
         cfg.paths = self.paths
         for key, value in overrides.items():
@@ -231,6 +242,10 @@ class Scenario:
                 sum(self.size_samples) / len(self.size_samples) if self.size_samples else None
             ),
             "feedback.driver": self.feedback_driver,
+            "market.required_return_pa": self.market_required_return_pa,
+            "market.writedown": self.market_writedown,
+            "market.fear_premium": self.market_fear_premium,
+            "market.depeg_threshold": self.depeg_threshold,
             "feedback.lag_days": self.feedback_lag_days,
             "feedback.coverage_sensitivity": self.coverage_sensitivity,
             "feedback.reference_coverage": self.reference_coverage or None,
@@ -256,6 +271,7 @@ class Scenario:
             out[f"{prefix}.lag_days"] = b.lag_days
             out[f"{prefix}.impact_k"] = b.impact_k
             out[f"{prefix}.reflexive"] = b.reflexive
+            out[f"{prefix}.at_risk"] = b.at_risk
             out[f"{prefix}.yield_pa"] = b.yield_pa
             out[f"{prefix}.yield_source"] = b.yield_source
         return out
@@ -263,11 +279,11 @@ class Scenario:
 
 _TOP_LEVEL = {
     "meta", "regulatory", "issuer", "reserve", "redemptions", "simulation", "sweep",
-    "feedback", "holders",
+    "feedback", "holders", "market",
 }
 _BUCKET_KEYS = {
     "name", "class", "weight", "haircut", "lag_days", "impact_k", "reflexive",
-    "yield_pa", "yield_source",
+    "at_risk", "yield_pa", "yield_source",
 }
 
 
@@ -363,10 +379,11 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         {"driver", "coverage_sensitivity", "reference_coverage", "depletion", "lag_days"},
     )
     feedback_driver = str(feedback.get("driver", "coverage_book"))
-    if feedback_driver not in {"coverage_book", "peg_deviation"}:
+    if feedback_driver not in {"coverage_book", "peg_deviation", "market_price"}:
         _fail(
             "feedback.driver",
-            f"expected coverage_book or peg_deviation, got {feedback_driver}",
+            "expected coverage_book, peg_deviation or market_price, got "
+            f"{feedback_driver}",
         )
     coverage_sensitivity = (
         _number(feedback, "feedback", "coverage_sensitivity", minimum=0.0)
@@ -399,6 +416,33 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
     if direct_share <= 0.0:
         _fail("holders.direct_share", "must be above 0; nobody could redeem at all")
 
+    market = raw.get("market") or {}
+    _reject_unknown(
+        market,
+        "market",
+        {"required_return_pa", "writedown", "fear_premium", "depeg_threshold"},
+    )
+    market_required_return_pa = (
+        _number(market, "market", "required_return_pa", minimum=0.0)
+        if "required_return_pa" in market
+        else 0.0
+    )
+    market_writedown = (
+        _number(market, "market", "writedown", minimum=0.0, maximum=1.0)
+        if "writedown" in market
+        else 0.0
+    )
+    market_fear_premium = (
+        _number(market, "market", "fear_premium", minimum=0.0, maximum=1.0)
+        if "fear_premium" in market
+        else 0.0
+    )
+    depeg_threshold = (
+        _number(market, "market", "depeg_threshold", minimum=0.0, maximum=1.0)
+        if "depeg_threshold" in market
+        else 0.99
+    )
+
     reserve = raw["reserve"]
     if not isinstance(reserve, list) or not reserve:
         _fail("reserve", "expected a non empty list of asset buckets")
@@ -430,6 +474,7 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
                     if "reflexive" in entry
                     else 0.0
                 ),
+                at_risk=bool(entry.get("at_risk", False)),
                 yield_pa=_number(entry, at, "yield_pa", allow_none=True),
                 yield_source=entry.get("yield_source"),
             )
@@ -564,6 +609,10 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         impact=impact,
         feedback_driver=feedback_driver,
         feedback_lag_days=feedback_lag_days,
+        market_required_return_pa=market_required_return_pa,
+        market_writedown=market_writedown,
+        market_fear_premium=market_fear_premium,
+        depeg_threshold=depeg_threshold,
         coverage_sensitivity=coverage_sensitivity,
         reference_coverage=reference_coverage,
         depletion=depletion,

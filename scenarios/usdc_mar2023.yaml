@@ -19,6 +19,11 @@ meta:
     - "3.3 bn of the bank cash sat at Silicon Valley Bank, disclosed by Circle on
        10 March 2023. That is modelled as a separate bucket so it can be frozen
        or recovered, which is the question the episode turned on."
+    - "That bucket is flagged at_risk, which is a fact about the asset and not an
+       assumption about the market: on 11 March the deposit was at a bank that
+       had failed the day before. How much of it the market wrote off is a
+       market parameter and is swept in bench/usdc_validation.py rather than
+       fixed here."
     - "The outflow in scenarios/data/usdc_mar2023_outflow.txt is the day on day
        fall in circulating supply from DefiLlama, 11 to 21 March 2023, so it is
        net of any new issuance on the same day and understates gross
@@ -41,7 +46,7 @@ reserve:
   # Weights are the real amounts over the real total, so face value matches the
   # reserve report. 32.366 + 11.433 = 43.799 bn against 43.744 bn in issue.
   - {name: bank_cash_sound, class: bank_deposit, weight: 0.185682, haircut: 0.0,    lag_days: 0, impact_k: 0.0}
-  - {name: bank_cash_svb,   class: bank_deposit, weight: 0.075345, haircut: 0.0,    lag_days: 1, impact_k: 0.0}
+  - {name: bank_cash_svb,   class: bank_deposit, weight: 0.075345, haircut: 0.0,    lag_days: 1, impact_k: 0.0, at_risk: true}
   - {name: reserve_fund,    class: mas_bill,     weight: 0.738973, haircut: 0.0005, lag_days: 1, impact_k: 0.0005}
 
 redemptions:

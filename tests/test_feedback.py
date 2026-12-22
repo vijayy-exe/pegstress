@@ -316,7 +316,7 @@ def test_an_unknown_driver_name_is_rejected():
     import yaml
 
     raw = yaml.safe_load(_minimal("feedback: {driver: vibes, coverage_sensitivity: 0.5}\n"))
-    with pytest.raises(ConfigError, match="coverage_book or peg_deviation"):
+    with pytest.raises(ConfigError, match="coverage_book, peg_deviation or market_price"):
         parse_scenario(raw)
 
 
