@@ -112,10 +112,38 @@ than run:
 - `VeroniCup/dai-abm-simulation` and `Ahmed-Badi3/stablecoin-risk-lab` cover
   adjacent ground on collateralised and peg risk.
 
-What is different here, and it is engineering rather than modelling: a C++17
-core with a numpy reference implementation and a published speedup and agreement
-test, strict YAML scenario validation with parameter sweeps, property tested
-invariants, and MAS draft parameters rather than MiCA.
+### Research literature
+
+The modelling ideas here are not new, including the ones added after 22 Dec
+2026. Read these before reading any claim in this repository:
+
+- Hammerl, Optimal Control of Reserve Asset Portfolios for Stablecoins,
+  arXiv 2508.09429, revised 28 Feb 2026. Mint and redemption flows as mutually
+  exciting processes, with peg deviation arising when cash coverage is
+  insufficient against outstanding supply. This is the Hawkes and settlement
+  idea, inside an optimal control problem that this repository does not solve.
+- Ma, Zeng and Zhang, Stablecoin Runs and the Centralization of Arbitrage,
+  NBER Working Paper 33882, May 2025. Only a small set of arbitrageurs redeem
+  directly with the issuer while everyone else trades in secondary markets, and
+  more efficient arbitrage raises run risk. This is where the two tier holder
+  structure comes from.
+- Bank for International Settlements, Working Paper 1355. An issuer optimising
+  capital, cash and bond holdings under persistent flows, with flows
+  endogenised and thresholds acting through asymmetric channels.
+- International Monetary Fund, From Par to Pressure, Working Paper 2026.
+  Endogenous redemption, fire sales and feedback loops, and reserve
+  concentration at a few custodians as its own run channel.
+
+So the endogenous intensity in this repository is an implementation of a known
+mechanism, not a discovery.
+
+### What is different here
+
+Engineering and jurisdiction, not modelling: a C++17 core cross checked against
+two Python implementations with a published speedup and agreement test, strict
+YAML scenario validation with parameter sweeps, property tested invariants,
+reverse stress output rather than a headline breach probability, and parameters
+drawn from MAS consultation paper P015-2026 rather than MiCA.
 
 ## Limits
 
@@ -133,6 +161,10 @@ Published Singapore interest rates are fetched from data.gov.sg, cached under
 `data/cache/` with the retrieval date, and printed in every report. The MAS API
 Gateway served a maintenance page on every attempt on 20 and 21 Dec 2026, so the
 fallback is used.
+
+The licence was read on 22 Dec 2026. It permits commercial use, requires the
+notice below, and forbids any use that suggests official status or an agency's
+endorsement.
 
 Contains information from Current Banks Interest Rates (End Of Period), Monthly
 from data.gov.sg, published by the Singapore Department of Statistics with the

@@ -129,9 +129,33 @@ So the position in PROJECT_SPEC.md is unchanged. The defaults ship as draft
 values and the README says so. The specific redemption window is still not a
 number MAS has published, which is the reason it must stay a parameter.
 
-Not verified directly against mas.gov.sg. The primary consultation paper was
-not retrieved and read in this pass; the above is from secondary summaries and
-is marked unverified until the paper itself is read before week 3.
+### Retry on 22 Dec 2026, against mas.gov.sg
+
+The MAS landing page for the consultation was retrieved. It is a primary
+source and it confirms:
+
+- Consultation number P015-2026.
+- Published 1 Sep 2026, closing 16 Oct 2026.
+- The page states the consultation is closed.
+- It carries two PDFs, the consultation paper itself and Annex C, the draft
+  amendments to the Payment Services Act. Neither PDF was opened, so paragraph
+  level terms below are still secondary.
+
+Still from secondary sources, and marked as such wherever used:
+
+- Reserves worth at least 100 percent of par at all times, including across
+  entities under a multi jurisdiction issuance model.
+- The paper asks what minimum share of reserves should be held in cash and
+  bank deposits, and cites other jurisdictions at 5 to 30 percent for non
+  systemic issuers and 40 to 60 percent for systemic ones. This range is the
+  reason `cash_floor` exists as a swept parameter rather than a fixed default.
+- Paragraph 2.10 confines a licensed issuer to stablecoin issuance alone.
+- Paragraph 3.5 asks whether the prohibition on using interest earned on
+  customers' monies should remain.
+
+No response paper and no enactment date were found as of 22 Dec 2026, so the
+draft status in PROJECT_SPEC.md is unchanged. MAS has still published no
+redemption window figure, which is why it stays a parameter with no default.
 
 ## Gate 3: confirm the data is reachable and licensed
 
@@ -188,7 +212,12 @@ The example notice given by the licence is of the form: contains information
 from {dataset} accessed on {date} from {source}, made available under the terms
 of the Singapore Open Data Licence version 1.0 {link}.
 
-Commercial reuse was not separately confirmed in this pass. Unverified.
+Commercial reuse confirmed on 22 Dec 2026 from the licence text itself. It
+grants a worldwide, perpetual, royalty free, non exclusive licence to use the
+datasets whether commercially or non commercially, requires a conspicuous
+notice naming the dataset, the access date and the source with a link to the
+licence, and forbids use that suggests any official status or that an agency
+endorses the user or the use.
 
 SGX market data is not used, per PREBUILD_CHECKS.md.
 

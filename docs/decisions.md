@@ -2,6 +2,32 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 22 Dec 2026: Vijay approved continuing, and gate 1b replaces gate 1
+
+Gate 1 failed on 20 Dec 2026 and `HANDOFF.md` recorded that the decision to
+continue was not the builder's to make alone. On 22 Dec 2026 Vijay reviewed the
+gate 1 finding and the prior art and directed that the project continue and be
+taken further. That is the approval `NEXT_PHASE.md` requires, recorded here.
+
+What this approval does and does not settle. It settles that the work goes on
+and that the engineering stands on its own. It does not make gate 1 pass, and
+nothing here may be claimed as first, only or novel. The original gate 1 pass
+condition is retired because it cannot be met: `mlassst/stablecoin-depeg-risk`
+models Hawkes redemptions against tranched reserves and that is published.
+
+Gate 1b replaces it, with a narrower and harder test. It passes only when no
+public open source tool combines redemption intensity that responds to par
+coverage, reverse stress output that solves for a critical cash buffer, and a
+two tier holder structure with depletion, and none does so with Singapore
+reserve assets under the MAS draft. The test is on open source tools, not on
+the research literature, where endogenous redemption and fire sale loops are
+well covered. The reading list is in the README.
+
+Gate 1b is not run yet. It is run after the Phase B model work exists, because
+until then there is nothing to compare. Options considered and rejected: run it
+now against the plan, which would test an intention rather than an artefact;
+and drop the gate, which would leave the claim unchecked.
+
 ## 20 Dec 2026: continue after gate 1 failed
 
 Gate 1 found `mlassst/stablecoin-depeg-risk`, pushed four days earlier, which

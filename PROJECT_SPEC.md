@@ -6,6 +6,33 @@ Status: spec dated 18 Dec 2026. Weeks 1 to 5 built as of 21 Dec 2026. Gate 1
 failed; see docs/prebuild.md and the decision of 20 Dec 2026 in
 docs/decisions.md. The claim below is reduced accordingly.
 
+## Revision of 22 Dec 2026 (wins over any conflicting text below)
+
+Weeks 1 to 6 are built and the tests pass. An outside review on 19 Dec 2026 and
+the gate 1 failure on 20 Dec 2026 change what this project is for. Vijay
+approved continuing on 22 Dec 2026; see `docs/decisions.md`.
+
+The headline output is no longer a breach probability. Every arrival and size
+parameter here is an assumption, so a breach probability is mostly a
+transformation of those assumptions. The headline is a reverse stress frontier:
+for a given reserve mix, the minimum cash share that avoids breach within the
+window, as a function of how much of the circulation redeems, how clustered the
+redemptions are, and how long settlement takes. Breach probabilities appear only
+inside labelled scenarios, with Monte Carlo error.
+
+The frictions to model are the ones that bind a fully reserved issuer holding
+cash, MAS bills and Singapore government securities. Those are settlement
+timing, business day calendars and cut offs, who may redeem directly, and
+depletion of the redeemable base. Price impact matters less than the first
+build implied.
+
+Work in this order. Phase A, make the record true. Phase B, the model changes
+listed under Outputs below. Phase C, engineering evidence. Phase D, labelled
+historical scenarios. Phase E, the write up. `NEXT_PHASE.md` has the detail.
+
+Realistic cost: more than the six weeks already spent. Cut the stretch items
+before cutting validation.
+
 ## What this is
 
 A simulator that answers one question: given a reserve portfolio, a set of
@@ -113,12 +140,40 @@ Invariants that must hold on every path, and must be property tested:
 
 ### Outputs
 
-Per path: time to first breach, peak unmet demand, terminal par coverage,
-total liquidation cost.
+Headline, the reverse stress frontier. For each reserve mix, the minimum cash
+share of reserves at which par redemption is still met within the window,
+solved by bisection on a monotone breach indicator at fixed random draws, as a
+function of the cumulative redemption fraction, the clustering strength and the
+settlement delay.
+
+Per path, kept for the labelled scenarios: time to first breach, peak unmet
+demand, terminal par coverage, total liquidation cost.
 
 Across paths: distribution of shortfall, probability of breach within the
-window, expected shortfall at a configurable quantile, and the sensitivity of
-each to the regulatory parameters.
+window, expected shortfall conditional on breach, and confidence intervals on
+every tail metric with a convergence check.
+
+Across sweep points: paired differences under common random numbers, so a
+difference between two points is the parameter and not sampling noise.
+
+### Model changes required by the 22 Dec revision
+
+1. Reverse stress frontier as above.
+2. Two tier holders. A direct redeemer share of circulation may redeem with the
+   issuer. Everyone else reaches redemption only through those holders.
+   Redemption size depends on holder type.
+3. Holder depletion. Intensity falls as the remaining redeemable base shrinks.
+4. Endogenous intensity. Intensity responds to observed par coverage, so a
+   visibly thin reserve draws more redemptions. Zero feedback must reproduce
+   the current results exactly, and that is a test, not a hope.
+5. Business day calendar with weekends, Singapore public holidays and a cut off
+   time. A request after the cut off starts its window the next business day.
+6. Liquidation policy as a parameter: cheapest first, pro rata, or a fixed
+   mandated order. At least two compared.
+7. A Poisson baseline matched on expected cumulative redemptions before any
+   tail comparison.
+8. Common random numbers across sweep points.
+9. Monte Carlo error on every tail metric.
 
 ## Architecture
 
@@ -201,26 +256,25 @@ A short write up explaining the model and its limits.
 
 ## Claims
 
-Gate 1 did not pass. `mlassst/stablecoin-depeg-risk` already models Hawkes
-redemptions against tranched reserves with haircuts, price impact and settlement
-lags under a regulatory reserve rule, so the model here is not new. What is
-left to claim is the implementation:
+Allowed, and only these:
 
-> A C++17 Monte Carlo implementation of a stablecoin redemption run model, with
-> a numpy reference implementation it is cross checked against within Monte
-> Carlo error, property tested invariants, strict YAML scenario validation with
-> parameter sweeps, and parameters taken from MAS's September 2026 consultation
-> draft. Overlapping public work is cited in the README.
+> An open, unofficial simulator of stablecoin reserve adequacy under clustered
+> redemption runs, with reverse stress output, a two tier holder structure and
+> redemption intensity that responds to par coverage, parameterised on MAS
+> consultation paper P015-2026 and Singapore reserve assets, with a C++17 core
+> cross checked against two Python implementations.
 
-Say the overlap before anyone finds it. A reviewer who discovers the prior art
-in an unlabelled project will discount everything else in it.
+That is an engineering and jurisdiction claim. The modelling is not new. The
+README must cite the overlapping repositories and the research literature
+before it describes what this does.
 
 Never claim:
 
-- MAS approved, MAS endorsed, MAS compliant, certified
-- That the tool assesses any real issuer's compliance
+- MAS approved, endorsed, compliant or certified
+- First, only, novel or state of the art
+- That any output is a probability for a real issuer
 - That the parameters reflect final Singapore law
-- First or only. Prior art searching was incomplete
+- That anything here is calibrated, unless it has been
 
 ## Appendix: project 2, the SAFR conformance harness
 
