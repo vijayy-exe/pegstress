@@ -256,27 +256,38 @@ A short write up explaining the model and its limits.
 
 ## Claims
 
-Allowed, and only these. Gate 1b was run on 22 Dec 2026 to find out which
-claims survive, and it cut them down; see `docs/prebuild.md`.
+Gate 1b was run properly on 22 Dec 2026 with GitHub access and it failed on both
+criteria. `madhupolluru/IS4228-TeamBulge-PegGuard`, an NUS course project with a
+live deployment, already has coverage driven panic feedback in the same
+functional form, a choice of signal between coverage and market price, the MAS
+redemption window and MAS reserve eligibility, and a survival frontier solving
+for the largest run that holds. Read `docs/prebuild.md` before writing any claim
+anywhere.
 
-> An open, unofficial simulator applying clustered redemptions, coverage driven
-> redemption feedback, holder depletion and reverse stress output to Singapore
-> dollar reserve assets under MAS consultation paper P015-2026, with a parallel
-> C++17 core cross checked against a Python implementation of the same model.
+So the allowed claim is narrow, and only this:
 
-That is a claim about jurisdiction, combination and engineering. It is not a
-claim about any mechanism in the model, because none of them is this project's.
-Coverage feedback in a Hawkes redemption model is published (Hammerl, arXiv
-2508.09429, with the peg deviation as its driver rather than par coverage).
-Reverse stress frontiers with endogenous feedback exist in open source for
-crypto lending. The two tier holder structure is from Ma, Zeng and Zhang
-(NBER 33882).
+> An open, unofficial simulator of stablecoin reserve adequacy under a
+> stochastic, clustered redemption process, with holder depletion and a two tier
+> holder structure, parameterised on Singapore reserve assets under MAS
+> consultation paper P015-2026, built on a parallel C++17 core cross checked
+> against a Python implementation of the same model.
+
+What is actually distinct, having read the competing code:
+
+- A Hawkes arrival process. PegGuard's schedule is a deterministic front loaded
+  decay and its Monte Carlo redraws assumptions rather than arrival times, so
+  clustered arrivals and their effect on the tail are absent there.
+- Depletion of the redeemable base and a direct redeemer share.
+- The engineering: parallel compiled core, a second implementation to cross
+  check it, property tested invariants, sanitizer clean tests, reproducible
+  benchmarks.
 
 Never claim:
 
 - MAS approved, endorsed, compliant or certified
 - First, only, novel or state of the art
-- That coverage feedback, reverse stress testing or depletion is new here
+- That coverage feedback, reverse stress output, a survival or breach frontier,
+  or applying any of it to Singapore is new here. None of it is.
 - That any output is a probability for a real issuer
 - That the parameters reflect final Singapore law
 - That anything is calibrated, unless it has been

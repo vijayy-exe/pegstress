@@ -174,22 +174,45 @@ checked.
 
 ### What is different here
 
-Jurisdiction and engineering. Nothing else, and gate 1b on 22 Dec 2026 was run
-to establish exactly that.
+Less than this repository assumed until gate 1b was run properly, with GitHub
+access, on 22 Dec 2026.
 
-Nothing found applies clustered redemptions, coverage feedback and reverse
-stress output to Singapore reserve assets under MAS consultation paper
-P015-2026, and nothing found pairs that with a parallel C++17 core cross checked
-against a Python implementation of the same model, property tested invariants,
-strict YAML validation and sanitizer clean tests.
+`madhupolluru/IS4228-TeamBulge-PegGuard` is an NUS course project with a live
+Streamlit deployment. Its source was read on 22 Dec 2026. It carries coverage
+driven panic feedback in the same functional form used here, computed as
+one plus a sensitivity times the shortfall below par, citing Diamond and Dybvig
+(1983). It lets the holder's signal be either true coverage or the market price,
+which is both of the drivers here as a single parameter, plus a reaction lag
+this repository lacks. It applies the MAS redemption window and per asset MAS
+eligibility. And its `survival_frontier` solves for the largest run that still
+pays on time across a rate shock grid, which is reverse stress output.
 
-Every mechanism in the model is someone else's. Coverage driven feedback was
-not found in any open source stablecoin tool, including in mlassst's source read
-in full, but it is published research, so what is here is an implementation and
-not a discovery. The honest summary: an open source implementation, for
-stablecoin reserve redemption, of mechanisms that exist in the literature but
-were not found implemented in open source for this problem, applied to Singapore
-under P015-2026, with a parallel compiled core cross checked against Python.
+So feedback is not distinct here, reverse stress is not distinct here, and the
+Singapore framing is not distinct here.
+
+What is, having read the competing code:
+
+- **A stochastic, clustered arrival process.** PegGuard's intra horizon schedule
+  is a deterministic front loaded decay and its Monte Carlo redraws assumptions
+  rather than arrival times. There is no Poisson or Hawkes process in it, so the
+  effect of clustering on the tail is absent.
+- **Depletion of the redeemable base and a direct redeemer share.**
+- **The engineering.** A parallel C++17 core cross checked against a Python
+  implementation of the same model, property tested invariants, sanitizer clean
+  tests and reproducible benchmarks.
+
+PegGuard is broader on behaviour and regulation, with a secondary market price,
+a fear premium, spillover and interest accrual that this has no equivalent of.
+This is deeper on the arrival process and on engineering. Both halves of that
+sentence are meant literally.
+
+Every mechanism in the model is someone else's, and after gate 1b that includes
+the open source implementations, not only the literature. Coverage driven
+feedback, reverse stress output and the Singapore framing are all public in
+PegGuard. Nothing in this repository is new. What it has that the alternatives
+do not is a stochastic clustered arrival process, holder depletion, a two tier
+holder structure, and a compiled core with a second implementation to check it
+against.
 
 ## Reflexivity, on both sides
 

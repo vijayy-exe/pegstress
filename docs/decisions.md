@@ -2,6 +2,50 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 22 Dec 2026: gate 1b run properly, and the claim cut to what is left
+
+A GitHub account was connected and gate 1b ran with repository and code search
+for the first time. It failed on both criteria, not narrowly.
+
+`madhupolluru/IS4228-TeamBulge-PegGuard`, an NUS IS4228 course project with a
+live Streamlit deployment, was cloned and read. It has coverage driven panic
+feedback in the same functional form as the driver implemented here hours
+earlier, computed as one plus a sensitivity times the shortfall below par, and
+it cites Diamond and Dybvig (1983). Its `panic_signal` lets holders watch either
+true coverage or the market price, which is both drivers added here as a single
+parameter, with a reaction lag this has no equivalent of. It applies the MAS
+redemption window and per asset MAS eligibility. Its `survival_frontier` solves
+for the largest run that still pays on time across a rate shock grid.
+
+So three things this repository had been treating as its own are not: coverage
+feedback, reverse stress output, and the Singapore framing. The full record is
+in `docs/prebuild.md`.
+
+What survives, checked by reading PegGuard's source rather than its README:
+
+- A stochastic, clustered arrival process. PegGuard's intra horizon schedule is
+  a deterministic front loaded decay and its Monte Carlo redraws assumptions
+  rather than arrival times, so there is no Poisson or Hawkes process in it and
+  the effect of clustering on the tail is absent.
+- Depletion of the redeemable base and a direct redeemer share.
+- The engineering: a parallel compiled core, a second implementation to cross
+  check it, property tested invariants, sanitizer clean tests, reproducible
+  benchmarks.
+
+The claim in `PROJECT_SPEC.md` and the README were rewritten to say only that,
+and to say plainly that PegGuard is broader on behaviour and regulation while
+this is deeper on the arrival process and the engineering.
+
+Options considered and rejected. Dropping the project, which would throw away
+work that stands on its own as engineering and as a stochastic model PegGuard
+does not have. Keeping the earlier wording, which gate 1b exists to prevent.
+Narrowing the gate until it passed, which is the failure mode the gate was
+written against and was explicitly ruled out when it was written.
+
+Worth recording for its own sake: the nearest competitor on every axis is a
+student course project from the market this work is aimed at. That is the bar,
+and it is higher than the earlier gates suggested.
+
 ## 22 Dec 2026: a reflexive haircut, borrowed from the competitor
 
 Reading `mlassst/stablecoin-depeg-risk` for gate 1b turned up one idea this

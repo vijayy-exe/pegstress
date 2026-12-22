@@ -408,3 +408,91 @@ implemented openly is worth something. It is not a discovery.
 The remaining hole is unchanged: the GitHub API returns HTTP 403 without a
 linked account, so neither repository search nor code search could be run, and
 every negative above rests on web search plus the repositories actually read.
+
+
+## Gate 1b run properly, 22 Dec 2026, with GitHub access
+
+A GitHub account was connected, so repository search and code search ran for the
+first time. Authenticated as vijayy-exe. This is the run the two earlier
+attempts were standing in for.
+
+### Verdict: fails on both criteria
+
+Not narrowly. The combination gate 1b was written to protect is already public,
+and in a broader form on the behavioural side.
+
+### What code search found
+
+Nothing. Queries for `hawkes redemption`, `redemption_intensity`,
+`coverage_sensitivity`, `reverse_stress stablecoin`, `critical_reserve_ratio`
+and `stablecoin reverse-stress` return either no results or results from
+unrelated domains: a Solidity collateral contract, an NVIDIA library, a physics
+repository. Multi term code search is an AND across all terms and returns
+nothing for every phrase tried, so this is weak evidence of absence rather than
+strong.
+
+### What repository search found: PegGuard
+
+`madhupolluru/IS4228-TeamBulge-PegGuard`, cloned and read on 22 Dec 2026. 2,332
+lines of Python across `pegguard/`, plus a Streamlit front end and a live
+deployment. IS4228 is an NUS module, Information Technology and Financial
+Services, so this is a student team project for a Singapore university course.
+
+It has, in its own code:
+
+- **Coverage driven panic feedback, in the same functional form as this
+  repository's.** `pegguard/engine.py` carries `panic_sensitivity`, documented
+  as extra redemptions per one percentage point below par, and computes
+  `under = max(0.0, 1.0 - signal)` then `panic = 1.0 + panic_sensitivity *
+  under * 100`. That is the multiplier implemented here, arrived at
+  independently, and it cites Diamond and Dybvig (1983) for it.
+- **A choice of signal**, `panic_signal`, either true coverage or the market
+  price. That is both of the drivers implemented here on 22 Dec, as one
+  parameter, plus a `panic_lag_days` this repository does not have.
+- **The MAS framework.** A T+5 redemption window labelled as MAS, per asset MAS
+  eligibility flags in `pegguard/reserves.py`, and simplified GENIUS, MAS, MiCA
+  and Hong Kong reserve checks side by side.
+- **A survival frontier.** `survival_frontier` returns `max_run_holds` over a
+  rate shock by run size grid, drawn as a breaking point heat map. That is
+  reverse stress output solving for a threshold rather than requiring a shock to
+  be chosen.
+- **Monte Carlo**, over the assumptions nobody knows precisely: liquidity, fire
+  sale discounts, price impact, run size and recovery.
+- Several things this repository has no equivalent of: a secondary market price
+  with a required return and a fear premium, spillover, interest accrual, and a
+  deployed interface.
+
+### What PegGuard does not have
+
+Checked by reading its source, not its README.
+
+- **Stochastic arrival times.** Its intra horizon schedule is deterministic, a
+  front loaded decay that sums to one. Its Monte Carlo redraws assumptions, not
+  arrival times. There is no Poisson or Hawkes process anywhere in it, so
+  clustered arrivals and their effect on the tail are genuinely absent.
+- Holder depletion, a direct redeemer share, or any two tier holder structure.
+- A compiled core, property tests, sanitizers or a cross checked second
+  implementation.
+
+### The other repositories cloned
+
+- `AAH20/mica-stablecoin-reserve-auditor`, 12 files, standard library only, a
+  MiCA proof of reserve and liquidity stress tester with a thirty percent single
+  day run. No feedback and no stochastic arrivals.
+- `karimmd/stablecoin-redemption`, a single file, artefacts for a manuscript.
+
+### Consequence for the claim
+
+The honest position is now narrow, and it is not about feedback, reverse stress
+or Singapore. All three are public in PegGuard. What is left:
+
+- A stochastic, clustered arrival process, which PegGuard does not have and
+  which is what makes a tail rather than a scenario.
+- Depletion of the redeemable base and a two tier holder structure.
+- The engineering: a parallel C++17 core cross checked against a Python
+  implementation of the same model, property tested invariants, sanitizer clean
+  tests and a reproducible benchmark.
+
+PegGuard is broader on behaviour and regulation. This is deeper on the arrival
+process and on engineering. Neither statement should be dressed up as more than
+it is, and nothing here may be described as new.
