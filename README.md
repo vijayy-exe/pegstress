@@ -245,24 +245,29 @@ so the comparison can be rerun rather than taken on trust.
 
 ### Is the branching ratio a real number
 
-`docs/calibration.md` fits one to USDC's daily supply series, 2021 to 2023, by
-maximum likelihood on an exponential kernel. Over the whole series the fitted
-branching ratio is 0.802 with a likelihood ratio of 75.87 against a Poisson
-process, far past the five percent point. The severe scenario's chosen 0.800 was
-picked before any of this and happens to land in the same place, which is a
-coincidence rather than a calibration.
+No, and `docs/calibration.md` is the record of finding that out. It corrects an
+earlier version of itself, which is why it is worth reading.
 
-The useful result there is a negative one. Over March and April 2023, the actual
-USDC run, the fit collapses to a Poisson process: a branching ratio of zero and
-a likelihood ratio of zero. The reason is mechanical. 45 of 60 days saw an
-outflow, so almost every day is an event and a daily grid has no room left to
-express clustering. Saturation at the measurement resolution is indistinguishable
-from no clustering at all. The two calm windows do not agree with each other
-either, 0.324 in 2021 against 0.840 in the first half of 2022.
+Fitting all three Hawkes parameters to USDC's daily supply series, 2021 to 2023,
+gives a branching ratio of 0.802 and a likelihood 37.94 above a homogeneous
+Poisson process, which looks decisive. It is not. The fitted decay has a half
+life of 22 days, so what the model found is a rate that drifts, not bursts.
 
-So there is no window in public data from which a stress branching ratio can
-honestly be read. Intraday redemption timestamps would be needed and they are
-not public. Nothing here is calibrated and the file says so.
+Held at a decay of 1.0 a day, the value `severe.yaml` uses, maximum likelihood
+puts the excitation at exactly zero. Every faster decay gives the same. And a
+Poisson process with a single step in its rate, one extra parameter against the
+Hawkes process's two, gains 36.51 against the same baseline, so one level shift
+explains almost everything the Hawkes explained. USDC's supply grew for two years
+and then shrank; that is the whole signal.
+
+So the branching ratios in `docs/clustering.md` are assumptions, not estimates.
+They are not refuted either, because daily aggregation cannot see the timescale
+they describe. The run window shows why: 45 of 60 days saw an outflow, so almost
+every day is an event and a daily grid has no room left to express a burst.
+
+What would settle it is intraday redemption timestamps. Stablecoin redemptions
+are on chain burns timed to the second, so the data exists and is public; access
+is what is missing here. Nothing else would improve this project as much.
 
 ## Reflexivity, on both sides
 

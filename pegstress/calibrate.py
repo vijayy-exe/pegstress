@@ -36,6 +36,9 @@ __all__ = [
     "hawkes_log_likelihood",
     "HawkesFit",
     "fit_hawkes",
+    "fit_hawkes_fixed_decay",
+    "poisson_log_likelihood",
+    "piecewise_poisson_log_likelihood",
 ]
 
 
@@ -199,3 +202,72 @@ def fit_hawkes(
 
     mu, alpha, beta = (float(math.exp(v)) for v in best)
     return HawkesFit(mu, alpha, beta, float(best_value), int(times.size), float(horizon), at_bound)
+
+
+def poisson_log_likelihood(events: int, horizon: float) -> float:
+    """Log likelihood of a homogeneous Poisson process at its own maximum, which
+    is where the rate equals events over horizon."""
+    if events <= 0 or horizon <= 0:
+        return -math.inf
+    rate = events / horizon
+    return events * math.log(rate) - rate * horizon
+
+
+def piecewise_poisson_log_likelihood(
+    times: np.ndarray, horizon: float, blocks: int
+) -> float:
+    """Log likelihood of a Poisson process whose rate is constant within each of
+    `blocks` equal intervals and fitted separately in each.
+
+    This is the comparison that tells clustering apart from a drifting baseline.
+    A Hawkes process can absorb a rate that changes slowly, and if a piecewise
+    constant rate explains the same data with no self excitation at all, then
+    what was fitted was drift rather than bursts.
+    """
+    times = np.asarray(times, dtype=float)
+    edges = np.linspace(0.0, horizon, blocks + 1)
+    total = 0.0
+    for i in range(blocks):
+        count = int(np.sum((times > edges[i]) & (times <= edges[i + 1])))
+        width = edges[i + 1] - edges[i]
+        if count > 0:
+            total += poisson_log_likelihood(count, width)
+    return total
+
+
+def fit_hawkes_fixed_decay(
+    times: np.ndarray, horizon: float, beta: float, *, rounds: int = 7, per_axis: int = 13
+) -> HawkesFit:
+    """Maximum likelihood over the baseline and excitation with the decay held.
+
+    The decay sets the timescale the model is allowed to call clustering. Fitting
+    it freely lets the model choose a timescale of weeks, which is drift. Holding
+    it at a value that means bursts, and asking what excitation survives, is the
+    question worth asking of daily data.
+    """
+    times = np.asarray(times, dtype=float)
+    if times.size < 3:
+        raise ValueError("need at least three events to fit a Hawkes process")
+    if beta <= 0.0:
+        raise ValueError("decay must be positive")
+
+    low = np.array([-6.0, -6.0])
+    high = np.array([2.0, 2.0])
+    best = np.array([math.log(max(times.size / horizon, 1e-6)), -6.0])
+    best_value = -math.inf
+
+    for _ in range(rounds):
+        axes = [np.linspace(low[k], high[k], per_axis) for k in range(2)]
+        for log_mu in axes[0]:
+            for log_alpha in axes[1]:
+                mu, alpha = math.exp(log_mu), math.exp(log_alpha)
+                if alpha >= beta:
+                    continue
+                value = hawkes_log_likelihood(times, mu, alpha, beta, horizon)
+                if value > best_value:
+                    best_value, best = value, np.array([log_mu, log_alpha])
+        span = (high - low) / 4.0
+        low, high = best - span, best + span
+
+    mu, alpha = (float(math.exp(v)) for v in best)
+    return HawkesFit(mu, alpha, beta, float(best_value), int(times.size), float(horizon), False)
