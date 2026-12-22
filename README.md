@@ -296,6 +296,32 @@ wider haircuts lower what the reserve can realise, and that draws more
 redemptions. Measured, the asset side is much the weaker of the two and the
 pair is close to additive rather than amplifying.
 
+## Tested against a real episode
+
+`docs/usdc_2023.md` replays the USDC outflow of March 2023 against Circle's
+reported reserve. Until that file existed, nothing here had been checked against
+anything that happened.
+
+Circulating supply fell 8.048 bn, 18.4 percent of the float, between 10 and 21
+March 2023. The daily amounts are replayed from the data rather than fitted to a
+shape, because the run peaked on its second day and a front loaded decay is
+monotone falling by construction. That is what `schedule_file` was added for.
+
+The model pays the run in full even with the Silicon Valley Bank deposit written
+off entirely, which matches the outcome. It is a weak confirmation: the reserve
+was near a hundred percent of the float and the run took under a fifth of it, so
+arithmetic nearly settles it. Scaling the same shape up, the reserve first fails
+at about 5.5 times the observed run, which is 101 percent of the float, because
+almost three quarters of it sat in short Treasury bills at a five basis point
+haircut and realising nearly all of it costs almost nothing.
+
+The honest part is what it misses. The episode's defining feature was USDC
+trading at 0.88 while the reserve was probably sufficient, because holders could
+not tell whether 3.3 bn would come back. This model has no secondary market and
+no price, so an outcome is paid or unpaid and nothing else. It reproduces the
+outcome and misses the mechanism, and that is the gap PegGuard fills with a
+required return and a fear premium.
+
 ## Shipped scenarios
 
 Three, and every number in all of them is a placeholder.

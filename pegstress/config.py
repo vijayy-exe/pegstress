@@ -117,6 +117,8 @@ class Scenario:
     seed: int
     impact: str
     front_load: float = 0.0
+    schedule_file: str | None = None
+    schedule_amounts: tuple[float, ...] = ()
     feedback_driver: str = "coverage_book"
     feedback_lag_days: float = 0.0
     coverage_sensitivity: float = 0.0
@@ -149,6 +151,7 @@ class Scenario:
             excitation=self.excitation,
             decay=self.decay,
             front_load=self.front_load,
+            schedule_amounts=list(self.schedule_amounts),
         )
         cfg.size = core.SizeDist(
             mu=self.size_mu,
@@ -202,7 +205,14 @@ class Scenario:
             "reserve.total_face_value": self.reserve_total,
             "redemptions.model": self.arrival_model,
             "redemptions.front_load": (
-                self.front_load if self.arrival_model == "schedule" else None
+                self.front_load
+                if self.arrival_model == "schedule" and not self.schedule_amounts
+                else None
+            ),
+            "redemptions.schedule_file": self.schedule_file,
+            "redemptions.schedule_days": len(self.schedule_amounts) or None,
+            "redemptions.schedule_total": (
+                sum(self.schedule_amounts) if self.schedule_amounts else None
             ),
             "redemptions.baseline_intensity_per_day": self.baseline_intensity,
             "redemptions.excitation": self.excitation,
@@ -432,7 +442,8 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
     _reject_unknown(
         redemptions,
         "redemptions",
-        {"model", "baseline_intensity", "excitation", "decay", "size", "front_load"},
+        {"model", "baseline_intensity", "excitation", "decay", "size", "front_load",
+         "schedule_file"},
     )
     _require(redemptions, "redemptions", ["model", "baseline_intensity", "size"])
     model = redemptions["model"]
@@ -458,6 +469,18 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         if "front_load" in redemptions
         else 0.0
     )
+    schedule_file = redemptions.get("schedule_file")
+    schedule_amounts: tuple[float, ...] = ()
+    if schedule_file is not None:
+        if model != "schedule":
+            _fail(
+                "redemptions.schedule_file",
+                "only applies to the schedule model, which is the deterministic one",
+            )
+        path = Path(schedule_file)
+        if source is not None and not path.is_absolute():
+            path = (source.parent / path).resolve()
+        schedule_amounts = read_sizes(path)
     if model != "schedule" and front_load:
         _fail(
             "redemptions.front_load",
@@ -524,6 +547,8 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         buckets=tuple(buckets),
         arrival_model=model,
         front_load=front_load,
+        schedule_file=str(schedule_file) if schedule_file is not None else None,
+        schedule_amounts=schedule_amounts,
         baseline_intensity=baseline,
         excitation=excitation,
         decay=decay,

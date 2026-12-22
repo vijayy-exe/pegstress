@@ -1,0 +1,16 @@
+# USDC daily net redemptions, bn USD, 11 to 21 March 2023.
+# Derived from data/external/usdc_supply_daily.csv as the day on day fall in
+# circulating supply. A fall in supply is a net burn, which is a redemption.
+# Net, so a day's figure is redemptions less any new issuance that day.
+# amount
+975783458
+1539161655
+192478691
+1386311259
+975079312
+905376473
+576544211
+724482086
+4720240
+31460712
+736799103

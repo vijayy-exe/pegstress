@@ -43,6 +43,7 @@ class RefConfig:
     excitation: float
     decay: float
     front_load: float
+    schedule_amounts: tuple[float, ...]
     size_mu: float
     size_sigma: float
     buckets: list[RefBucket]
@@ -79,6 +80,7 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
         excitation=cfg.arrivals.excitation,
         decay=cfg.arrivals.decay,
         front_load=cfg.arrivals.front_load,
+        schedule_amounts=tuple(cfg.arrivals.schedule_amounts),
         size_mu=cfg.size.mu,
         size_sigma=cfg.size.sigma,
         size_empirical=tuple(cfg.size.empirical),
@@ -155,17 +157,30 @@ class _Stream:
                 self.done = True
                 return []
             if not self.shares:
-                decay = 1.0 - min(0.95, max(0.0, cfg.front_load))
-                weights = [decay**d for d in range(days)]
-                total_weight = sum(weights)
-                self.shares = [w / total_weight for w in weights]
-                self.total = cfg.baseline_intensity * cfg.horizon_days * self._mean_size()
+                if cfg.schedule_amounts:
+                    amounts = [
+                        max(0.0, cfg.schedule_amounts[d]) if d < len(cfg.schedule_amounts) else 0.0
+                        for d in range(days)
+                    ]
+                    self.total = sum(amounts)
+                    self.shares = (
+                        [a / self.total for a in amounts] if self.total > 0 else amounts
+                    )
+                else:
+                    decay = 1.0 - min(0.95, max(0.0, cfg.front_load))
+                    weights = [decay**d for d in range(days)]
+                    total_weight = sum(weights)
+                    self.shares = [w / total_weight for w in weights]
+                    self.total = cfg.baseline_intensity * cfg.horizon_days * self._mean_size()
             out: list[tuple[float, float]] = []
             while self.day < days:
                 when = self.day + 0.5
                 if when > until:
                     return out
-                out.append((when, self.total * self.shares[self.day] * multiplier))
+                amount = self.total * self.shares[self.day] * multiplier
+                # A day with nothing redeemed is not an arrival. Mirrors the core.
+                if amount > 0.0:
+                    out.append((when, amount))
                 self.day += 1
             self.done = True
             return out

@@ -1,0 +1,58 @@
+# A replay of the USDC episode of March 2023, not a placeholder scenario.
+#
+# This is the only scenario here whose numbers come from somewhere. Reserve
+# figures are Circle's, the outflow is derived from published supply, and the
+# redemption window is the one MAS proposes. Haircuts and price impact are still
+# assumptions, because no public source gives them.
+#
+# Its purpose is a test the simulator had never faced: given a real reserve and
+# a real run, does it say what happened? See docs/usdc_2023.md.
+meta:
+  name: usdc_mar2023
+  basis: "USDC reserve as reported 6 Mar 2023; outflow derived from published supply"
+  data_retrieved: "2026-12-22"
+  notes:
+    - "Reserve composition from Circle, USDC Reserve Report as of 6 March 2023,
+       examined by Grant Thornton LLP, dated 28 April 2023. USDC in circulation
+       43,744,257,742; Circle Reserve Fund 32,366,463,626; other reserve assets
+       held as bank cash 11,432,613,785."
+    - "3.3 bn of the bank cash sat at Silicon Valley Bank, disclosed by Circle on
+       10 March 2023. That is modelled as a separate bucket so it can be frozen
+       or recovered, which is the question the episode turned on."
+    - "The outflow in scenarios/data/usdc_mar2023_outflow.txt is the day on day
+       fall in circulating supply from DefiLlama, 11 to 21 March 2023, so it is
+       net of any new issuance on the same day and understates gross
+       redemptions."
+    - "Haircuts, price impact and settlement lags are ASSUMPTIONS. No public
+       source gives what Circle actually paid to liquidate. The Treasury bill
+       figures are set low because the Circle Reserve Fund held short bills."
+    - "The redemption window is the five business days MAS proposes in P015-2026,
+       applied to a US issuer it never governed, because the point is to test the
+       model against a real run and not to assess Circle against Singapore law."
+
+regulatory:
+  min_reserve_ratio: 1.0        # see the reserve below; the real ratio is set by the amounts
+  redemption_window_days: 5     # MAS draft, applied to a non Singapore issuer for the test
+
+issuer:
+  circulation: 43744257742
+
+reserve:
+  # Weights are the real amounts over the real total, so face value matches the
+  # reserve report. 32.366 + 11.433 = 43.799 bn against 43.744 bn in issue.
+  - {name: bank_cash_sound, class: bank_deposit, weight: 0.185682, haircut: 0.0,    lag_days: 0, impact_k: 0.0}
+  - {name: bank_cash_svb,   class: bank_deposit, weight: 0.075345, haircut: 0.0,    lag_days: 1, impact_k: 0.0}
+  - {name: reserve_fund,    class: mas_bill,     weight: 0.738973, haircut: 0.0005, lag_days: 1, impact_k: 0.0005}
+
+redemptions:
+  model: schedule
+  baseline_intensity: 0.0       # unused: schedule_file gives the amounts outright
+  schedule_file: data/usdc_mar2023_outflow.txt
+  size: {dist: lognormal, mu: 0.0, sigma: 1.0}   # unused by a schedule with amounts
+
+simulation:
+  paths: 20
+  horizon_days: 11              # 11 to 21 March 2023
+  step_days: 1
+  seed: 20230311
+  impact: linear

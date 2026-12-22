@@ -122,11 +122,14 @@ PYBIND11_MODULE(_core, m) {
 
   py::class_<ArrivalParams>(m, "ArrivalParams")
       .def(py::init([](double baseline_intensity, double excitation, double decay,
-                       double front_load) {
-             return ArrivalParams{baseline_intensity, excitation, decay, front_load};
+                       double front_load, std::vector<double> schedule_amounts) {
+             return ArrivalParams{baseline_intensity, excitation, decay, front_load,
+                                  std::move(schedule_amounts)};
            }),
            py::arg("baseline_intensity") = 0.0, py::arg("excitation") = 0.0,
-           py::arg("decay") = 1.0, py::arg("front_load") = 0.0)
+           py::arg("decay") = 1.0, py::arg("front_load") = 0.0,
+           py::arg("schedule_amounts") = std::vector<double>{})
+      .def_readwrite("schedule_amounts", &ArrivalParams::schedule_amounts)
       .def_readwrite("baseline_intensity", &ArrivalParams::baseline_intensity)
       .def_readwrite("excitation", &ArrivalParams::excitation)
       .def_readwrite("decay", &ArrivalParams::decay)

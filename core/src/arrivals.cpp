@@ -52,22 +52,43 @@ void ArrivalStream::advance(double until, double multiplier, std::vector<Arrival
       return;
     }
     if (shares_.empty()) {
-      const double decay = 1.0 - std::min(0.95, std::max(0.0, cfg_.arrivals.front_load));
-      double sum = 0.0;
-      shares_.reserve(days);
-      for (int d = 0; d < days; ++d) {
-        const double w = std::pow(decay, d);
-        shares_.push_back(w);
-        sum += w;
+      const auto& given = cfg_.arrivals.schedule_amounts;
+      if (!given.empty()) {
+        // An observed run, replayed. Days past the end of the list redeem
+        // nothing rather than repeating the list.
+        shares_.reserve(days);
+        double sum = 0.0;
+        for (int d = 0; d < days; ++d) {
+          const double amount =
+              d < static_cast<int>(given.size()) ? std::max(0.0, given[d]) : 0.0;
+          shares_.push_back(amount);
+          sum += amount;
+        }
+        total_ = sum;
+        if (sum > 0.0) {
+          for (double& w : shares_) w /= sum;
+        }
+      } else {
+        const double decay = 1.0 - std::min(0.95, std::max(0.0, cfg_.arrivals.front_load));
+        double sum = 0.0;
+        shares_.reserve(days);
+        for (int d = 0; d < days; ++d) {
+          const double w = std::pow(decay, d);
+          shares_.push_back(w);
+          sum += w;
+        }
+        for (double& w : shares_) w /= sum;
+        total_ = cfg_.arrivals.baseline_intensity * cfg_.horizon_days * mean_size(cfg_);
       }
-      for (double& w : shares_) w /= sum;
-      total_ = cfg_.arrivals.baseline_intensity * cfg_.horizon_days * mean_size(cfg_);
     }
     while (day_ < days) {
       // Placed mid day so it falls strictly inside that day's step.
       const double when = static_cast<double>(day_) + 0.5;
       if (when > until) return;
-      out.push_back(Arrival{when, total_ * shares_[day_] * multiplier});
+      const double amount = total_ * shares_[day_] * multiplier;
+      // A day with nothing redeemed is not an arrival. Replayed runs have such
+      // days, and emitting them would report events that did not happen.
+      if (amount > 0.0) out.push_back(Arrival{when, amount});
       ++day_;
     }
     done_ = true;

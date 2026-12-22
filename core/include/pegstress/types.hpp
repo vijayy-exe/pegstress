@@ -77,6 +77,12 @@ struct ArrivalParams {
   // exactly the expected total of a Poisson process with the same baseline, so
   // the two are matched by construction.
   double front_load = 0.0;
+  // Schedule only, and takes precedence over front_load when non empty: the
+  // amount redeemed on each day, in order, one entry a day. This is how an
+  // observed run is replayed exactly rather than approximated by a decay, which
+  // matters because a real run need not decay at all. The USDC outflow of March
+  // 2023 peaked on its second day.
+  std::vector<double> schedule_amounts;
 };
 
 // How redemption pressure responds to the issuer. Two multipliers on the

@@ -181,3 +181,72 @@ def test_the_core_refuses_a_front_load_out_of_range():
     )
     with pytest.raises(ValueError, match="front_load"):
         core.validate(cfg)
+
+
+# --- replaying an observed run ---------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def observed():
+    return load_scenario("scenarios/usdc_mar2023.yaml")
+
+
+def test_an_observed_run_is_replayed_amount_for_amount(observed):
+    """The point of `schedule_file`. A real run need not decay, and the USDC
+    outflow of March 2023 peaked on its second day, which a front loaded decay
+    cannot produce."""
+    arrivals = core.sample_arrivals(observed.to_core(), 0)
+    assert len(arrivals) == len(observed.schedule_amounts)
+    for arrival, expected in zip(arrivals, observed.schedule_amounts):
+        assert arrival.size == pytest.approx(expected, rel=1e-9)
+
+
+def test_the_replayed_shape_is_not_monotone(observed):
+    """If this ever becomes monotone the data has changed, and the reason the
+    file exists has gone with it."""
+    sizes = [a.size for a in core.sample_arrivals(observed.to_core(), 0)]
+    assert sizes[1] > sizes[0]
+
+
+def test_amounts_take_precedence_over_a_front_load(observed):
+    with_decay = replace(observed, front_load=0.9)
+    plain = [a.size for a in core.sample_arrivals(observed.to_core(), 0)]
+    forced = [a.size for a in core.sample_arrivals(with_decay.to_core(), 0)]
+    assert plain == pytest.approx(forced)
+
+
+def test_days_past_the_list_redeem_nothing(observed):
+    longer = replace(observed, horizon_days=observed.horizon_days + 4)
+    arrivals = core.sample_arrivals(longer.to_core(), 0)
+    assert len(arrivals) == len(observed.schedule_amounts)
+
+
+def test_the_whole_observed_run_is_admitted(observed):
+    arrays = run_scenario(observed)
+    assert float(arrays["total_demand"][0]) == pytest.approx(
+        sum(observed.schedule_amounts), rel=1e-9
+    )
+
+
+def test_the_reference_reproduces_a_replayed_run(observed):
+    cfg = observed.to_core()
+    core_arrays = core.run_paths_arrays(cfg)
+    ref_arrays = ref.run_paths_arrays(ref.from_core(cfg, paths=2))
+    assert float(ref_arrays["total_demand"][0]) == pytest.approx(
+        float(core_arrays["total_demand"][0]), rel=1e-9
+    )
+    assert float(ref_arrays["total_paid"][0]) == pytest.approx(
+        float(core_arrays["total_paid"][0]), rel=1e-6
+    )
+
+
+def test_a_schedule_file_is_refused_on_a_stochastic_model(tmp_path):
+    amounts = tmp_path / "amounts.txt"
+    amounts.write_text("# amount\n100\n200\n")
+    raw = _minimal(
+        f"  model: poisson\n  baseline_intensity: 1.0\n"
+        f"  schedule_file: {amounts}\n"
+        "  size: {dist: lognormal, mu: 10.0, sigma: 1.0}\n"
+    )
+    with pytest.raises(ConfigError, match="only applies to the schedule model"):
+        parse_scenario(raw)
