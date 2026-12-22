@@ -7,7 +7,7 @@ environment notes and gotchas still hold.
 
 ## What the second session changed
 
-Six commits on top of the eleven. All tests pass: 155 Python, 23 C++ cases with
+Nine commits on top of the eleven. All tests pass: 168 Python, 23 C++ cases with
 200,689 assertions, and the C++ tests also pass under ASan and UBSan.
 
 - **Phase A.** Gate 2 retried against the MAS landing page, which confirms
@@ -24,31 +24,38 @@ Six commits on top of the eleven. All tests pass: 155 Python, 23 C++ cases with
   Depletion and a direct redeemer share came with it.
 - **Parallelism.** `run_paths` spreads paths across `std::thread` workers.
   3.75 times at four workers, results bit identical at every worker count.
-- **Gate 1b.** Run, and it fails on the mechanisms. See below.
+- **Two feedback drivers.** Coverage at book, and the squared peg deviation
+  Hammerl uses. Both measure deterioration from where the path opened.
+- **A reflexive haircut** on the asset side, taken from the competitor with
+  attribution, so the loop closes in both directions.
+- **Gate 1b.** Run twice: once on search alone, then again after cloning and
+  reading the competitor's source. See below.
 
 ## Read this before claiming anything
 
-**Gate 1b failed on the mechanisms and passed only on the jurisdiction.** Every
-mechanism in this model is someone else's:
+`mlassst/stablecoin-depeg-risk` has now been cloned and read in full, which two
+earlier fetch attempts could not manage. 428 lines of Python. Its Hawkes process
+is `bound = mu + excitation` and nothing else: there is no path by which
+coverage or price could reach the intensity, and it has no reverse stress
+solver, no depletion and no holder structure. So coverage driven redemption
+feedback was not found in any open source stablecoin tool.
 
-- Coverage feedback in a Hawkes redemption model is published in Hammerl,
-  arXiv 2508.09429, the paper already cited as nearest prior art. It drives the
-  feedback off the square of the peg deviation rather than off par coverage, and
-  it truncates redemptions at remaining supply exactly as this does.
-- A reverse stress frontier with endogenous feedback exists in open source for
-  crypto lending, in `RichaShiny/Crypto-Lending-Risk-Simulator`.
-- The two tier holder structure is Ma, Zeng and Zhang, NBER 33882.
+It remains published research. Hammerl, arXiv 2508.09429, carries the mechanism
+driven by the square of the peg deviation, and truncates redemptions at
+remaining supply exactly as this does. So this is an implementation, never a
+discovery, and `PROJECT_SPEC.md` says only that. Do not restore anything
+stronger.
 
-What survives is the jurisdiction, the combination and the engineering. The
-claim in `PROJECT_SPEC.md` was rewritten to say only that. Do not restore
-anything stronger.
+The defensible position, stated exactly: an open source implementation, for
+stablecoin reserve redemption, of mechanisms that exist in the literature but
+were not found implemented in open source for this problem, applied to Singapore
+reserve assets under P015-2026, with a parallel compiled core cross checked
+against a Python implementation of the same model.
 
-The hole in gate 1b is the same hole gate 1 had. The GitHub API returns
-HTTP 403, "No linked GitHub account", so repository and code search could not be
-run, and `mlassst/stablecoin-depeg-risk` could not be fetched on two attempts
-because the fetch service was rate limited on that host. Whether that repository
-has coverage feedback is still unverified. Connecting a GitHub account and
-rerunning gate 1b is the first task below.
+The remaining hole: the GitHub API still returns HTTP 403 without a linked
+account, so neither repository search nor code search could be run. Every
+negative rests on web search plus the repositories actually read. Connecting an
+account and rerunning gate 1b properly is still the first task below.
 
 ## Two findings worth keeping
 
@@ -64,12 +71,20 @@ nearly everything and any liquidation cost leaves it short. An ablation confirms
 price impact is the binding cost, not the haircut. The smallest reserve holding
 breach at or below one percent is 1.049 times par.
 
-**Coverage is a weak driver for feedback.** Paying a request at par removes the
-same amount from assets and liabilities, so coverage only falls through
-liquidation cost, which is second order. Varying only who may redeem directly,
-the peak intensity multiplier reaches 1.22 at the whole float, 1.08 at 0.9 and
-never leaves 1.00 at 0.6. Hammerl's peg deviation driver responds to a liquidity
-shortfall directly and is probably the better choice.
+**Squaring the peg deviation costs most of the feedback.** Coverage at book
+raises breach from 0.0421 to 0.0574 to 0.0790 across sensitivities of 0, 0.3 and
+0.7. The squared peg deviation reaches only 0.0459, with mean demand almost
+flat, even though both hit the same ceiling on the worst paths. A squared
+deviation is near zero until the deviation is large, by which point the path has
+already lost, so the loop fires too late to matter. That is a statement about
+this model, not about Hammerl's, where the feedback sits inside an optimal
+control problem with a spread fee the issuer sets.
+
+**The two sided loop does not compound.** The reflexive haircut on its own moves
+breach from 0.0385 to 0.0422 across coefficients of zero to 0.30. With intensity
+feedback at 0.7 as well it reaches 0.0815 against 0.0790 for intensity feedback
+alone. The asset side moves the cost of selling by tenths of a percent of the
+float while the arrival side moves how much is redeemed at all.
 
 ## The work queue now
 
@@ -80,16 +95,17 @@ shortfall directly and is probably the better choice.
    always a contiguous block and the queue collapses to an index and a
    remainder. Until it exists, no claim is made about how the core compares with
    well written numpy, Numba or batched tensors.
-3. **Switch the feedback driver to peg deviation**, or add it alongside
-   coverage, following Hammerl. This is the change the findings point at.
-4. **Still unbuilt from `NEXT_PHASE.md`**: the business day calendar with cut
+3. **Still unbuilt from `NEXT_PHASE.md`**: the business day calendar with cut
    offs, liquidation policy as a parameter with at least two compared, common
    random numbers across sweep points with paired standard errors, and
    confidence intervals on every tail metric rather than on breach probability
    alone.
-5. **Phase D**, a labelled USDC March 2023 scenario. Note that
-   `mlassst/stablecoin-depeg-risk` already does this; read it first.
-6. **Phase E**, the technical note.
+4. **Phase D**, a labelled USDC March 2023 scenario. The competitor's clone
+   under `/home/claude/mlassst/` on the cloud side already does this and its
+   `data/raw/` holds the USDC hourly price and supply series it used. Read what
+   it did before repeating it.
+5. **Phase E**, the technical note. `docs/findings.md` already carries most of
+   the substance; what is missing is the framing and the limitations section.
 
 ## Superseded: the first session's brief
 
