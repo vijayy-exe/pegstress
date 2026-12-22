@@ -159,15 +159,28 @@ The modelling ideas here are not new, including the ones added after 22 Dec
   concentration at a few custodians as its own run channel.
 
 So the endogenous intensity in this repository is an implementation of a known
-mechanism, not a discovery.
+mechanism, not a discovery. Hammerl's paper carries a feedback term in the
+redemption intensity driven by the square of the peg deviation; the driver here
+is par coverage instead, which is a different choice and not a new idea. Gate 1b
+on 22 Dec 2026 also found a reverse stress frontier with endogenous feedback in
+open source for crypto lending, in `RichaShiny/Crypto-Lending-Risk-Simulator`,
+and a MiCA Article 36 reserve stress simulator published by AINumbers. See
+`docs/prebuild.md` for the full gate 1b record, including what could not be
+checked.
 
 ### What is different here
 
-Engineering and jurisdiction, not modelling: a C++17 core cross checked against
-two Python implementations with a published speedup and agreement test, strict
-YAML scenario validation with parameter sweeps, property tested invariants,
-reverse stress output rather than a headline breach probability, and parameters
-drawn from MAS consultation paper P015-2026 rather than MiCA.
+Jurisdiction and engineering. Nothing else, and gate 1b on 22 Dec 2026 was run
+to establish exactly that.
+
+Nothing found applies clustered redemptions, coverage feedback and reverse
+stress output to Singapore reserve assets under MAS consultation paper
+P015-2026, and nothing found pairs that with a parallel C++17 core cross checked
+against a Python implementation of the same model, property tested invariants,
+strict YAML validation and sanitizer clean tests.
+
+Every mechanism in the model is someone else's. The combination, the
+jurisdiction and the engineering are what this is.
 
 ## Limits
 

@@ -256,25 +256,30 @@ A short write up explaining the model and its limits.
 
 ## Claims
 
-Allowed, and only these:
+Allowed, and only these. Gate 1b was run on 22 Dec 2026 to find out which
+claims survive, and it cut them down; see `docs/prebuild.md`.
 
-> An open, unofficial simulator of stablecoin reserve adequacy under clustered
-> redemption runs, with reverse stress output, a two tier holder structure and
-> redemption intensity that responds to par coverage, parameterised on MAS
-> consultation paper P015-2026 and Singapore reserve assets, with a C++17 core
-> cross checked against two Python implementations.
+> An open, unofficial simulator applying clustered redemptions, coverage driven
+> redemption feedback, holder depletion and reverse stress output to Singapore
+> dollar reserve assets under MAS consultation paper P015-2026, with a parallel
+> C++17 core cross checked against a Python implementation of the same model.
 
-That is an engineering and jurisdiction claim. The modelling is not new. The
-README must cite the overlapping repositories and the research literature
-before it describes what this does.
+That is a claim about jurisdiction, combination and engineering. It is not a
+claim about any mechanism in the model, because none of them is this project's.
+Coverage feedback in a Hawkes redemption model is published (Hammerl, arXiv
+2508.09429, with the peg deviation as its driver rather than par coverage).
+Reverse stress frontiers with endogenous feedback exist in open source for
+crypto lending. The two tier holder structure is from Ma, Zeng and Zhang
+(NBER 33882).
 
 Never claim:
 
 - MAS approved, endorsed, compliant or certified
 - First, only, novel or state of the art
+- That coverage feedback, reverse stress testing or depletion is new here
 - That any output is a probability for a real issuer
 - That the parameters reflect final Singapore law
-- That anything here is calibrated, unless it has been
+- That anything is calibrated, unless it has been
 
 ## Appendix: project 2, the SAFR conformance harness
 

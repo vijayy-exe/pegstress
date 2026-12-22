@@ -292,3 +292,56 @@ second project should not be built as specced. See `docs/decisions.md`,
 Nothing in gates 1 to 3 blocks writing the engine. Gate 1 changes what may be
 claimed, and gate 3 changes nothing before week 4. The work proceeds under the
 decision recorded on 20 Dec 2026.
+
+
+## Gate 1b: run 22 Dec 2026, after the Phase B model work existed
+
+Gate 1b replaced gate 1 under the approval recorded in `docs/decisions.md`. It
+passes only if no public open source tool combines redemption intensity that
+responds to par coverage, reverse stress output that solves for a critical
+buffer, and a two tier holder structure with depletion, and none does so with
+Singapore reserve assets under the MAS draft.
+
+### Verdict: fails on the mechanisms, passes on the jurisdiction
+
+Tooling limit first. The GitHub API returned HTTP 403, "No linked GitHub
+account", on every query from both machines available here, so repository and
+code search could not be run. Findings below come from web search and from
+reading project pages. `mlassst/stablecoin-depeg-risk` could not be fetched on
+two attempts because the fetch service was rate limited on that host, so whether
+it has coverage feedback is still unverified. That is the same hole gate 1 had.
+
+**Endogenous redemption intensity is published, in the paper already cited as
+the nearest prior art.** Hammerl, arXiv 2508.09429, states that the redemption
+intensity carries a feedback term driven by the square of the peg deviation,
+reflecting how peg instability accelerates redemptions. The same paper
+truncates each redemption at the remaining supply, which is the cap this
+repository applies. So the mechanism is not new as an idea, and the difference
+here is only the driver: par coverage rather than peg deviation squared.
+
+**Reverse stress frontiers with endogenous feedback exist in open source, in an
+adjacent domain.** `RichaShiny/Crypto-Lending-Risk-Simulator` describes
+endogenous liquidation cascade simulation, cascade aware Monte Carlo, reverse
+stress testing, and a reverse stress frontier across risk thresholds that solves
+for critical shocks rather than requiring a shock to be chosen. That is crypto
+lending rather than stablecoin reserves, so it is not the same artefact, but the
+combination of feedback and a solved frontier is clearly not unheard of.
+
+**Adjacent stablecoin tools found or confirmed on this pass.**
+`Miles-GU/stableproof-V2` is a dashboard for reserve coverage and redemption
+liquidity stress. AINumbers publishes a MiCA Article 36 reserve stress simulator
+running a thousand paths over ninety days with a coverage fan chart and a breach
+probability curve, though its redemption path is a linear increase rather than
+anything endogenous. `devsoniclk/stablecoin-stress` was already known.
+
+**What still holds.** Nothing found applies any of this to Singapore reserve
+assets under MAS consultation paper P015-2026, and nothing found pairs it with a
+parallel compiled core cross checked against a Python implementation.
+
+### Consequence for the claim
+
+Criterion (a) fails, so no claim of a new mechanism may be made anywhere. The
+claim shrinks to jurisdiction and engineering, and the README and
+`PROJECT_SPEC.md` were rewritten to match. Coverage feedback is to be described
+as an implementation of a published mechanism with a different driver, never as
+a contribution.
