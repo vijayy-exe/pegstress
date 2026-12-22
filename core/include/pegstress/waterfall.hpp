@@ -39,6 +39,13 @@ class Waterfall {
   // its forced sale value would double count the cost of a sale not yet made.
   double assets_at_book() const;
 
+  // Cash, proceeds in flight, and what the remaining face would actually fetch
+  // if all of it were sold now, haircuts and price impact included. This is the
+  // arbitrage bound on what a holder could get, and unlike book value it falls
+  // the moment a sale becomes necessary rather than after it settles. The peg
+  // deviation driver uses it for exactly that reason.
+  double assets_at_liquidation_value() const;
+
  private:
   struct Pending {
     double amount = 0.0;

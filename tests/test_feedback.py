@@ -254,3 +254,83 @@ def test_the_new_parameters_appear_in_the_printed_assumptions():
     assert assumptions["feedback.coverage_sensitivity"] == 1.5
     assert assumptions["holders.direct_share"] == 0.4
     assert "feedback.depletion" in assumptions
+
+
+# --- the peg deviation driver ----------------------------------------------
+
+
+def _driver(scenario, driver, sensitivity):
+    cfg = scenario.to_core()
+    cfg.feedback = core.FeedbackParams(coverage_sensitivity=sensitivity, driver=driver)
+    return cfg
+
+
+def test_the_peg_deviation_driver_reads_one_when_nothing_has_gone_wrong(base):
+    """The correction this driver needed. Liquidation value prices the whole
+    book at what dumping all of it would fetch, so it sits below liabilities
+    from the first step purely through price impact. Measured against par the
+    multiplier read above one on day one with the reserve untouched. Measured
+    against where the path opened it must read exactly one."""
+    cfg = _driver(base, core.FeedbackDriver.PegDeviation, 0.7)
+    trace = core.run_path_traced(cfg, 0)
+    assert trace.steps[0].intensity_multiplier == pytest.approx(1.0, abs=1e-12)
+
+
+def test_both_drivers_are_inert_at_zero_sensitivity(base):
+    plain = core.run_paths_arrays(base.to_core())
+    for driver in (core.FeedbackDriver.CoverageBook, core.FeedbackDriver.PegDeviation):
+        arrays = core.run_paths_arrays(_driver(base, driver, 0.0))
+        assert np.array_equal(plain["total_demand"], arrays["total_demand"])
+
+
+def test_neither_driver_exceeds_the_shared_ceiling(base):
+    """Both are built so the multiplier tops out at one plus the sensitivity,
+    which is what the thinning bound assumes. A driver that could exceed it
+    would make the arrival process silently wrong rather than merely
+    different."""
+    ratio = base.excitation / base.decay
+    sensitivity = (1.0 / ratio - 1.0) * 0.9
+    for driver in (core.FeedbackDriver.CoverageBook, core.FeedbackDriver.PegDeviation):
+        arrays = core.run_paths_arrays(_driver(base, driver, sensitivity))
+        assert float(np.max(arrays["peak_intensity_multiplier"])) <= 1.0 + sensitivity + 1e-9
+
+
+def test_the_peg_deviation_driver_never_lowers_demand(base):
+    ratio = base.excitation / base.decay
+    headroom = 1.0 / ratio - 1.0
+    off = core.run_paths_arrays(_driver(base, core.FeedbackDriver.PegDeviation, 0.0))
+    on = core.run_paths_arrays(_driver(base, core.FeedbackDriver.PegDeviation, headroom * 0.9))
+    assert np.mean(on["total_demand"]) >= np.mean(off["total_demand"]) * 0.98
+
+
+def test_the_driver_is_read_from_the_scenario_file():
+    import yaml
+
+    raw = yaml.safe_load(
+        _minimal("feedback: {driver: peg_deviation, coverage_sensitivity: 0.5}\n")
+    )
+    assert parse_scenario(raw).feedback_driver == "peg_deviation"
+
+
+def test_an_unknown_driver_name_is_rejected():
+    import yaml
+
+    raw = yaml.safe_load(_minimal("feedback: {driver: vibes, coverage_sensitivity: 0.5}\n"))
+    with pytest.raises(ConfigError, match="coverage_book or peg_deviation"):
+        parse_scenario(raw)
+
+
+def test_the_driver_appears_in_the_printed_assumptions():
+    import yaml
+
+    raw = yaml.safe_load(_minimal("feedback: {driver: peg_deviation}\n"))
+    assert parse_scenario(raw).assumptions()["feedback.driver"] == "peg_deviation"
+
+
+def test_the_reference_agrees_with_the_core_under_the_peg_deviation_driver(base):
+    cfg = _driver(base, core.FeedbackDriver.PegDeviation, 0.4)
+    core_arrays = core.run_paths_arrays(cfg)
+    ref_arrays = ref.run_paths_arrays(ref.from_core(cfg, paths=400))
+    assert float(np.mean(ref_arrays["total_demand"])) == pytest.approx(
+        float(np.mean(core_arrays["total_demand"])), rel=0.08
+    )

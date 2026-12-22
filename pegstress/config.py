@@ -114,6 +114,7 @@ class Scenario:
     step_days: float
     seed: int
     impact: str
+    feedback_driver: str = "coverage_book"
     coverage_sensitivity: float = 0.0
     reference_coverage: float = 0.0
     depletion: float = 0.0
@@ -164,6 +165,11 @@ class Scenario:
             core.ImpactModel.Linear if self.impact == "linear" else core.ImpactModel.SquareRoot
         )
         cfg.feedback = core.FeedbackParams(
+            driver=(
+                core.FeedbackDriver.PegDeviation
+                if self.feedback_driver == "peg_deviation"
+                else core.FeedbackDriver.CoverageBook
+            ),
             coverage_sensitivity=self.coverage_sensitivity,
             reference_coverage=self.reference_coverage,
             depletion=self.depletion,
@@ -205,6 +211,7 @@ class Scenario:
             "redemptions.size_sample_mean": (
                 sum(self.size_samples) / len(self.size_samples) if self.size_samples else None
             ),
+            "feedback.driver": self.feedback_driver,
             "feedback.coverage_sensitivity": self.coverage_sensitivity,
             "feedback.reference_coverage": self.reference_coverage or None,
             "feedback.depletion": self.depletion,
@@ -329,8 +336,16 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
 
     feedback = raw.get("feedback") or {}
     _reject_unknown(
-        feedback, "feedback", {"coverage_sensitivity", "reference_coverage", "depletion"}
+        feedback,
+        "feedback",
+        {"driver", "coverage_sensitivity", "reference_coverage", "depletion"},
     )
+    feedback_driver = str(feedback.get("driver", "coverage_book"))
+    if feedback_driver not in {"coverage_book", "peg_deviation"}:
+        _fail(
+            "feedback.driver",
+            f"expected coverage_book or peg_deviation, got {feedback_driver}",
+        )
     coverage_sensitivity = (
         _number(feedback, "feedback", "coverage_sensitivity", minimum=0.0)
         if "coverage_sensitivity" in feedback
@@ -483,6 +498,7 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         step_days=step,
         seed=seed,
         impact=impact,
+        feedback_driver=feedback_driver,
         coverage_sensitivity=coverage_sensitivity,
         reference_coverage=reference_coverage,
         depletion=depletion,

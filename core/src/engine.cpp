@@ -87,11 +87,28 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
   // redemption through those holders, which this model does not represent, so
   // the redeemable base is the cap on cumulative admitted demand.
   const double redeemable = cfg.circulation * cfg.holders.direct_share;
+  // The reference each driver measures deterioration against. Both default to
+  // the value the path opened at rather than to par.
+  //
+  // For the peg deviation driver that is not a convenience, it is a
+  // correction. Liquidation value prices the whole remaining book at what
+  // dumping all of it at once would fetch, so it sits below liabilities from
+  // the first step even when nothing has gone wrong: on scenarios/feedback.yaml
+  // the opening gap is about nine percent, purely the price impact of a sale
+  // nobody has made. Measured against par, the multiplier would read 1.005 on
+  // day one with the reserve untouched. Measured against where it opened, it
+  // reads one until the reserve actually deteriorates, which is what the driver
+  // is supposed to detect.
   const double opening_coverage =
       cfg.circulation > kEps ? reserve.assets_at_book() / cfg.circulation : 1.0;
+  const double opening_realisable =
+      cfg.circulation > kEps ? reserve.assets_at_liquidation_value() / cfg.circulation : 1.0;
   const double reference_coverage = cfg.feedback.reference_coverage > 0.0
                                         ? cfg.feedback.reference_coverage
                                         : opening_coverage;
+  const double reference_realisable = cfg.feedback.reference_coverage > 0.0
+                                          ? cfg.feedback.reference_coverage
+                                          : opening_realisable;
   // Arrivals stop at the horizon but the path runs on for one redemption
   // window past it. A request arriving on the last day still has the whole
   // window to be paid in, and cutting the loop at the horizon would report it
@@ -110,12 +127,25 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
     // it constant is what keeps the intensity falling between arrivals, which
     // is what makes thinning valid; see ArrivalStream.
     double multiplier = 1.0;
-    if (cfg.feedback.coverage_sensitivity > 0.0 && reference_coverage > kEps) {
+    if (cfg.feedback.coverage_sensitivity > 0.0) {
       const double liabilities_now = cfg.circulation - result.total_paid;
-      const double coverage =
-          liabilities_now > kEps ? reserve.assets_at_book() / liabilities_now : 1.0;
-      const double shortfall = std::max(0.0, 1.0 - coverage / reference_coverage);
-      multiplier *= 1.0 + cfg.feedback.coverage_sensitivity * shortfall;
+      double pressure = 0.0;  // in [0, 1], zero when nothing is wrong
+      if (cfg.feedback.driver == FeedbackDriver::PegDeviation) {
+        if (reference_realisable > kEps) {
+          const double realisable =
+              liabilities_now > kEps
+                  ? reserve.assets_at_liquidation_value() / liabilities_now
+                  : reference_realisable;
+          const double deviation =
+              std::max(0.0, 1.0 - std::min(1.0, realisable / reference_realisable));
+          pressure = deviation * deviation;  // the square, as in Hammerl
+        }
+      } else if (reference_coverage > kEps) {
+        const double coverage =
+            liabilities_now > kEps ? reserve.assets_at_book() / liabilities_now : 1.0;
+        pressure = std::max(0.0, 1.0 - coverage / reference_coverage);
+      }
+      multiplier *= 1.0 + cfg.feedback.coverage_sensitivity * std::min(1.0, pressure);
     }
     if (cfg.feedback.depletion > 0.0 && redeemable > kEps) {
       const double remaining = std::max(0.0, (redeemable - admitted) / redeemable);

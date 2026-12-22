@@ -123,8 +123,12 @@ than run:
 - `mlassst/stablecoin-depeg-risk`, MIT, pushed 16 Dec 2026. A ruin model with
   Hawkes redemptions, lognormal sizes, tranched reserves with haircuts, linear
   price impact and settlement delays, applied to USDC in March 2023 and to MiCA
-  reserve rules. This covers the same model as the one implemented here, for a
-  different jurisdiction and without a compiled core.
+  reserve rules. The nearest work to this, and the reason the original gate 1
+  failed. Its source was read in full on 22 Dec 2026: its Hawkes process is self
+  excitation alone, with no path by which coverage or price could reach the
+  intensity, and it has no reverse stress solver. It does carry a reflexive
+  haircut, widening the haircut on every tranche as stress rises, which is a
+  channel this repository lacks and should have.
 - `devsoniclk/stablecoin-stress`, MIT, pushed 7 Dec 2026. Hourly redemption run
   stress tests where cash pays first and other assets settle later under a fire
   sale haircut. The same waterfall, with deterministic scenarios rather than
@@ -179,8 +183,13 @@ P015-2026, and nothing found pairs that with a parallel C++17 core cross checked
 against a Python implementation of the same model, property tested invariants,
 strict YAML validation and sanitizer clean tests.
 
-Every mechanism in the model is someone else's. The combination, the
-jurisdiction and the engineering are what this is.
+Every mechanism in the model is someone else's. Coverage driven feedback was
+not found in any open source stablecoin tool, including in mlassst's source read
+in full, but it is published research, so what is here is an implementation and
+not a discovery. The honest summary: an open source implementation, for
+stablecoin reserve redemption, of mechanisms that exist in the literature but
+were not found implemented in open source for this problem, applied to Singapore
+under P015-2026, with a parallel compiled core cross checked against Python.
 
 ## Shipped scenarios
 

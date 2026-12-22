@@ -7,6 +7,21 @@
 namespace pegstress {
 
 enum class ArrivalModel { Poisson, Hawkes };
+
+// What the feedback multiplier reads off the issuer.
+//
+// CoverageBook reads par coverage at book value. It was the first driver tried
+// and it grips weakly, because paying a request at par removes the same amount
+// from assets and from liabilities, so coverage only falls through liquidation
+// cost, which is second order. docs/findings.md has the measurement.
+//
+// PegDeviation reads the gap between par and what a holder could actually
+// realise, which is the reserve's liquidation value over outstanding
+// liabilities, capped at one. That gap opens the moment a forced sale becomes
+// necessary rather than after its cost has settled. This is the driver Hammerl
+// uses (arXiv 2508.09429), where the feedback term is driven by the square of
+// the peg deviation, and the square is kept here.
+enum class FeedbackDriver { CoverageBook, PegDeviation };
 enum class ImpactModel { SquareRoot, Linear };
 
 // One reserve asset bucket. Finance defaults do not live here; every field is
@@ -42,13 +57,15 @@ struct ArrivalParams {
 // arrival intensity, both one when switched off, so a configuration that
 // leaves them off reproduces an exogenous run exactly.
 //
-// coverage_sensitivity drives the feedback loop a run is made of: as par
-// coverage falls below where it opened, redeeming becomes more attractive and
-// intensity rises. The multiplier is
-//   1 + coverage_sensitivity * max(0, 1 - coverage / reference_coverage)
-// which is one at or above the reference and at most 1 + coverage_sensitivity
-// when coverage reaches zero. That ceiling is what bounds thinning, so no
-// separate bound parameter exists to fall out of step with it.
+// coverage_sensitivity drives the feedback loop a run is made of: as the issuer
+// looks worse, redeeming becomes more attractive and intensity rises. What
+// "worse" means is the driver's business, and both drivers are built so that
+// the multiplier is one when nothing is wrong and at most
+// 1 + coverage_sensitivity at the worst. That shared ceiling is what bounds
+// thinning, so no separate bound parameter exists to fall out of step with it.
+//
+//   CoverageBook:  1 + s * max(0, 1 - coverage / reference_coverage)
+//   PegDeviation:  1 + s * (1 - min(1, liquidation value / liabilities))^2
 //
 // depletion is the other direction. A redeemable base that has mostly redeemed
 // cannot keep redeeming, so intensity falls towards the share of the base still
@@ -56,6 +73,7 @@ struct ArrivalParams {
 // at depletion zero and the remaining share at depletion one. It never exceeds
 // one, so it cannot break the bound above.
 struct FeedbackParams {
+  FeedbackDriver driver = FeedbackDriver::CoverageBook;
   double coverage_sensitivity = 0.0;
   double reference_coverage = 0.0;  // zero means use the coverage the path opened at
   double depletion = 0.0;

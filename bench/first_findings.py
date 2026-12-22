@@ -19,6 +19,7 @@ from pegstress.config import load_scenario
 
 PATHS = 20000
 SCENARIO = "scenarios/severe.yaml"
+FEEDBACK_SCENARIO = "scenarios/feedback.yaml"
 
 
 def rows(scenario, label, cases, mutate):
@@ -70,6 +71,35 @@ def main() -> int:
         case = F.set_cash_share(case, 0.2)
         probability, stderr = F._breach_at(case, 0.2)
         ablation.append((name, probability, stderr))
+
+    # Driver comparison, on the scenario built to leave room for feedback.
+    from pegstress import _core as core
+    from pegstress.metrics import breach_probability
+
+    feedback_base = replace(load_scenario(FEEDBACK_SCENARIO), paths=args.paths, depletion=0.0)
+    driver_rows = []
+    for name, driver in (
+        ("coverage at book", core.FeedbackDriver.CoverageBook),
+        ("peg deviation", core.FeedbackDriver.PegDeviation),
+    ):
+        for sensitivity in (0.0, 0.3, 0.7):
+            cfg = feedback_base.to_core()
+            cfg.feedback = core.FeedbackParams(coverage_sensitivity=sensitivity, driver=driver)
+            arrays = core.run_paths_arrays(cfg)
+            driver_rows.append(
+                (
+                    name,
+                    sensitivity,
+                    breach_probability(arrays),
+                    float(arrays["total_demand"].mean()) / feedback_base.circulation,
+                    float(arrays["peak_intensity_multiplier"].max()),
+                )
+            )
+
+    driver_table = "\n".join(
+        f"| {name} | {sensitivity:.2f} | {breach:.4f} | {demand:.4f} | {peak:.3f} |"
+        for name, sensitivity, breach, demand, peak in driver_rows
+    )
 
     critical_ratio = F.critical_reserve_ratio(
         F.set_cash_share(base, 0.2), max_breach_probability=0.01, upper=1.20, tolerance=0.001
@@ -164,6 +194,31 @@ deviation responds to a liquidity shortfall directly. Par coverage responds to
 it only through the cost of selling, which is second order. The driver used here
 is the weaker of the two, and the published alternative is probably the better
 one.
+
+## Which driver, and the cost of squaring it
+
+Two drivers are implemented. Coverage at book reads par coverage against where
+the path opened. Peg deviation reads the gap between what the reserve would
+actually fetch and where that started, and squares it, which is the form
+Hammerl uses. Both top out at one plus the sensitivity.
+
+| driver | sensitivity | breach probability | mean demand over float | peak multiplier |
+| --- | --- | --- | --- | --- |
+{driver_table}
+
+Squaring the deviation costs most of the effect. Coverage at book raises breach
+monotonically with sensitivity. Peg deviation barely moves it, and mean demand
+hardly moves at all, even though both reach the same ceiling on the worst paths.
+
+The reason is that a squared deviation is near zero until the deviation is
+large, by which point the path has already lost. The loop fires too late to
+change the outcome. That is a statement about this model rather than about
+Hammerl's, where the feedback sits inside an optimal control problem with a
+spread fee the issuer can set, and where firing late may be exactly right.
+
+It also revises the earlier finding below. Coverage at book was called the
+weaker driver on the expectation that liquidation value would respond faster.
+It does respond faster, but squaring it throws that away.
 
 ## What this does not show
 

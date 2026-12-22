@@ -127,17 +127,24 @@ PYBIND11_MODULE(_core, m) {
       .def_readwrite("excitation", &ArrivalParams::excitation)
       .def_readwrite("decay", &ArrivalParams::decay);
 
+  py::enum_<FeedbackDriver>(m, "FeedbackDriver")
+      .value("CoverageBook", FeedbackDriver::CoverageBook)
+      .value("PegDeviation", FeedbackDriver::PegDeviation);
+
   py::class_<FeedbackParams>(m, "FeedbackParams")
       .def(py::init([](double coverage_sensitivity, double reference_coverage,
-                       double depletion) {
+                       double depletion, FeedbackDriver driver) {
              FeedbackParams f;
              f.coverage_sensitivity = coverage_sensitivity;
              f.reference_coverage = reference_coverage;
              f.depletion = depletion;
+             f.driver = driver;
              return f;
            }),
            py::arg("coverage_sensitivity") = 0.0, py::arg("reference_coverage") = 0.0,
-           py::arg("depletion") = 0.0)
+           py::arg("depletion") = 0.0,
+           py::arg("driver") = FeedbackDriver::CoverageBook)
+      .def_readwrite("driver", &FeedbackParams::driver)
       .def_readwrite("coverage_sensitivity", &FeedbackParams::coverage_sensitivity)
       .def_readwrite("reference_coverage", &FeedbackParams::reference_coverage)
       .def_readwrite("depletion", &FeedbackParams::depletion);

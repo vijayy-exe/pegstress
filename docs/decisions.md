@@ -2,6 +2,49 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 22 Dec 2026: a second feedback driver, and what squaring it costs
+
+The coverage at book driver grips weakly, for an arithmetic reason recorded in
+`docs/findings.md`: paying a request at par removes the same amount from assets
+and from liabilities, so coverage only falls through liquidation cost. The
+obvious fix was to read the gap between par and what the reserve could actually
+realise, which is the driver Hammerl uses (arXiv 2508.09429), where the feedback
+term is driven by the square of the peg deviation.
+
+It is implemented as `FeedbackDriver::PegDeviation` and it needed a correction
+that was not obvious. Liquidation value prices the whole remaining book at what
+dumping all of it at once would fetch, so it sits below liabilities from the
+first step purely through price impact, with no stress at all. On
+`scenarios/feedback.yaml` that opening gap is about nine percent, and measured
+against par the multiplier read 1.005 on day one with the reserve untouched.
+Both drivers now measure deterioration from where the path opened rather than
+from par, so both read exactly one until something actually goes wrong. There
+is a test for that.
+
+The result is not what was expected. At 20,000 paths, coverage at book raises
+breach from 0.0421 to 0.0574 to 0.0790 across sensitivities of 0, 0.3 and 0.7.
+Peg deviation moves it only to 0.0450 and 0.0459, with mean demand almost flat,
+even though both reach the same ceiling on the worst paths. Squaring the
+deviation is what costs it: a squared deviation is near zero until the deviation
+is large, by which point the path has already lost, so the loop fires too late
+to change the outcome.
+
+That says nothing against Hammerl, where the feedback sits inside an optimal
+control problem with a spread fee the issuer sets, and where firing late may be
+right. It does mean the earlier note calling coverage at book the weaker driver
+was wrong about why. Liquidation value does respond faster. The square throws
+that away.
+
+Both drivers are kept. Neither is made the default, because the measurement
+above is the finding and hiding one of them behind a default would bury it.
+`CoverageBook` stays the default only because it was first and changing it would
+move every stored result.
+
+Options rejected: replacing the coverage driver, which would have discarded the
+comparison that is the actual result; and using an unsquared deviation, which
+would have been neither driver as published and would have needed its own
+justification.
+
 ## 22 Dec 2026: redemption intensity responds to coverage, by a multiplier
 
 The one mechanism no repository in the gate 1 list has. `NEXT_PHASE.md` asked

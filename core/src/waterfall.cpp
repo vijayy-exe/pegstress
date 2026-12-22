@@ -44,6 +44,18 @@ double Waterfall::assets_at_book() const {
   return cash_ + unsettled() + face_remaining();
 }
 
+double Waterfall::assets_at_liquidation_value() const {
+  double total = cash_ + unsettled();
+  for (std::size_t i = 0; i < buckets_.size(); ++i) {
+    // Past max_useful_face, selling more raises less, so a holder cannot do
+    // better than stopping there. Valuing the remainder above that point would
+    // credit the reserve with proceeds nobody could realise.
+    const double sellable = std::min(remaining_[i], max_useful_face(i));
+    total += proceeds_for(i, sellable);
+  }
+  return total;
+}
+
 void Waterfall::settle_due(double now) {
   double credited = 0.0;
   auto it = std::remove_if(pending_.begin(), pending_.end(),

@@ -48,6 +48,7 @@ class RefConfig:
     seed: int
     paths: int
     size_empirical: tuple[float, ...] = ()
+    driver: str = "coverage_book"  # coverage_book or peg_deviation
     coverage_sensitivity: float = 0.0
     reference_coverage: float = 0.0
     depletion: float = 0.0
@@ -78,6 +79,11 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
         impact="linear" if cfg.impact == core.ImpactModel.Linear else "sqrt",
         seed=cfg.seed,
         paths=paths if paths is not None else cfg.paths,
+        driver=(
+            "peg_deviation"
+            if cfg.feedback.driver == core.FeedbackDriver.PegDeviation
+            else "coverage_book"
+        ),
         coverage_sensitivity=cfg.feedback.coverage_sensitivity,
         reference_coverage=cfg.feedback.reference_coverage,
         depletion=cfg.feedback.depletion,
@@ -226,8 +232,24 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
     opening_coverage = (
         sum(b.notional for b in cfg.buckets) / cfg.circulation if cfg.circulation > EPS else 1.0
     )
+    # What the whole book would fetch if dumped at once. This sits below par
+    # from the first step purely because of price impact, so it is a reference
+    # to measure deterioration against, not a level to compare with par. The
+    # core does the same and says why.
+    opening_realisable = (
+        sum(
+            _proceeds(cfg, b, min(b.notional, _max_useful_face(cfg, b, b.notional)))
+            for b in cfg.buckets
+        )
+        / cfg.circulation
+        if cfg.circulation > EPS
+        else 1.0
+    )
     reference_coverage = (
         cfg.reference_coverage if cfg.reference_coverage > 0.0 else opening_coverage
+    )
+    reference_realisable = (
+        cfg.reference_coverage if cfg.reference_coverage > 0.0 else opening_realisable
     )
 
     run_to = cfg.horizon_days + cfg.redemption_window_days
@@ -248,15 +270,39 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
         # step's arrivals, and held constant across it. Same convention as the
         # core, and the reason thinning stays valid.
         multiplier = 1.0
-        if cfg.coverage_sensitivity > 0.0 and reference_coverage > EPS:
+        if cfg.coverage_sensitivity > 0.0:
             liabilities_now = cfg.circulation - total_paid
-            # Book value, matching Waterfall::assets_at_book: cash, proceeds
-            # sold but not yet settled, and unsold face value. No haircut is
-            # taken here, because nothing has been sold yet.
-            assets_now = cash + sum(amount for amount, _ in pending) + sum(remaining)
-            coverage = assets_now / liabilities_now if liabilities_now > EPS else 1.0
-            shortfall = max(0.0, 1.0 - coverage / reference_coverage)
-            multiplier *= 1.0 + cfg.coverage_sensitivity * shortfall
+            in_flight = sum(amount for amount, _ in pending)
+            pressure = 0.0
+            if cfg.driver == "peg_deviation":
+                if reference_realisable > EPS:
+                    # Liquidation value, matching
+                    # Waterfall::assets_at_liquidation_value.
+                    realisable_assets = (
+                        cash
+                        + in_flight
+                        + sum(
+                            _proceeds(
+                                cfg, b, min(remaining[i], _max_useful_face(cfg, b, remaining[i]))
+                            )
+                            for i, b in enumerate(cfg.buckets)
+                        )
+                    )
+                    realisable = (
+                        realisable_assets / liabilities_now
+                        if liabilities_now > EPS
+                        else reference_realisable
+                    )
+                    deviation = max(0.0, 1.0 - min(1.0, realisable / reference_realisable))
+                    pressure = deviation * deviation
+            elif reference_coverage > EPS:
+                # Book value, matching Waterfall::assets_at_book: cash, proceeds
+                # sold but not yet settled, and unsold face value. No haircut is
+                # taken here, because nothing has been sold yet.
+                assets_now = cash + in_flight + sum(remaining)
+                coverage = assets_now / liabilities_now if liabilities_now > EPS else 1.0
+                pressure = max(0.0, 1.0 - coverage / reference_coverage)
+            multiplier *= 1.0 + cfg.coverage_sensitivity * min(1.0, pressure)
         if cfg.depletion > 0.0 and redeemable > EPS:
             share_left = max(0.0, (redeemable - admitted) / redeemable)
             multiplier *= 1.0 - cfg.depletion * (1.0 - share_left)

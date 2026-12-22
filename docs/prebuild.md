@@ -345,3 +345,66 @@ claim shrinks to jurisdiction and engineering, and the README and
 `PROJECT_SPEC.md` were rewritten to match. Coverage feedback is to be described
 as an implementation of a published mechanism with a different driver, never as
 a contribution.
+
+
+## Gate 1b revised, 22 Dec 2026, after reading the competitor's source
+
+The gate 1b verdict above was written without having read
+`mlassst/stablecoin-depeg-risk`, because two fetch attempts were rate limited.
+It has now been cloned and read. The verdict changes.
+
+### What that repository actually contains
+
+428 lines of Python across `src/`, plus notebooks, tests and data. Read in full
+at commit HEAD on 22 Dec 2026.
+
+- `src/withdrawals.py` holds the arrival process. `simulate_hawkes_times` is
+  Ogata thinning with `bound = mu + excitation` and nothing else. There is no
+  multiplier, no state from the reserve, and no argument through which coverage
+  or price could enter. Its clustering is self excitation alone.
+- Searching the source for feedback, endogenous, depletion, direct share,
+  reverse stress, critical and bisect returns nothing in `src/`. The only hits
+  are two README lines describing the coverage ratio as a price proxy.
+- The coverage ratio there is an output, used as an arbitrage bound on price. It
+  does not feed back into redemption intensity.
+- It is pure Python with no compiled core.
+
+So the nearest open source competitor does not have coverage driven redemption
+feedback, depletion, a two tier holder structure, or a reverse stress solver.
+
+### One thing it has that this does not
+
+`src/reserves.py` carries a reflexive haircut: `stressed_haircut` is
+`haircut + reflexive * stress`, so stress widens the haircut on every tranche.
+That is a reflexivity channel through the asset side rather than through
+arrival intensity, and this repository has no equivalent. It is a better idea
+than anything added here on 22 Dec and is on the work queue.
+
+### Revised verdict
+
+Criterion (a) holds for stablecoin redemption specifically, and the earlier
+"fails on the mechanisms" was too harsh on one point and right on another.
+
+- No public open source stablecoin tool found implements redemption intensity
+  that responds to the issuer's own state. Verified by reading mlassst's source
+  rather than its README, and from the project pages of
+  `devsoniclk/stablecoin-stress`, `Miles-GU/stableproof-V2` and the AINumbers
+  MiCA simulator, whose redemption path is a linear increase.
+- The mechanism is still published research. Hammerl, arXiv 2508.09429, carries
+  it, driven by the square of the peg deviation. That has not changed and no
+  claim of a new mechanism may be made.
+- `RichaShiny/Crypto-Lending-Risk-Simulator` still pairs endogenous feedback
+  with a reverse stress frontier, but for liquidation cascades in crypto
+  lending. It models no redemption and no issuer reserve, so it is not the same
+  artefact.
+
+The defensible position is therefore narrow and worth stating exactly: this is
+an open source implementation, for stablecoin reserve redemption, of mechanisms
+that exist in the research literature but were not found implemented in open
+source for this problem, applied to Singapore reserve assets under
+P015-2026, with a parallel compiled core. Implementing published work nobody has
+implemented openly is worth something. It is not a discovery.
+
+The remaining hole is unchanged: the GitHub API returns HTTP 403 without a
+linked account, so neither repository search nor code search could be run, and
+every negative above rests on web search plus the repositories actually read.

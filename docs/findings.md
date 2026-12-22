@@ -116,6 +116,36 @@ it only through the cost of selling, which is second order. The driver used here
 is the weaker of the two, and the published alternative is probably the better
 one.
 
+## Which driver, and the cost of squaring it
+
+Two drivers are implemented. Coverage at book reads par coverage against where
+the path opened. Peg deviation reads the gap between what the reserve would
+actually fetch and where that started, and squares it, which is the form
+Hammerl uses. Both top out at one plus the sensitivity.
+
+| driver | sensitivity | breach probability | mean demand over float | peak multiplier |
+| --- | --- | --- | --- | --- |
+| coverage at book | 0.00 | 0.0421 | 0.7315 | 1.000 |
+| coverage at book | 0.30 | 0.0574 | 0.7371 | 1.300 |
+| coverage at book | 0.70 | 0.0790 | 0.7457 | 1.700 |
+| peg deviation | 0.00 | 0.0421 | 0.7315 | 1.000 |
+| peg deviation | 0.30 | 0.0450 | 0.7321 | 1.300 |
+| peg deviation | 0.70 | 0.0459 | 0.7334 | 1.700 |
+
+Squaring the deviation costs most of the effect. Coverage at book raises breach
+monotonically with sensitivity. Peg deviation barely moves it, and mean demand
+hardly moves at all, even though both reach the same ceiling on the worst paths.
+
+The reason is that a squared deviation is near zero until the deviation is
+large, by which point the path has already lost. The loop fires too late to
+change the outcome. That is a statement about this model rather than about
+Hammerl's, where the feedback sits inside an optimal control problem with a
+spread fee the issuer can set, and where firing late may be exactly right.
+
+It also revises the earlier finding below. Coverage at book was called the
+weaker driver on the expectation that liquidation value would respond faster.
+It does respond faster, but squaring it throws that away.
+
 ## What this does not show
 
 This is one scenario, with assumed intensities, assumed sizes and assumed
