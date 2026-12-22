@@ -96,12 +96,25 @@ from the path index and carries no state between paths, so the worker count
 changes the wall clock and nothing else. `tests/test_invariants.py` asserts that
 across one, two, three, four and seven workers.
 
-The fifteen times figure against the reference is weaker evidence. The reference
-is written to be read, and its inner loop is Python rather than vectorised
-numpy, so it is a readability baseline. A numpy implementation vectorised across
-paths is the baseline a reviewer should ask for and it does not exist yet;
-`docs/benchmarks.md` says what building it would take. Until then no claim is
-made about how this compares with well written numpy, Numba or batched tensors.
+The fifteen times figure against the reference is not evidence of much. The
+reference is written to be read and its inner loop is Python, so that figure
+measures compiled code against a readable loop, which was never in doubt.
+
+The baseline a reviewer should ask for now exists, and it goes against the core.
+Profiling puts 64 percent of a path in arrival generation and 36 percent in the
+waterfall and queue, with the bisection in the liquidation search costing under a
+percent. `bench/vectorised_arrivals.py` implements that dominant component in
+numpy, vectorised across paths instead of within one, and it runs at 94,970 paths
+a second against the core's 26,216. Three and a half times faster.
+
+So the C++ is not the fast choice here and this README will not pretend it is. A
+thinning loop takes one candidate step per path at a time, which is the shape
+numpy is built for. What the core earns is narrower: paths run independently so
+it parallelises to 3.75 times on four cores with bit identical results, it
+supports per path tracing and property tested invariants and sanitizer runs, and
+it is checked against a second implementation, which is what makes any number
+here believable. A vectorised numpy version of the whole model would probably
+beat it single threaded. Nobody has written one.
 
 The two implementations agree within four Monte Carlo standard errors across
 five parameter settings and the shipped base scenario, which is what

@@ -264,17 +264,61 @@ def render(results: dict) -> str:
     else:
         add("Not measured in this run.")
     add("")
-    add("## What is still missing from this page")
+    add("## Where the time goes, and what numpy does with it")
     add("")
     add(
-        "A numpy implementation vectorised across paths rather than within one. "
-        "That is the baseline a reviewer should ask for and it is not here yet. "
-        "Vectorising across paths is possible in principle: payment is first in "
-        "first out, so the unpaid requests on a path are always a contiguous block, "
-        "and the queue collapses to an index and a remainder rather than a list. "
-        "What it costs is a padded array across paths with very different arrival "
-        "counts. Until that exists, no claim is made about how this compares with "
-        "well written numpy, Numba, or batched tensors."
+        "Measured on 22 Dec 2026 on the four core aarch64 machine, on "
+        "`scenarios/severe.yaml`, single threaded. The cost of crossing into the "
+        "extension was measured separately, at 0.16 microseconds a call against a "
+        "38 microsecond workload, so it is not what any of this turns on."
+    )
+    add("")
+    add("| component | microseconds a path | share of a path |")
+    add("| --- | --- | --- |")
+    add("| arrival generation | 38.1 | 64% |")
+    add("| waterfall, queue and payout | 22.3 | 36% |")
+    add("| whole path | 60.4 | 100% |")
+    add("")
+    add(
+        "Removing price impact entirely, which removes the bisection in the "
+        "liquidation search, changes a path's cost by less than a percent. The "
+        "search is not where the time is."
+    )
+    add("")
+    add(
+        "So arrival generation is the component worth comparing, and "
+        "`bench/vectorised_arrivals.py` compares it. A numpy implementation "
+        "vectorised across paths rather than within one does 94,970 paths a second "
+        "against the core's 26,216, which is 3.62 times faster."
+    )
+    add("")
+    add("### What that means for the compiled core")
+    add("")
+    add(
+        "It is not the fast choice for this workload, and this page should not "
+        "pretend otherwise. On the component that is most of the work, well written "
+        "numpy beats it by a factor of three and a half, because the thinning loop "
+        "takes one candidate step per path at a time and that is exactly the shape "
+        "numpy is built for. The fifteen times figure against "
+        "`pegstress/reference.py` measures how much faster compiled code is than a "
+        "Python loop written to be read, which was never in doubt."
+    )
+    add("")
+    add(
+        "What the core still earns is narrower and worth stating accurately. It runs "
+        "paths independently, so it parallelises to 3.75 times on four cores with "
+        "bit identical results, where a vectorised implementation holds every path "
+        "in memory at once and a padded times array across paths with very different "
+        "event counts is what that costs. It supports per path tracing, property "
+        "tests on invariants and sanitizer runs. And it is checked against a second "
+        "implementation, which is what makes any of its numbers believable."
+    )
+    add("")
+    add(
+        "The honest summary: the C++ is justified as the checkable, traceable, "
+        "parallel implementation, not as the fastest one. A vectorised numpy "
+        "version of the whole model would likely beat it single threaded, and "
+        "nobody has written one."
     )
     add("")
     add("## Sanitizers")
