@@ -42,7 +42,7 @@ def as_js(s):
     return {
         "seed": c.seed, "circulation": c.circulation, "horizon": c.horizon_days,
         "window": int(c.redemption_window_days), "business": s.business_days,
-        "weekday": s.start_weekday, "decay": s.decay,
+        "weekday": s.start_weekday, "decay": s.decay, "memory": s.impact_half_life_days,
         "excitation": s.excitation if s.arrival_model == "hawkes" else 0.0,
         "baseline": s.baseline_intensity, "mu": s.size_mu, "sigma": s.size_sigma,
         "buckets": [{"notional": b.notional, "haircut": b.haircut, "lag": b.lag_days,
@@ -59,6 +59,8 @@ def test_the_explorer_matches_the_core_on_every_path():
         replace(base, start_weekday=4, redemption_window_days=3, seed=99),
         replace(base, min_reserve_ratio=1.03, size_sigma=2.0),
         frontier.set_cash_share(base, 0.6),
+        replace(base, impact_half_life_days=2.0),
+        replace(base, impact_half_life_days=0.5, min_reserve_ratio=1.02),
     ]
     missed = 0
     for scenario, theirs in zip(cases, in_browser([as_js(s) for s in cases])):

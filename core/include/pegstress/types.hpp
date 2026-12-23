@@ -183,6 +183,13 @@ struct SimConfig {
   SizeDist size;
   std::vector<Bucket> buckets;
   ImpactModel impact = ImpactModel::SquareRoot;
+  // How long the price impact of a sale lingers, in days. Each bucket carries a
+  // pressure, the share of its opening face sold recently, and a sale is priced
+  // at the impact of that pressure plus its own size. Pressure halves every
+  // impact_half_life_days. Zero means no memory at all: every sale is priced as
+  // if the market had fully recovered from the last one, which is the behaviour
+  // before this existed and the default.
+  double impact_half_life_days = 0.0;
   FeedbackParams feedback;
   HolderParams holders;
   MarketParams market;

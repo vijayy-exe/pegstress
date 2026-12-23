@@ -78,6 +78,11 @@ the linear one. Past a certain size the impact term grows faster than the extra
 face raises, so proceeds fall; sales are capped at that turning point, which is
 where the derivative of the expression above is zero.
 
+Impact can linger. Each bucket carries a pressure `p`, the share of its opening face
+sold recently, which halves every `impact_half_life_days`. A sale is then priced at
+`F * (1 - haircut - k * g(p + F / N))`, and the selling cap moves to match. At a half
+life of zero no pressure is kept, which is the default and the version 1 behaviour.
+
 To raise a given amount, the face needed is found by Newton's method, since proceeds
 are increasing and concave in face up to the cap. The numpy reference bisects
 instead, so the two reach the same sale by different routes.
@@ -154,8 +159,9 @@ Property tested over generated parameters rather than fixed examples:
 - One issuer. No contagion.
 - No inflows. Published yields are reported for context and do not reach any
   result.
-- Each sale is priced on its own size alone, as if the market had fully recovered
-  from the one before. That understates the cost of selling day after day.
+- By default each sale is priced on its own size alone, as if the market had fully
+  recovered from the one before. `impact_half_life_days` relaxes that with a single
+  decaying pressure for each asset; its value is an assumption.
 - The optional fear premium reads any waiting request as distress, including one
   that is only waiting for a weekend to end.
 - Liquidation policy is fixed at cheapest first. A real treasury weighs cost

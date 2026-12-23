@@ -217,6 +217,7 @@ PYBIND11_MODULE(_core, m) {
       .def_readwrite("size", &SimConfig::size)
       .def_readwrite("buckets", &SimConfig::buckets)
       .def_readwrite("impact", &SimConfig::impact)
+      .def_readwrite("impact_half_life_days", &SimConfig::impact_half_life_days)
       .def_readwrite("feedback", &SimConfig::feedback)
       .def_readwrite("holders", &SimConfig::holders)
       .def_readwrite("market", &SimConfig::market)

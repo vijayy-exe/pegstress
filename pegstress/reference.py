@@ -66,6 +66,7 @@ class RefConfig:
     business_days: bool = False
     start_weekday: int = 0
     holidays: tuple[int, ...] = ()
+    impact_half_life_days: float = 0.0
 
 
 def from_core(cfg, paths: int | None = None) -> RefConfig:
@@ -100,6 +101,7 @@ def from_core(cfg, paths: int | None = None) -> RefConfig:
             for b in cfg.buckets
         ],
         impact="linear" if cfg.impact == core.ImpactModel.Linear else "sqrt",
+        impact_half_life_days=cfg.impact_half_life_days,
         seed=cfg.seed,
         paths=paths if paths is not None else cfg.paths,
         driver=(
@@ -252,10 +254,13 @@ def _haircut_for(bucket: RefBucket, stress: float) -> float:
     return min(0.999999, bucket.haircut + bucket.reflexive * stress)
 
 
-def _proceeds(cfg: RefConfig, bucket: RefBucket, face: float, stress: float = 0.0) -> float:
+def _proceeds(
+    cfg: RefConfig, bucket: RefBucket, face: float, stress: float = 0.0, pressure: float = 0.0
+) -> float:
+    """The whole sale is priced at the impact of recent pressure plus its own size."""
     if face <= 0.0 or bucket.notional <= 0.0:
         return 0.0
-    fraction = face / bucket.notional
+    fraction = pressure + face / bucket.notional
     impact = (
         bucket.impact_k * math.sqrt(fraction)
         if cfg.impact == "sqrt"
@@ -266,25 +271,41 @@ def _proceeds(cfg: RefConfig, bucket: RefBucket, face: float, stress: float = 0.
 
 
 def _max_useful_face(
-    cfg: RefConfig, bucket: RefBucket, remaining: float, stress: float = 0.0
+    cfg: RefConfig, bucket: RefBucket, remaining: float, stress: float = 0.0,
+    pressure: float = 0.0,
 ) -> float:
+    """Past this face, selling more raises less. Found here by golden section search
+    on the proceeds, not by the closed form the core uses, so the two are
+    independent."""
     if bucket.impact_k <= 0.0:
         return remaining
-    headroom = 1.0 - _haircut_for(bucket, stress)
-    if cfg.impact == "sqrt":
-        turning = bucket.notional * (2.0 * headroom / (3.0 * bucket.impact_k)) ** 2
-    else:
-        turning = bucket.notional * headroom / (2.0 * bucket.impact_k)
-    return min(remaining, turning)
+    if pressure <= 0.0:
+        headroom = 1.0 - _haircut_for(bucket, stress)
+        if cfg.impact == "sqrt":
+            turning = bucket.notional * (2.0 * headroom / (3.0 * bucket.impact_k)) ** 2
+        else:
+            turning = bucket.notional * headroom / (2.0 * bucket.impact_k)
+        return min(remaining, turning)
+    lo, hi = 0.0, bucket.notional * 4.0
+    g = (math.sqrt(5.0) - 1.0) / 2.0
+    for _ in range(200):
+        a = hi - g * (hi - lo)
+        b = lo + g * (hi - lo)
+        if _proceeds(cfg, bucket, a, stress, pressure) < _proceeds(cfg, bucket, b, stress, pressure):
+            lo = a
+        else:
+            hi = b
+    return min(remaining, 0.5 * (lo + hi))
 
 
 def _size_sale(
-    cfg: RefConfig, bucket: RefBucket, remaining: float, target: float, stress: float = 0.0
+    cfg: RefConfig, bucket: RefBucket, remaining: float, target: float, stress: float = 0.0,
+    pressure: float = 0.0,
 ):
-    cap = _max_useful_face(cfg, bucket, remaining, stress)
+    cap = _max_useful_face(cfg, bucket, remaining, stress, pressure)
     if cap <= EPS or target <= 0.0:
         return 0.0, 0.0
-    cap_proceeds = _proceeds(cfg, bucket, cap, stress)
+    cap_proceeds = _proceeds(cfg, bucket, cap, stress, pressure)
     if cap_proceeds <= target:
         return cap, cap_proceeds
     lo, hi = 0.0, cap
@@ -293,11 +314,11 @@ def _size_sale(
         if hi - lo <= tolerance:
             break
         mid = 0.5 * (lo + hi)
-        if _proceeds(cfg, bucket, mid, stress) < target:
+        if _proceeds(cfg, bucket, mid, stress, pressure) < target:
             lo = mid
         else:
             hi = mid
-    return hi, _proceeds(cfg, bucket, hi, stress)
+    return hi, _proceeds(cfg, bucket, hi, stress, pressure)
 
 
 def _is_open(cfg: RefConfig, day: int) -> bool:
@@ -324,6 +345,7 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
     stream = _Stream(cfg, rng)
 
     remaining = [b.notional for b in cfg.buckets]
+    impact_pressure = [0.0 for _ in cfg.buckets]  # recent share sold, see impact_half_life_days
     pending: list[tuple[float, float]] = []  # amount, settles at
     cash = 0.0
     liquidation_cost = 0.0
@@ -377,6 +399,10 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
     for step in range(steps):
         now = min((step + 1) * cfg.step_days, run_to)
         is_open = _is_open(cfg, round(now))
+        # Impact fades every simulated day, open or not, as in the core.
+        if step > 0 and cfg.impact_half_life_days > 0.0:
+            keep = 0.5 ** (cfg.step_days / cfg.impact_half_life_days)
+            impact_pressure = [p * keep for p in impact_pressure]
 
         still_pending = []
         for amount, settles_at in pending:
@@ -454,8 +480,12 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                             _proceeds(
                                 cfg,
                                 b,
-                                min(remaining[i], _max_useful_face(cfg, b, remaining[i], stress)),
+                                min(
+                                    remaining[i],
+                                    _max_useful_face(cfg, b, remaining[i], stress, impact_pressure[i]),
+                                ),
                                 stress,
+                                impact_pressure[i],
                             )
                             for i, b in enumerate(cfg.buckets)
                         )
@@ -515,7 +545,9 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                 for i, bucket in enumerate(cfg.buckets):
                     if remaining[i] <= EPS:
                         continue
-                    face, proceeds = _size_sale(cfg, bucket, remaining[i], want, stress)
+                    face, proceeds = _size_sale(
+                        cfg, bucket, remaining[i], want, stress, impact_pressure[i]
+                    )
                     if proceeds <= EPS:
                         continue
                     unit_cost = (face - proceeds) / face
@@ -529,6 +561,8 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                 if best is None:
                     break
                 face, proceeds = best_sale
+                if cfg.impact_half_life_days > 0.0 and cfg.buckets[best].notional > 0.0:
+                    impact_pressure[best] += face / cfg.buckets[best].notional
                 remaining[best] -= face
                 if remaining[best] < EPS:
                     remaining[best] = 0.0

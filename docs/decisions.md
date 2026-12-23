@@ -2,6 +2,25 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 24 Dec 2026: price impact that lingers
+
+Version 1 priced each sale as if the market had recovered from the one before. That
+understates the cost of selling day after day, and the model note said so.
+
+Options. (a) A pressure for each asset, the share of it sold recently, decaying with
+a half life; a sale is priced at the impact of pressure plus its own size. (b) A
+full transient impact kernel in the style of Obizhaeva and Wang, pricing each unit
+at the impact accumulated when it trades. (c) A daily volume limit for each asset.
+
+Chosen: (a). It needs one parameter, `simulation.impact_half_life_days`, reduces
+exactly to version 1 at zero, and keeps the selling cap in closed form. (b) is more
+faithful within a sale but adds a second impact parameter that nothing public can
+fix. Pressure decays on every simulated day, open or not, on the view that a market
+goes on absorbing earlier sales over a weekend. Zero stays the default so every
+version 1 scenario gives the same result, and `tests/test_impact_memory.py` checks a
+case worked by hand in the core and the reference; `tests/test_explorer.py` checks the
+browser engine path by path.
+
 Older entries are kept as written. They mention files since removed or moved to
 `docs/history`, and some of their claims are corrected in the first entry.
 

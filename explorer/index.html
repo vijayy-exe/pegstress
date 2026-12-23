@@ -120,25 +120,34 @@ const pegstress = (() => {
   }
   const open = (c, d) => !c.business || (c.weekday + d - 1) % 7 < 5;
   function after(c, d, n) { if (!c.business) return d + n; while (n > 0) if (open(c, ++d)) n--; return d; }
-  function proceeds(b, f) { const u = 1 - b.haircut - b.impact * Math.sqrt(f / b.notional); return f > 0 && u > 0 ? f * u : 0; }
-  function sale(b, left, want) {
+  // p is the share of the asset sold recently; a sale is priced at the impact of p plus its own size.
+  function proceeds(b, f, p) { const u = 1 - b.haircut - b.impact * Math.sqrt(p + f / b.notional); return f > 0 && u > 0 ? f * u : 0; }
+  function sale(b, left, want, p) {
     const head = 1 - b.haircut;
-    const cap = b.impact > 0 ? Math.min(left, b.notional * (2 * head / (3 * b.impact)) ** 2) : left;
+    let share = 0;
+    if (b.impact > 0) {
+      if (p > 0) { const s = (2 * head + Math.sqrt(4 * head * head + 12 * b.impact * b.impact * p)) / (6 * b.impact); share = Math.max(0, s * s - p); }
+      else share = (2 * head / (3 * b.impact)) ** 2;
+    }
+    const cap = b.impact > 0 ? Math.min(left, b.notional * share) : left;
     if (cap <= EPS) return [0, 0];
-    const most = proceeds(b, cap); if (most <= want) return [cap, most];
+    const most = proceeds(b, cap, p); if (most <= want) return [cap, most];
     let f = want / head;
     if (b.impact > 0) for (let i = 0; i < 60; i++) {
-      const k = b.impact * Math.sqrt(f / b.notional), gap = want - f * (head - k), slope = head - 1.5 * k;
+      const x = f / b.notional, fr = p + x, k = b.impact * Math.sqrt(fr), gap = want - f * (head - k);
+      const slope = head - k - (fr > 0 ? 0.5 * k * x / fr : 0);
       if (gap <= 1e-13 * want || slope <= 0) break;
       f = Math.min(cap, f + gap / slope);
     }
-    f = Math.min(f, cap); return [f, proceeds(b, f)];
+    f = Math.min(f, cap); return [f, proceeds(b, f, p)];
   }
   function run(c, path, trace) {
-    const arr = arrivals(c, rng(c.seed, path)), left = c.buckets.map(b => b.notional);
+    const arr = arrivals(c, rng(c.seed, path)), left = c.buckets.map(b => b.notional), press = c.buckets.map(() => 0);
+    const memory = c.memory || 0, keep = memory > 0 ? 0.5 ** (1 / memory) : 0;
     const end = after(c, Math.ceil(c.horizon - EPS), c.window), days = [], dust = 1e-9 * c.circulation;
     let cash = 0, pending = [], queue = [], admitted = 0, paid = 0, next = 0, peak = 0, first = -1, missed = false, cost = 0;
     for (let day = 1; day <= end; day++) {
+      if (day > 1 && memory > 0) for (let i = 0; i < press.length; i++) press[i] *= keep;
       pending = pending.filter(p => p[1] <= day + EPS ? (cash += p[0], false) : true);
       for (; next < arr.length && arr[next][0] <= day + EPS; next++) {
         const size = Math.min(arr[next][1], c.circulation - admitted); if (size <= EPS) continue;
@@ -153,11 +162,12 @@ const pegstress = (() => {
           let best = -1, bestCost = Infinity, s = null;
           c.buckets.forEach((b, i) => {
             if (left[i] <= EPS) return;
-            const t = sale(b, left[i], want); if (t[1] <= EPS) return;
+            const t = sale(b, left[i], want, press[i]); if (t[1] <= EPS) return;
             const u = (t[0] - t[1]) / t[0];
             if (u < bestCost - 1e-12 || (best >= 0 && Math.abs(u - bestCost) <= 1e-12 && b.lag < c.buckets[best].lag)) { best = i; bestCost = u; s = t; }
           });
           if (best < 0) break;
+          if (memory > 0) press[best] += s[0] / c.buckets[best].notional;
           left[best] -= s[0]; if (left[best] < EPS) left[best] = 0;
           cost += s[0] - s[1]; want -= s[1];
           if (c.buckets[best].lag === 0) cash += s[1]; else pending.push([s[1], after(c, day, c.buckets[best].lag)]);

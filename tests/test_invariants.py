@@ -67,6 +67,8 @@ def configs(draw, model=None):
     cfg.impact = draw(
         st.sampled_from([core.ImpactModel.SquareRoot, core.ImpactModel.Linear])
     )
+    # Lingering impact, off half the time so the old behaviour stays covered.
+    cfg.impact_half_life_days = draw(st.sampled_from([0.0, 0.0, 0.3, 1.0, 5.0]))
     cfg.seed = draw(st.integers(min_value=0, max_value=2**32 - 1))
     cfg.paths = 1
     return cfg

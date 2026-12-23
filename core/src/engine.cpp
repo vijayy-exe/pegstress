@@ -57,6 +57,8 @@ void validate(const SimConfig& cfg) {
     throw std::invalid_argument("depletion must be between 0 and 1");
   if (cfg.feedback.lag_days < 0.0)
     throw std::invalid_argument("feedback lag_days must not be negative");
+  if (!(cfg.impact_half_life_days >= 0.0))
+    throw std::invalid_argument("impact_half_life_days must not be negative");
   if (cfg.market.doubt_until_day < 0.0)
     throw std::invalid_argument("market doubt_until_day must not be negative");
   if (cfg.calendar.business_days) {
@@ -123,7 +125,7 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
   ArrivalStream stream(cfg, rng);
   std::vector<Arrival> arrivals;  // reused each step, not the whole path
 
-  Waterfall reserve(cfg.buckets, cfg.impact);
+  Waterfall reserve(cfg.buckets, cfg.impact, cfg.impact_half_life_days);
   std::deque<Request> queue;
   PathTrace trace;
   PathResult& result = trace.result;
@@ -183,6 +185,9 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
 
     const int day = by_calendar ? static_cast<int>(std::lround(now)) : 0;
     const bool open = !by_calendar || calendar.open(day);
+    // Impact fades every simulated day, open or not: the market goes on
+    // absorbing earlier sales over a weekend.
+    if (step > 0) reserve.decay_pressure(cfg.step_days);
     reserve.settle_due(now);
 
     // Pressure is read from the issuer as it stands at the start of the step,

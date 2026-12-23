@@ -14,7 +14,13 @@ namespace pegstress {
 // before anything else on its own.
 class Waterfall {
  public:
-  Waterfall(const std::vector<Bucket>& buckets, ImpactModel impact);
+  Waterfall(const std::vector<Bucket>& buckets, ImpactModel impact,
+            double impact_half_life_days = 0.0);
+
+  // Let the price impact of earlier sales fade over elapsed days. Does nothing
+  // when the half life is zero, because then no pressure is ever kept.
+  void decay_pressure(double elapsed_days);
+  double pressure(std::size_t i) const { return pressure_[i]; }
 
   // Move proceeds whose settlement date has arrived into settled cash.
   void settle_due(double now);
@@ -82,6 +88,9 @@ class Waterfall {
 
   std::vector<Bucket> buckets_;
   std::vector<double> remaining_;
+  // Share of each bucket's opening face sold recently, decayed by the half life.
+  std::vector<double> pressure_;
+  double half_life_ = 0.0;
   std::vector<Pending> pending_;
   // The haircut on bucket i at the current stress level, capped below one.
   double haircut_for(std::size_t i) const;

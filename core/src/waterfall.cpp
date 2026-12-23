@@ -15,8 +15,12 @@ constexpr double kEps = 1e-6;
 
 }  // namespace
 
-Waterfall::Waterfall(const std::vector<Bucket>& buckets, ImpactModel impact)
-    : buckets_(buckets), impact_(impact) {
+Waterfall::Waterfall(const std::vector<Bucket>& buckets, ImpactModel impact,
+                     double impact_half_life_days)
+    : buckets_(buckets), half_life_(impact_half_life_days), impact_(impact) {
+  if (!(impact_half_life_days >= 0.0))
+    throw std::invalid_argument("impact_half_life_days must not be negative");
+  pressure_.assign(buckets.size(), 0.0);
   remaining_.reserve(buckets_.size());
   for (const Bucket& b : buckets_) {
     if (b.notional < 0.0) throw std::invalid_argument("bucket notional is negative");
@@ -87,6 +91,12 @@ void Waterfall::settle_due(double now) {
   cash_ += credited;
 }
 
+void Waterfall::decay_pressure(double elapsed_days) {
+  if (half_life_ <= 0.0 || elapsed_days <= 0.0) return;
+  const double keep = std::pow(0.5, elapsed_days / half_life_);
+  for (double& p : pressure_) p *= keep;
+}
+
 void Waterfall::set_stress(double stress) {
   stress_ = std::min(1.0, std::max(0.0, stress));
 }
@@ -101,7 +111,9 @@ double Waterfall::haircut_for(std::size_t i) const {
 double Waterfall::proceeds_for(std::size_t i, double face) const {
   const Bucket& b = buckets_[i];
   if (face <= 0.0 || b.notional <= 0.0) return 0.0;
-  const double fraction = face / b.notional;
+  // The whole sale is priced at the impact of recent pressure plus its own
+  // size. With no pressure this is the impact of the sale alone.
+  const double fraction = pressure_[i] + face / b.notional;
   const double impact = impact_ == ImpactModel::SquareRoot
                             ? b.impact_k * std::sqrt(fraction)
                             : b.impact_k * fraction;
@@ -115,11 +127,26 @@ double Waterfall::max_useful_face(std::size_t i) const {
   // proceeds_for to zero.
   const Bucket& b = buckets_[i];
   if (b.impact_k <= 0.0) return remaining_[i];
+  // With pressure p and x the share sold now, proceeds per unit of notional are
+  // x (H - k g(p + x)). Square root: setting the derivative to zero gives
+  // 3k s^2 - 2H s - k p = 0 with s = sqrt(p + x). Linear: x = (H - k p) / 2k.
+  // At p = 0 both reduce to the turning points used before pressure existed.
   const double headroom = 1.0 - haircut_for(i);
-  const double turning = impact_ == ImpactModel::SquareRoot
-                             ? b.notional * std::pow(2.0 * headroom / (3.0 * b.impact_k), 2.0)
-                             : b.notional * headroom / (2.0 * b.impact_k);
-  return std::min(remaining_[i], turning);
+  const double p = pressure_[i];
+  double share = 0.0;
+  if (impact_ == ImpactModel::SquareRoot) {
+    if (p <= 0.0) {
+      share = std::pow(2.0 * headroom / (3.0 * b.impact_k), 2.0);
+    } else {
+      const double s = (2.0 * headroom +
+                        std::sqrt(4.0 * headroom * headroom + 12.0 * b.impact_k * b.impact_k * p)) /
+                       (6.0 * b.impact_k);
+      share = std::max(0.0, s * s - p);
+    }
+  } else {
+    share = std::max(0.0, (headroom - b.impact_k * p) / (2.0 * b.impact_k));
+  }
+  return std::min(remaining_[i], b.notional * share);
 }
 
 Waterfall::Sale Waterfall::size_sale(std::size_t i, double target) const {
@@ -137,13 +164,18 @@ Waterfall::Sale Waterfall::size_sale(std::size_t i, double target) const {
   const double headroom = 1.0 - haircut_for(i);
   double face = target / headroom;
   if (b.impact_k > 0.0) {
+    const double p = pressure_[i];
     for (int iter = 0; iter < 60; ++iter) {
-      const double fraction = face / b.notional;
+      const double x = face / b.notional;
+      const double fraction = p + x;
       const double impact = impact_ == ImpactModel::SquareRoot
                                 ? b.impact_k * std::sqrt(fraction)
                                 : b.impact_k * fraction;
-      const double slope =
-          headroom - (impact_ == ImpactModel::SquareRoot ? 1.5 : 2.0) * impact;
+      // d/dface of face (H - k g(p + x)) is H - k g(p + x) - k x g'(p + x).
+      const double marginal = impact_ == ImpactModel::SquareRoot
+                                  ? (fraction > 0.0 ? 0.5 * impact * x / fraction : 0.0)
+                                  : b.impact_k * x;
+      const double slope = headroom - impact - marginal;
       const double gap = target - face * (headroom - impact);
       if (gap <= 1e-13 * target || slope <= 0.0) break;
       face = std::min(cap, face + gap / slope);
@@ -188,6 +220,8 @@ double Waterfall::raise(double target, double now, const std::vector<double>& se
     }
     if (best == buckets_.size()) break;  // nothing left that raises anything
 
+    if (half_life_ > 0.0 && buckets_[best].notional > 0.0)
+      pressure_[best] += best_sale.face / buckets_[best].notional;
     remaining_[best] -= best_sale.face;
     if (remaining_[best] < kEps) remaining_[best] = 0.0;
     liquidation_cost_ += best_sale.face - best_sale.proceeds;

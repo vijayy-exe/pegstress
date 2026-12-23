@@ -117,6 +117,7 @@ class Scenario:
     step_days: float
     seed: int
     impact: str
+    impact_half_life_days: float = 0.0
     front_load: float = 0.0
     schedule_file: str | None = None
     schedule_amounts: tuple[float, ...] = ()
@@ -182,6 +183,7 @@ class Scenario:
         cfg.impact = (
             core.ImpactModel.Linear if self.impact == "linear" else core.ImpactModel.SquareRoot
         )
+        cfg.impact_half_life_days = self.impact_half_life_days
         cfg.feedback = core.FeedbackParams(
             driver={
                 "peg_deviation": core.FeedbackDriver.PegDeviation,
@@ -277,6 +279,7 @@ class Scenario:
             "simulation.step_days": self.step_days,
             "simulation.seed": self.seed,
             "simulation.impact_model": self.impact,
+            "simulation.impact_half_life_days": self.impact_half_life_days,
         }
         for b in self.buckets:
             prefix = f"reserve.{b.name}"
@@ -599,7 +602,7 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         size_samples = read_sizes(base / size_file)
 
     simulation = raw["simulation"]
-    _reject_unknown(simulation, "simulation", {"paths", "horizon_days", "step_days", "seed", "impact"})
+    _reject_unknown(simulation, "simulation", {"paths", "horizon_days", "step_days", "seed", "impact", "impact_half_life_days"})
     _require(simulation, "simulation", ["paths", "horizon_days", "seed"])
     paths = simulation["paths"]
     if isinstance(paths, bool) or not isinstance(paths, int) or paths < 1:
@@ -614,6 +617,10 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
     impact = simulation.get("impact", "sqrt")
     if impact not in {"sqrt", "linear"}:
         _fail("simulation.impact", f"must be sqrt or linear, found {impact!r}")
+    impact_half_life = (
+        _number(simulation, "simulation", "impact_half_life_days", minimum=0.0)
+        if "impact_half_life_days" in simulation else 0.0
+    )
 
     notes = meta.get("notes") or []
     if isinstance(notes, str):
@@ -644,6 +651,7 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         step_days=step,
         seed=seed,
         impact=impact,
+        impact_half_life_days=impact_half_life,
         feedback_driver=feedback_driver,
         feedback_lag_days=feedback_lag_days,
         market_required_return_pa=market_required_return_pa,
