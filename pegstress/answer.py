@@ -46,7 +46,11 @@ INPUTS = [
 ]
 NAMES = [i[0] for i in INPUTS]
 WORDS = {i[0]: i[1] for i in INPUTS}
-CENTRAL_U = np.array([N_CENTRAL / 0.95, 0.5, 0.5, -1.0, 0.5, 0.5, 0.2, 0.0])
+# The central point is the calibrated scenario exactly: for each log range, the u
+# that maps to a multiplier of one, so the central impact is 0.0016 and not the
+# range's geometric midpoint.
+CENTRAL_U = np.array([N_CENTRAL / 0.95, 0.5, 0.5, -1.0, 0.5,
+                      math.log(1 / 0.19) / math.log(10.0 / 0.19), 0.2, 0.0])
 
 
 class ReserveError(ValueError):

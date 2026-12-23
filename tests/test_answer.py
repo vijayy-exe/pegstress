@@ -51,6 +51,11 @@ def test_central_draw_is_the_calibrated_scenario():
     assert s.baseline_intensity == pytest.approx(base.baseline_intensity, rel=1e-3)
     assert s.excitation == pytest.approx(base.excitation, rel=1e-3)
     assert s.size_samples == base.size_samples
+    assert s.decay == pytest.approx(base.decay)
+    assert s.impact_half_life_days == pytest.approx(base.impact_half_life_days)
+    assert s.start_weekday == base.start_weekday
+    for a, b in zip(s.buckets, base.buckets):
+        assert a.haircut == pytest.approx(b.haircut) and a.impact_k == pytest.approx(b.impact_k)
 
 
 def test_a_frozen_deposit_needs_a_buffer_once_the_run_is_big():
