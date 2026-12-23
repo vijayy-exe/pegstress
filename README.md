@@ -30,12 +30,15 @@ and is not endorsed by MAS or anyone else.
 
 ## Why trust it, and how far
 
+The short version, with figures, is [docs/note.md](docs/note.md).
+
 - **Real arrivals.** The run is fitted to 101,656 USDC burns on Ethereum from
   January 2022 to June 2023, read from public nodes and reconciled with published
   supply ([docs/data.md](docs/data.md)).
 - **A negative result kept.** Burns cluster strongly within minutes, because one
   redemption is paid out as many transfers. Merged into hourly events, clustering is
-  weak or not identified ([docs/clustering.md](docs/clustering.md)). Version 1's
+  weak or not identified ([docs/clustering.md](docs/clustering.md)), though merging
+  can hide some, so the answer is shown across a wide range of it. Version 1's
   headline was that clustering drives misses; that now holds only as a property of
   the model.
 - **Predictions fixed first.** [docs/predictions.md](docs/predictions.md) set the

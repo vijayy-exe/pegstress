@@ -22,6 +22,7 @@ A few rules keep the results believable.
   | --- | --- |
   | `bench/answer.py` | `docs/answer.md`, `docs/answer.json`, `docs/answer.png` |
   | `bench/replay.py` | `docs/replays.md`, `docs/replays.json` |
+  | `bench/note.py` | `docs/note.md`, `docs/note_merge.png`, from the JSON above |
   | `bench/usdc_calibration.py` | `docs/data.md`, `docs/clustering.md`, `docs/calibration_v2.json` |
   | `bench/estimator_check.py` | `docs/estimator_check.md`, `docs/estimator_check.json` |
   | `bench/study.py` | `docs/findings.md`, `docs/benchmarks.md`, `docs/calibration.md` (version 1) |
