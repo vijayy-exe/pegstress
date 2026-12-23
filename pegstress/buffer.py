@@ -24,6 +24,9 @@ from pegstress.config import Scenario
 SERIOUS = 0.01
 COARSE = (0.0, 0.0025, 0.005, 0.01, 0.015, 0.02, 0.03, 0.04, 0.06, 0.08, 0.10, 0.15,
           0.20, 0.30, 0.50)
+# Refine until the step around the answer is this narrow. Linear crossing within a
+# step is only a guess when the chance jumps, so the step is reported as resolution.
+RESOLUTION = 0.0005
 
 
 @dataclass
@@ -37,6 +40,8 @@ class BufferResult:
     paths: int
     target: float
     above_range: bool
+    resolution: float = 0.0    # width of the last grid step around the answer
+    boot_above: float = 0.0    # share of bootstrap resamples above the grid
 
 
 def _late(scenario: Scenario, buffer: float, paths: int, threads: int, cfg_edit=None):
@@ -102,8 +107,16 @@ def find_buffer(scenario: Scenario, target: float = 0.01, paths: int = 20_000,
     late = np.column_stack(cols)
     p, _ = _estimate(late, w)
     above = bool(p[-1] > target)
-    if not above and p[0] > target:
+    resolution = 0.0
+    while not above and p[0] > target:
+        order = np.argsort(grid)
+        grid = [grid[i] for i in order]
+        late = late[:, order]
+        p, _ = _estimate(late, w)
         k = int(np.nonzero(p <= target)[0][0])
+        resolution = grid[k] - grid[k - 1]
+        if resolution <= RESOLUTION + 1e-12:
+            break
         fine = np.linspace(grid[k - 1], grid[k], 9)[1:-1]
         late = np.column_stack([late] + [_late(scenario, b, paths, threads, edit) for b in fine])
         grid = grid + list(fine)
@@ -118,8 +131,18 @@ def find_buffer(scenario: Scenario, target: float = 0.01, paths: int = 20_000,
         idx = rng.integers(0, paths, paths)
         pb, _ = _estimate(late[idx], None if w is None else w[idx])
         boots.append(_crossing(grid, pb, target))
-    boots = np.array(boots)
-    finite = boots[np.isfinite(boots)]
-    lo, hi = (np.quantile(finite, [0.025, 0.975]) if len(finite) else (np.nan, np.nan))
-    return BufferResult(buffer=best, sim_low=float(lo), sim_high=float(hi), grid=grid, chance=p,
-                        stderr=se, paths=paths, target=target, above_range=above)
+    # A resample whose curve never reaches the target lies above the grid. It
+    # counts as infinite, so the upper end is open rather than silently dropped.
+    boots = np.where(np.isfinite(boots), boots, np.inf)
+    boots.sort()
+    def q(prob):
+        pos = prob * (len(boots) - 1)
+        a, b = int(np.floor(pos)), int(np.ceil(pos))
+        if np.isinf(boots[b]):
+            return float("inf")
+        return float(boots[a] + (boots[b] - boots[a]) * (pos - a))
+    lo, hi = (q(0.025), q(0.975)) if len(boots) else (float("nan"), float("nan"))
+    return BufferResult(buffer=best, sim_low=lo, sim_high=hi, grid=grid, chance=p,
+                        stderr=se, paths=paths, target=target, above_range=above,
+                        resolution=float(resolution),
+                        boot_above=float(np.mean(np.isinf(boots))) if len(boots) else 0.0)

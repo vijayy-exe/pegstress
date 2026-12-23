@@ -1,3 +1,5 @@
+#include <exception>
+#include <string>
 #include "pegstress/engine.hpp"
 
 #include <algorithm>
@@ -24,6 +26,46 @@ struct Request {
 }  // namespace
 
 void validate(const SimConfig& cfg) {
+  // NaN passes every comparison below and infinity makes loops that never end,
+  // so every number is checked for being finite first.
+  const auto finite = [](double v, const char* what) {
+    if (!std::isfinite(v)) throw std::invalid_argument(std::string(what) + " must be a finite number");
+  };
+  finite(cfg.circulation, "circulation");
+  finite(cfg.horizon_days, "horizon_days");
+  finite(cfg.step_days, "step_days");
+  finite(cfg.redemption_window_days, "redemption_window_days");
+  finite(cfg.arrivals.baseline_intensity, "baseline_intensity");
+  finite(cfg.arrivals.excitation, "excitation");
+  finite(cfg.arrivals.decay, "decay");
+  finite(cfg.arrivals.front_load, "front_load");
+  for (double v : cfg.arrivals.schedule_amounts) finite(v, "schedule amount");
+  finite(cfg.size.mu, "size mu");
+  finite(cfg.size.sigma, "size sigma");
+  for (double v : cfg.size.empirical) finite(v, "empirical redemption size");
+  for (const Bucket& b : cfg.buckets) {
+    finite(b.notional, "bucket notional");
+    finite(b.haircut, "bucket haircut");
+    finite(b.impact_k, "bucket impact_k");
+    finite(b.reflexive, "bucket reflexive");
+    if (b.notional < 0.0) throw std::invalid_argument("bucket notional must not be negative");
+    if (b.lag_days < 0) throw std::invalid_argument("bucket lag_days must not be negative");
+  }
+  finite(cfg.feedback.lag_days, "feedback lag_days");
+  finite(cfg.feedback.coverage_sensitivity, "coverage_sensitivity");
+  finite(cfg.feedback.reference_coverage, "reference_coverage");
+  finite(cfg.feedback.depletion, "depletion");
+  finite(cfg.impact_half_life_days, "impact_half_life_days");
+  finite(cfg.market.required_return_pa, "market required_return_pa");
+  finite(cfg.market.writedown, "market writedown");
+  finite(cfg.market.fear_premium, "market fear_premium");
+  finite(cfg.market.doubt_until_day, "market doubt_until_day");
+  finite(cfg.depeg_threshold, "depeg_threshold");
+  finite(cfg.holders.direct_share, "direct_share");
+  // A path is simulated day by day, so absurd spans are refused rather than run.
+  if (cfg.horizon_days > 36500.0) throw std::invalid_argument("horizon_days must be at most 36500");
+  if (cfg.redemption_window_days > 3650.0)
+    throw std::invalid_argument("redemption_window_days must be at most 3650");
   if (cfg.circulation <= 0.0) throw std::invalid_argument("circulation must be positive");
   if (cfg.horizon_days <= 0.0) throw std::invalid_argument("horizon_days must be positive");
   if (cfg.step_days <= 0.0) throw std::invalid_argument("step_days must be positive");
@@ -412,16 +454,25 @@ std::vector<PathResult> run_paths(const SimConfig& cfg) {
   // worker finishes first.
   std::vector<std::thread> pool;
   pool.reserve(workers);
+  // An exception may not leave a thread, or the process terminates; each worker
+  // keeps its own and the first is rethrown here after every worker has joined.
+  std::vector<std::exception_ptr> errors(workers);
   const std::uint64_t block = (cfg.paths + workers - 1) / workers;
   for (unsigned w = 0; w < workers; ++w) {
     const std::uint64_t begin = static_cast<std::uint64_t>(w) * block;
     if (begin >= cfg.paths) break;
     const std::uint64_t end = std::min<std::uint64_t>(begin + block, cfg.paths);
-    pool.emplace_back([&cfg, &out, begin, end]() {
-      for (std::uint64_t i = begin; i < end; ++i) out[i] = simulate(cfg, i, false).result;
+    pool.emplace_back([&cfg, &out, &errors, w, begin, end]() {
+      try {
+        for (std::uint64_t i = begin; i < end; ++i) out[i] = simulate(cfg, i, false).result;
+      } catch (...) {
+        errors[w] = std::current_exception();
+      }
     });
   }
   for (std::thread& worker : pool) worker.join();
+  for (const std::exception_ptr& e : errors)
+    if (e) std::rethrow_exception(e);
   return out;
 }
 

@@ -220,7 +220,9 @@ double Waterfall::raise(double target, double now, const std::vector<double>& se
     }
     if (best == buckets_.size()) break;  // nothing left that raises anything
 
-    if (half_life_ > 0.0 && buckets_[best].notional > 0.0)
+    // Pressure builds within one raise even with no memory between days, so an
+    // asset cannot be sold in chunks each priced as if it were the only sale.
+    if (buckets_[best].notional > 0.0)
       pressure_[best] += best_sale.face / buckets_[best].notional;
     remaining_[best] -= best_sale.face;
     if (remaining_[best] < kEps) remaining_[best] = 0.0;
@@ -234,6 +236,8 @@ double Waterfall::raise(double target, double now, const std::vector<double>& se
       pending_.push_back(Pending{best_sale.proceeds, settles_at[best]});
     }
   }
+  // With no memory the pressure lasts only for this raise.
+  if (half_life_ <= 0.0) std::fill(pressure_.begin(), pressure_.end(), 0.0);
   return raised;
 }
 

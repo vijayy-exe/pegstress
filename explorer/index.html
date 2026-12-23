@@ -186,7 +186,18 @@ const pegstress = (() => {
     }
     f = Math.min(f, cap); return [f, proceeds(b, f, p)];
   }
+  // The core has more channels than this engine (holidays, feedback, market price,
+  // reflexive haircuts, linear impact, direct holders). Anything else is refused,
+  // so a config this engine cannot run the same way fails loudly.
+  const KNOWN = new Set(["seed", "circulation", "horizon", "window", "business", "weekday", "decay", "memory",
+    "excitation", "baseline", "mu", "sigma", "sizes", "schedule", "buckets"]);
+  const BUCKET = new Set(["name", "notional", "haircut", "lag", "impact"]);
+  function check(c) {
+    for (const k of Object.keys(c)) if (!KNOWN.has(k)) throw new Error("the browser engine does not model " + k);
+    for (const b of c.buckets) for (const k of Object.keys(b)) if (!BUCKET.has(k)) throw new Error("the browser engine does not model bucket " + k);
+  }
   function run(c, path, trace) {
+    check(c);
     const arr = arrivals(c, rng(c.seed, path)), left = c.buckets.map(b => b.notional), press = c.buckets.map(() => 0);
     const memory = c.memory || 0, keep = memory > 0 ? 0.5 ** (1 / memory) : 0;
     const end = after(c, Math.ceil(c.horizon - EPS), c.window), days = [], dust = 1e-9 * c.circulation;
@@ -212,11 +223,12 @@ const pegstress = (() => {
             if (u < bestCost - 1e-12 || (best >= 0 && Math.abs(u - bestCost) <= 1e-12 && b.lag < c.buckets[best].lag)) { best = i; bestCost = u; s = t; }
           });
           if (best < 0) break;
-          if (memory > 0) press[best] += s[0] / c.buckets[best].notional;
+          press[best] += s[0] / c.buckets[best].notional; // builds within one raise, as in the core
           left[best] -= s[0]; if (left[best] < EPS) left[best] = 0;
           cost += s[0] - s[1]; want -= s[1];
           if (c.buckets[best].lag === 0) cash += s[1]; else pending.push([s[1], after(c, day, c.buckets[best].lag)]);
         }
+        if (memory <= 0) press.fill(0);
         let pay = Math.min(due, cash);
         if (pay > EPS) {
           cash = Math.max(0, cash - pay); paid += pay;
@@ -242,12 +254,17 @@ const pegstress = (() => {
   function findBuffer(make, paths, target = 0.01) {
     let grid = COARSE.slice(), p = grid.map(b => chance(make(b), paths));
     const above = p[p.length - 1] > target;
-    if (!above && p[0] > target) {
-      const k = p.findIndex(v => v <= target), g0 = grid[k - 1], st = (grid[k] - g0) / 8;
+    let resolution = 0;
+    // Refine until the step around the answer is at most 0.0005, as buffer.py does.
+    while (!above && p[0] > target) {
+      const k = p.findIndex(v => v <= target), g0 = grid[k - 1];
+      resolution = grid[k] - g0;
+      if (resolution <= 0.0005 + 1e-12) break;
+      const st = resolution / 8;
       for (let j = 1; j < 8; j++) { const b = j * st + g0; grid.push(b); p.push(chance(make(b), paths)); }
       const o = grid.map((_, i) => i).sort((i, j) => grid[i] - grid[j]); grid = o.map(i => grid[i]); p = o.map(i => p[i]);
     }
-    return { buffer: crossing(grid, p, target), above, grid, p };
+    return { buffer: crossing(grid, p, target), above, grid, p, resolution };
   }
   return { run, rng, findBuffer };
 })();
@@ -280,6 +297,9 @@ const model = (() => {
   }
   // u: eight numbers in [0, 1], or null for the calibrated values. r: a generator for
   // resampling the sizes, needed only when u is given.
+  // Expected arrivals over T per unit baseline for a path that starts empty, as
+  // _count_factor in pegstress/answer.py.
+  const cf = (n, decay) => { const g = decay * (1 - n); return (T - n * (1 - Math.exp(-g * T)) / g) / (1 - n); };
   function make(mix, scale, window, u, r) {
     const v = u || CENTRAL, n = 0.95 * v[0];
     const z = invNorm(Math.min(Math.max(v[1], 1e-9), 1 - 1e-9));
@@ -287,7 +307,7 @@ const model = (() => {
     const sizes = u ? DATA.sizes.map(() => DATA.sizes[Math.min(DATA.sizes.length - 1, Math.floor(r.uniform() * DATA.sizes.length))]) : DATA.sizes;
     const hc = lg(0.1, 10, v[4]), im = lg(0.19, 10, v[5]);
     return b => ({ seed: 20261224, circulation: F, horizon: T, window, business: true, weekday: Math.min(6, Math.floor(7 * v[7])),
-      decay, memory: 5 * v[6], excitation: n * decay, baseline: rate * (1 - n), sizes,
+      decay, memory: 5 * v[6], excitation: n * decay, baseline: rate * (1 - 0.15) * cf(0.15, DECAY) / cf(n, decay), sizes,
       buckets: ORDER.filter(k => mix[k] > 0).map(k => ({ name: k, notional: mix[k] * (F * (1 + b)),
         haircut: k === "bills" ? Math.min(0.95, KINDS[k][0] * hc) : KINDS[k][0], lag: KINDS[k][1], impact: KINDS[k][2] * im })) });
   }

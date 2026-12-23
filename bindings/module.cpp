@@ -305,6 +305,8 @@ PYBIND11_MODULE(_core, m) {
   m.def(
       "importance_log_weights",
       [](const SimConfig& target, const SimConfig& proposal) {
+        validate(target);
+        validate(proposal);
         const auto& ta = target.arrivals;
         const auto& pa = proposal.arrivals;
         if (target.arrival_model == ArrivalModel::Schedule ||

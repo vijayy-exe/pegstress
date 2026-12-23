@@ -561,7 +561,9 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                 if best is None:
                     break
                 face, proceeds = best_sale
-                if cfg.impact_half_life_days > 0.0 and cfg.buckets[best].notional > 0.0:
+                # Pressure builds within one raise even with no memory between
+                # days, as in Waterfall::raise.
+                if cfg.buckets[best].notional > 0.0:
                     impact_pressure[best] += face / cfg.buckets[best].notional
                 remaining[best] -= face
                 if remaining[best] < EPS:
@@ -572,6 +574,8 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                     cash += proceeds
                 else:
                     pending.append((proceeds, _days_after(cfg, now, cfg.buckets[best].lag_days)))
+            if cfg.impact_half_life_days <= 0.0:
+                impact_pressure = [0.0 for _ in cfg.buckets]
 
         payable = min(demand, cash) if is_open else 0.0
         if payable > EPS:

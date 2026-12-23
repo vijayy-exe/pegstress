@@ -39,6 +39,18 @@ def in_browser(cfgs):
 
 def as_js(s):
     c = s.to_core()
+    # The browser engine leaves these channels out, so a case that uses one cannot
+    # be compared and must not be passed silently.
+    assert not c.calendar.holidays, "the browser engine has no holidays"
+    assert all(b.reflexive == 0.0 for b in c.buckets), "no reflexive haircuts in the browser"
+    assert c.holders.direct_share == 1.0, "no indirect holders in the browser"
+    assert c.impact == core.ImpactModel.SquareRoot, "the browser has square root impact only"
+    assert c.feedback.coverage_sensitivity == 0.0 and c.feedback.depletion == 0.0
+    assert c.market.writedown == 0.0 and c.market.fear_premium == 0.0
+    assert c.market.required_return_pa == 0.0
+    # The browser treats Hawkes with no excitation as Poisson; the core does not
+    # draw the same numbers for the two.
+    assert not (s.arrival_model == "hawkes" and s.excitation == 0.0)
     return {
         "seed": c.seed, "circulation": c.circulation, "horizon": c.horizon_days,
         "window": int(c.redemption_window_days), "business": s.business_days,

@@ -7,6 +7,7 @@ a result without saying so.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -72,11 +73,20 @@ def _number(mapping: dict, where: str, key: str, *, minimum=None, maximum=None,
         _fail(f"{where}.{key}", "must be set, no default is assumed")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         _fail(f"{where}.{key}", f"must be a number, found {type(value).__name__}")
+    if not math.isfinite(value):
+        _fail(f"{where}.{key}", f"must be a finite number, found {value}")
     if minimum is not None and value < minimum:
         _fail(f"{where}.{key}", f"must be at least {minimum}, found {value}")
     if maximum is not None and value > maximum:
         _fail(f"{where}.{key}", f"must be at most {maximum}, found {value}")
     return float(value)
+
+
+def _flag(mapping: dict, where: str, key: str) -> bool:
+    value = mapping.get(key, False)
+    if not isinstance(value, bool):
+        _fail(f"{where}.{key}", f"must be true or false, found {value!r}")
+    return value
 
 
 @dataclass(frozen=True)
@@ -309,7 +319,8 @@ _BUCKET_KEYS = {
 }
 
 
-def read_sizes(path: str | Path) -> tuple[float, ...]:
+def read_sizes(path: str | Path, *, field: str = "redemptions.size.file",
+               allow_zero: bool = False) -> tuple[float, ...]:
     """Read an empirical redemption size file: one positive number a line.
 
     Blank lines and lines beginning with a hash are ignored, and a single non
@@ -318,7 +329,7 @@ def read_sizes(path: str | Path) -> tuple[float, ...]:
     """
     source = Path(path)
     if not source.exists():
-        _fail("redemptions.size.file", f"{source}: no such file")
+        _fail(field, f"{source}: no such file")
     values: list[float] = []
     for number, line in enumerate(source.read_text().splitlines(), start=1):
         text = line.strip()
@@ -329,16 +340,14 @@ def read_sizes(path: str | Path) -> tuple[float, ...]:
         except ValueError:
             if number == 1 and not values:
                 continue  # a header line
-            _fail("redemptions.size.file", f"{source} line {number}: {text!r} is not a number")
+            _fail(field, f"{source} line {number}: {text!r} is not a number")
         else:
-            if value <= 0.0:
-                _fail(
-                    "redemptions.size.file",
-                    f"{source} line {number}: sizes must be positive, found {value}",
-                )
+            if value < 0.0 or (value == 0.0 and not allow_zero) or not math.isfinite(value):
+                need = "must not be negative" if allow_zero else "must be positive"
+                _fail(field, f"{source} line {number}: values {need}, found {value}")
             values.append(value)
     if not values:
-        _fail("redemptions.size.file", f"{source}: holds no sizes")
+        _fail(field, f"{source}: holds no sizes")
     return tuple(values)
 
 
@@ -514,7 +523,7 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
                     if "reflexive" in entry
                     else 0.0
                 ),
-                at_risk=bool(entry.get("at_risk", False)),
+                at_risk=_flag(entry, f"reserve[{i}]", "at_risk"),
                 yield_pa=_number(entry, at, "yield_pa", allow_none=True),
                 yield_source=entry.get("yield_source"),
             )
@@ -565,7 +574,7 @@ def parse_scenario(raw: Any, source: Path | None = None) -> Scenario:
         path = Path(schedule_file)
         if source is not None and not path.is_absolute():
             path = (source.parent / path).resolve()
-        schedule_amounts = read_sizes(path)
+        schedule_amounts = read_sizes(path, field="redemptions.schedule_file", allow_zero=True)
     if model != "schedule" and front_load:
         _fail(
             "redemptions.front_load",

@@ -15,9 +15,11 @@ TOLERANCE = 1e-6
 
 # Paths are the expensive part, so each example runs few of them and the
 # strategies do the exploring instead.
+# derandomize: the same examples every run, since nondeterminism is a bug here.
 slow = settings(
     max_examples=60,
     deadline=None,
+    derandomize=True,
     suppress_health_check=[HealthCheck.too_slow],
 )
 
@@ -277,3 +279,81 @@ def test_a_thread_count_of_zero_is_treated_as_serial():
 
     cfg = load_scenario("scenarios/base.yaml").to_core(paths=10, threads=0)
     assert len(core.run_paths(cfg)) == 10
+
+
+@st.composite
+def wide_configs(draw):
+    """configs() plus the branches it leaves out: the business calendar with
+    holidays, feedback of every driver, the market price, reflexive haircuts, at
+    risk assets, a share of holders who redeem directly, empirical sizes and a
+    replayed schedule."""
+    cfg = draw(configs())
+    bs = list(cfg.buckets)
+    for b in bs:
+        b.reflexive = draw(st.floats(0.0, 2.0))
+        b.at_risk = draw(st.booleans())
+    cfg.buckets = bs
+    if draw(st.booleans()):
+        cfg.step_days = 1.0
+        cfg.horizon_days = float(max(1, round(cfg.horizon_days)))
+        cfg.redemption_window_days = float(round(cfg.redemption_window_days))
+        cfg.calendar = core.CalendarParams(
+            business_days=True, start_weekday=draw(st.integers(0, 6)),
+            holidays=draw(st.lists(st.integers(1, 40), max_size=5)))
+    kind = draw(st.sampled_from(["as drawn", "empirical", "schedule"]))
+    if kind == "empirical":
+        cfg.size = core.SizeDist(empirical=draw(st.lists(st.floats(1.0, 1e7), min_size=1,
+                                                          max_size=20)))
+    elif kind == "schedule":
+        days = int(np.ceil(cfg.horizon_days))
+        cfg.arrival_model = core.ArrivalModel.Schedule
+        cfg.arrivals = core.ArrivalParams(schedule_amounts=draw(
+            st.lists(st.floats(0.0, 2e8), min_size=days, max_size=days)))
+    sens = draw(st.floats(0.0, 3.0))
+    if cfg.arrival_model == core.ArrivalModel.Hawkes and cfg.arrivals.excitation > 0:
+        sens = max(0.0, min(sens, 0.99 * cfg.arrivals.decay / cfg.arrivals.excitation - 1))
+    if cfg.arrival_model != core.ArrivalModel.Schedule:
+        cfg.feedback = core.FeedbackParams(
+            coverage_sensitivity=sens, depletion=draw(st.floats(0.0, 1.0)),
+            driver=draw(st.sampled_from([core.FeedbackDriver.CoverageBook,
+                                         core.FeedbackDriver.PegDeviation,
+                                         core.FeedbackDriver.MarketPrice])),
+            lag_days=draw(st.floats(0.0, 3.0)))
+        cfg.holders = core.HolderParams(direct_share=draw(st.floats(0.05, 1.0)))
+    cfg.market = core.MarketParams(required_return_pa=draw(st.floats(0.0, 0.5)),
+                                   writedown=draw(st.floats(0.0, 1.0)),
+                                   fear_premium=draw(st.floats(0.0, 0.2)))
+    return cfg
+
+
+@settings(max_examples=150, deadline=None, derandomize=True,
+          suppress_health_check=list(HealthCheck))
+@given(cfg=wide_configs(), index=st.integers(min_value=0, max_value=20))
+def test_the_invariants_hold_on_every_branch(cfg, index):
+    """Conservation, no negative pots, coverage that never recovers once below par
+    without new money, payments within demand, demand within what direct holders
+    can ask, and the same answer from the traced and untraced runs."""
+    try:
+        core.validate(cfg)
+    except ValueError:
+        assume(False)
+    trace = core.run_path_traced(cfg, index)
+    opening = starting_assets(cfg)
+    scale = max(opening, 1.0)
+    for step in trace.steps:
+        assert step.cash >= -TOLERANCE
+        assert step.unsettled >= -TOLERANCE
+        assert step.face_remaining >= -TOLERANCE
+        total = (step.cash + step.unsettled + step.face_remaining + step.paid_cumulative
+                 + step.liquidation_cost_cumulative)
+        assert abs(total - opening) <= 1e-6 * scale
+    for a, b in zip(trace.steps, trace.steps[1:]):
+        if a.par_coverage <= 1 and a.liabilities > 1e-6:
+            assert b.par_coverage <= a.par_coverage + 1e-9
+    r = trace.result
+    slack = 1e-9 * cfg.circulation
+    assert r.total_paid <= r.total_demand + slack
+    if cfg.arrival_model != core.ArrivalModel.Schedule:
+        assert r.total_demand <= cfg.circulation * cfg.holders.direct_share + slack
+    again = core.run_path(cfg, index)
+    assert again.peak_overdue == r.peak_overdue and again.total_paid == r.total_paid

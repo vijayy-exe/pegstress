@@ -93,7 +93,10 @@ def reserve_from_dict(raw, where: str = "reserve") -> Reserve:
         if not isinstance(b, dict):
             raise ReserveError(f"{where}: asset {i + 1} is not a mapping")
         w = b.get("weight")
-        if not isinstance(w, (int, float)) or isinstance(w, bool) or w < 0:
+        if not isinstance(w, (int, float)) or isinstance(w, bool):
+            raise ReserveError(f"{where}: asset {i + 1} needs a weight written as a number, "
+                               f"found {w!r}")
+        if not math.isfinite(w) or w < 0:
             raise ReserveError(f"{where}: asset {i + 1} needs a weight of zero or more")
         total += w
     if abs(total - 1.0) > 1e-6:
@@ -127,10 +130,18 @@ def _log(lo, hi, u):
     return lo * (hi / lo) ** u
 
 
+def _count_factor(n: float, decay: float, horizon: float) -> float:
+    """Expected Hawkes arrivals over [0, horizon] per unit baseline, starting empty:
+    (T - n (1 - exp(-g T)) / g) / (1 - n) with g = decay (1 - n)."""
+    g = decay * (1.0 - n)
+    return (horizon - n * (1.0 - math.exp(-g * horizon)) / g) / (1.0 - n)
+
+
 def draw(base, u, scale: float):
     """The scenario at one point u in [0, 1]^8 of the uncertain inputs. A negative
-    entry means the central value. Clustering is varied at the same event rate, so
-    it changes how bursty the run is, not how big."""
+    entry means the central value. Clustering and its decay are varied at the same
+    expected number of requests over the horizon, counted exactly for a path that
+    starts empty, so they change how bursty the run is, not how big."""
     u = np.asarray(u, float)
     c = np.where(u < 0, CENTRAL_U, u)
     n = 0.95 * c[0]
@@ -146,7 +157,10 @@ def draw(base, u, scale: float):
     # other haircuts in a reserve file are that file's own stated assumptions.
     buckets = tuple(replace(b, haircut=min(0.95, b.haircut * hc) if b.asset_class == "mas_bill"
                             else b.haircut, impact_k=b.impact_k * im) for b in base.buckets)
-    return replace(base, baseline_intensity=rate * (1 - n), excitation=n * decay, decay=decay,
+    T = base.horizon_days
+    baseline = (rate * (1 - N_CENTRAL) * _count_factor(N_CENTRAL, DECAY, T)
+                / _count_factor(n, decay, T))
+    return replace(base, baseline_intensity=baseline, excitation=n * decay, decay=decay,
                    size_samples=sizes, buckets=buckets,
                    impact_half_life_days=5.0 * c[6],
                    start_weekday=int(min(6, math.floor(7 * c[7]))))
@@ -164,7 +178,16 @@ class Answer:
 
     def range(self):
         d = self.draws
-        return float(np.quantile(d, 0.05)), float(np.quantile(d, 0.5)), float(np.quantile(d, 0.95))
+        # Sorting puts inf (above the range) last; a quantile that lands on or
+        # between two infs is inf, never the nan that interpolation would give.
+        s = np.sort(d)
+        def q(p):
+            pos = p * (len(s) - 1)
+            lo, hi = int(np.floor(pos)), int(np.ceil(pos))
+            if np.isinf(s[hi]):
+                return float("inf")
+            return float(s[lo] + (s[hi] - s[lo]) * (pos - lo))
+        return q(0.05), q(0.5), q(0.95)
 
     def moves_most(self) -> str | None:
         """The input whose low to high swing moves the buffer most; None if none moves it."""
@@ -209,7 +232,7 @@ def answer(reserve: Reserve, target: float = 0.01, scale: float = 1.0, window: i
 
 
 def caveat(reserve: Reserve, ans: Answer) -> str:
-    slow = [b for b in reserve.buckets if b.get("lag_days", 0) >= ans.window]
+    slow = [b for b in reserve.buckets if b.get("lag_days", 0) > ans.window]
     if slow:
         names = ", ".join(str(b.get("name")) for b in slow)
         return (f"{names} cannot be turned into cash inside the {ans.window} day window, so "
