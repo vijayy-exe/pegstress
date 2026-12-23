@@ -1,0 +1,7 @@
+# An illustrative mix, not any issuer's. The default of scenarios/calibrated.yaml.
+name: "Illustrative: 20% deposits, 80% Treasury bills"
+source: "ASSUMPTION, illustrative"
+as_of: ""
+reserve:
+  - {name: deposits, class: bank_deposit, weight: 0.20, haircut: 0.0,    lag_days: 0, impact_k: 0.0}
+  - {name: bills,    class: mas_bill,     weight: 0.80, haircut: 0.0001, lag_days: 1, impact_k: 0.0016}

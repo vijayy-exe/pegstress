@@ -40,8 +40,8 @@ reserve:
   - {name: bills,    class: mas_bill,     weight: 0.80, haircut: 0.0001, lag_days: 1, impact_k: 0.0016}
 redemptions:
   model: hawkes
-  # baseline = 3.35 a day times (1 - 0.15) = 2.8475; excitation = 0.15 times 2.208 = 0.3312
-  baseline_intensity: 2.8475
+  # baseline = 104 events / 31 days times (1 - 0.15) = 2.851613; excitation = 0.15 times 2.208 = 0.3312
+  baseline_intensity: 2.851613
   excitation: 0.3312
   decay: 2.208
   size: {dist: empirical, file: data/usdc_mar2023_event_shares.txt}

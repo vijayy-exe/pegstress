@@ -1,0 +1,11 @@
+# BUSD reserve from the last examination public before February 2023. Not an
+# assessment of Paxos or of BUSD.
+name: "BUSD reserve, 30 Dec 2022"
+source: "Withum, examination of Paxos BUSD as of 30 Dec 2022, dated 25 Jan 2023, http://web.archive.org/web/20230213145428id_/https://paxos.com/wp-content/uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf"
+as_of: "2022-12-30"
+reserve:
+  # Treasury bills 3,888,435,500; reverse repo 12,576,600,064; cash 582,836,893.
+  - {name: bills, class: mas_bill, weight: 0.228089, haircut: 0.0001, lag_days: 1, impact_k: 0.0016}
+  # Overnight reverse repo returns cash the next business day: ASSUMPTION, no sale needed.
+  - {name: reverse_repo, class: cash, weight: 0.737723, haircut: 0.0, lag_days: 1, impact_k: 0.0}
+  - {name: cash, class: cash, weight: 0.034188, haircut: 0.0, lag_days: 0, impact_k: 0.0}

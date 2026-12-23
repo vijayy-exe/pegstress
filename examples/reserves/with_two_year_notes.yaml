@@ -1,0 +1,9 @@
+# An illustrative mix with longer bonds, not any issuer's. It shows what a buffer is
+# for: an asset that may have to be sold below face.
+name: "Illustrative: 20% deposits, 40% bills, 40% two year notes"
+source: "ASSUMPTION, illustrative. Note haircut 2%: ASSUMPTION, roughly the price fall of a two year note when its yield rises by one percentage point. Note impact: ASSUMPTION, three times the bill value."
+as_of: ""
+reserve:
+  - {name: deposits, class: bank_deposit, weight: 0.20, haircut: 0.0,    lag_days: 0, impact_k: 0.0}
+  - {name: bills,    class: mas_bill,     weight: 0.40, haircut: 0.0001, lag_days: 1, impact_k: 0.0016}
+  - {name: notes,    class: sgs,          weight: 0.40, haircut: 0.02,   lag_days: 1, impact_k: 0.0048}

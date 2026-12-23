@@ -59,6 +59,63 @@ def _add_fetch(subparsers) -> None:
     fetch.add_argument("--force", action="store_true", help="refetch even if cached")
 
 
+def _add_buffer(subparsers) -> None:
+    buf = subparsers.add_parser(
+        "buffer",
+        help="how much reserve above par keeps a serious missed deadline below a target chance",
+        description=(
+            "Reads a reserve file (see examples/reserves) and prints the buffer above par "
+            "that keeps the chance of a serious miss, more than 1%% of coins unpaid past "
+            "the deadline, at or below --target. The run is the March 2023 USDC pace from "
+            "scenarios/calibrated.yaml, times --scale."
+        ),
+    )
+    buf.add_argument("reserve", help="reserve file, for example examples/reserves/bills_and_deposits.yaml")
+    buf.add_argument("--target", type=float, default=0.01, help="chance to stay under (default 0.01)")
+    buf.add_argument("--scale", type=float, default=1.0,
+                     help="run size as a multiple of the March 2023 USDC pace (default 1)")
+    buf.add_argument("--window", type=int, default=5, help="deadline in business days (default 5)")
+    buf.add_argument("--draws", type=int, default=40, help="parameter draws for the range (default 40)")
+    buf.add_argument("--paths", type=int, default=4000, help="paths for each draw (default 4000)")
+    buf.add_argument("--threads", type=int, default=4)
+    buf.add_argument("--seed", type=int, default=0)
+
+
+def _print_buffer(args) -> int:
+    from pegstress import answer as A
+
+    reserve = A.load_reserve(args.reserve)
+    if args.draws < 1 or args.paths < 100:
+        raise A.ReserveError("--draws must be at least 1 and --paths at least 100")
+    ans = A.answer(reserve, target=args.target, scale=args.scale, window=args.window,
+                   draws=args.draws, paths=args.paths, threads=args.threads, seed=args.seed)
+    lo, mid, hi = ans.range()
+    c = ans.central
+    top = ans.moves_most()
+    print(f"Reserve: {reserve.name}")
+    print(f"Source:  {reserve.source}")
+    print(f"Run:     {args.scale:g} times the pace of USDC redemptions in March 2023, "
+          f"deadline {args.window} business days")
+    print()
+    print(f"Buffer above par for a serious miss chance of {args.target:.2%} or less: "
+          f"{A.fmt(c.buffer if not c.above_range else float('inf'))}")
+    if not c.above_range and c.sim_low == c.sim_low:
+        print(f"  simulation error alone: {A.fmt(c.sim_low)} to {A.fmt(c.sim_high)}")
+    print(f"  when the uncertain inputs vary over their ranges: {A.fmt(lo)} to {A.fmt(hi)} "
+          f"(5th to 95th percentile of {len(ans.draws)} draws)")
+    if top is None:
+        print("  assumption that moves it most: none in the ranges tried")
+    else:
+        a, b = ans.swing[top]
+        print(f"  assumption that moves it most: {top} ({A.WORDS[top]}), "
+              f"{A.fmt(a)} to {A.fmt(b)} from low to high")
+    print()
+    print(f"Main caveat: {A.caveat(reserve, ans)}")
+    print("A model output under stated assumptions, not an assessment of any issuer and not "
+          "advice. Not endorsed by MAS or any regulator.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pegstress",
@@ -74,6 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_summary(subparsers)
     _add_sweep(subparsers)
     _add_fetch(subparsers)
+    _add_buffer(subparsers)
     return parser
 
 
@@ -105,6 +163,7 @@ def _parse_values(text: str) -> list:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from pegstress.answer import ReserveError
     from pegstress.config import ConfigError
 
     args = build_parser().parse_args(argv)
@@ -118,6 +177,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Cache: {Path(args.cache) / data.CACHE_NAME}")
             print(payload["attribution"])
             return 0
+
+        if args.command == "buffer":
+            return _print_buffer(args)
 
         scenario = _load(args.scenario, getattr(args, "paths", None))
 
@@ -174,6 +236,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Wrote {path}")
             return 0
 
+    except ReserveError as exc:
+        print(f"Reserve error. {exc}", file=sys.stderr)
+        return 2
     except ConfigError as exc:
         print(f"Scenario error. {exc}", file=sys.stderr)
         return 2

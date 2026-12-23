@@ -1,0 +1,227 @@
+"""The answer to the question this project asks, for one reserve.
+
+For a given reserve, how much buffer above par keeps a serious missed deadline (more
+than 1% of all coins unpaid past it) below a target chance, and how sure is that?
+
+A reserve file gives only the mix of assets and where it came from. Everything else,
+the run and the selling costs, comes from scenarios/calibrated.yaml. Uncertain
+inputs are drawn from the ranges listed there and in docs/selling_costs.md, each
+mapped from a uniform number in [0, 1] so random draws and the sensitivity design
+use one mapping.
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+from dataclasses import dataclass, replace
+from pathlib import Path
+from statistics import NormalDist
+
+import numpy as np
+import yaml
+
+from pegstress import buffer as B
+from pegstress.config import ConfigError, parse_scenario
+
+ROOT = Path(__file__).resolve().parents[1]
+CALIBRATED = ROOT / "scenarios" / "calibrated.yaml"
+
+# Fitted March 2023 values, from docs/calibration_v2.json (hourly, stress).
+EVENTS, DAYS = 104, 31
+RATE = EVENTS / DAYS          # hourly burn events a day
+DECAY = 2.208                 # a day
+N_CENTRAL = 0.15
+
+# (name, plain words, low, high, how to map); see docs/selling_costs.md
+INPUTS = [
+    ("clustering", "how much one redemption sets off others", 0.0, 0.95, "linear"),
+    ("pace", "how fast requests arrive", None, None, "normal"),
+    ("decay", "how long a burst lasts", 0.5, 2.0, "log"),
+    ("sizes", "which observed request sizes", 0.0, 1.0, "seed"),
+    ("haircut", "loss on selling an asset", 0.1, 10.0, "log"),
+    ("impact", "extra loss from selling a lot at once", 0.19, 10.0, "log"),
+    ("impact memory", "how long a sale depresses prices", 0.0, 5.0, "linear"),
+    ("start day", "which weekday the run starts", 0.0, 1.0, "weekday"),
+]
+NAMES = [i[0] for i in INPUTS]
+WORDS = {i[0]: i[1] for i in INPUTS}
+CENTRAL_U = np.array([N_CENTRAL / 0.95, 0.5, 0.5, -1.0, 0.5, 0.5, 0.2, 0.0])
+
+
+class ReserveError(ValueError):
+    pass
+
+
+@dataclass
+class Reserve:
+    name: str
+    source: str
+    as_of: str
+    buckets: list[dict]
+
+
+def load_reserve(path: str | Path) -> Reserve:
+    p = Path(path)
+    if not p.exists():
+        raise ReserveError(f"{p}: no such file")
+    try:
+        raw = yaml.safe_load(p.read_text())
+    except yaml.YAMLError as e:
+        raise ReserveError(f"{p}: not valid YAML ({e})") from None
+    return reserve_from_dict(raw, str(p))
+
+
+def reserve_from_dict(raw, where: str = "reserve") -> Reserve:
+    if not isinstance(raw, dict):
+        raise ReserveError(f"{where}: expected a mapping with name, source and reserve")
+    for key in ("name", "source", "reserve"):
+        if key not in raw:
+            raise ReserveError(f"{where}: missing '{key}'")
+    extra = set(raw) - {"name", "source", "as_of", "reserve"}
+    if extra:
+        raise ReserveError(f"{where}: unknown keys {sorted(extra)}")
+    buckets = raw["reserve"]
+    if not isinstance(buckets, list) or not buckets:
+        raise ReserveError(f"{where}: 'reserve' must be a list of assets")
+    total = 0.0
+    for i, b in enumerate(buckets):
+        if not isinstance(b, dict):
+            raise ReserveError(f"{where}: asset {i + 1} is not a mapping")
+        w = b.get("weight")
+        if not isinstance(w, (int, float)) or isinstance(w, bool) or w < 0:
+            raise ReserveError(f"{where}: asset {i + 1} needs a weight of zero or more")
+        total += w
+    if abs(total - 1.0) > 1e-6:
+        raise ReserveError(f"{where}: weights add to {total:.6f}, they must add to 1")
+    return Reserve(name=str(raw["name"]), source=str(raw["source"]),
+                   as_of=str(raw.get("as_of", "")), buckets=copy.deepcopy(buckets))
+
+
+def scenario_for(reserve: Reserve, scale: float = 1.0, window: int = 5, paths: int = 20_000):
+    """The calibrated scenario with this reserve, a run `scale` times the March 2023
+    pace, and a window of `window` business days. Pass the same scale to draw(),
+    which rebuilds the arrival rate from the fitted values."""
+    if not scale > 0:
+        raise ReserveError("the run scale must be above zero")
+    if int(window) != window or window < 0:
+        raise ReserveError("the window must be a whole number of business days")
+    raw = yaml.safe_load(CALIBRATED.read_text())
+    raw["reserve"] = reserve.buckets
+    raw["regulatory"]["redemption_window_days"] = int(window)
+    raw["simulation"]["paths"] = paths
+    raw["redemptions"]["baseline_intensity"] *= scale
+    raw["redemptions"]["excitation"] *= scale
+    try:
+        return parse_scenario(raw, source=CALIBRATED)
+    except ConfigError as e:
+        raise ReserveError(f"{reserve.name}: {e}") from None
+
+
+def _log(lo, hi, u):
+    return lo * (hi / lo) ** u
+
+
+def draw(base, u, scale: float):
+    """The scenario at one point u in [0, 1]^8 of the uncertain inputs. A negative
+    entry means the central value. Clustering is varied at the same event rate, so
+    it changes how bursty the run is, not how big."""
+    u = np.asarray(u, float)
+    c = np.where(u < 0, CENTRAL_U, u)
+    n = 0.95 * c[0]
+    z = NormalDist().inv_cdf(min(max(c[1], 1e-9), 1 - 1e-9))
+    rate = RATE * max(0.05, 1 + z / math.sqrt(EVENTS)) * scale
+    decay = DECAY * _log(0.5, 2.0, c[2])
+    sizes = base.size_samples
+    if u[3] >= 0:
+        rng = np.random.default_rng(int(u[3] * 2**31))
+        sizes = tuple(rng.choice(np.array(base.size_samples), len(base.size_samples)))
+    hc, im = _log(0.1, 10.0, c[4]), _log(0.19, 10.0, c[5])
+    # The haircut range is the bill selling cost range, so it scales bills only;
+    # other haircuts in a reserve file are that file's own stated assumptions.
+    buckets = tuple(replace(b, haircut=min(0.95, b.haircut * hc) if b.asset_class == "mas_bill"
+                            else b.haircut, impact_k=b.impact_k * im) for b in base.buckets)
+    return replace(base, baseline_intensity=rate * (1 - n), excitation=n * decay, decay=decay,
+                   size_samples=sizes, buckets=buckets,
+                   impact_half_life_days=5.0 * c[6],
+                   start_weekday=int(min(6, math.floor(7 * c[7]))))
+
+
+@dataclass
+class Answer:
+    reserve: str
+    scale: float
+    window: int
+    target: float
+    central: B.BufferResult
+    draws: np.ndarray          # buffer for each parameter draw; inf above the range
+    swing: dict                # input name -> (buffer at low, buffer at high)
+
+    def range(self):
+        d = self.draws
+        return float(np.quantile(d, 0.05)), float(np.quantile(d, 0.5)), float(np.quantile(d, 0.95))
+
+    def moves_most(self) -> str | None:
+        """The input whose low to high swing moves the buffer most; None if none moves it."""
+        size = {k: abs(_cap(v[1]) - _cap(v[0])) for k, v in self.swing.items()}
+        top = max(size, key=size.get)
+        return top if size[top] > 1e-6 else None
+
+
+def _cap(x):
+    return 0.5 if not np.isfinite(x) else x
+
+
+def _buffer(s, target, paths, threads, bootstrap=0, seed=0):
+    r = B.find_buffer(s, target=target, paths=paths, threads=threads, bootstrap=bootstrap,
+                      seed=seed)
+    return r, (math.inf if r.above_range else r.buffer)
+
+
+def answer(reserve: Reserve, target: float = 0.01, scale: float = 1.0, window: int = 5,
+           draws: int = 40, paths: int = 4000, central_paths: int = 20_000, threads: int = 4,
+           seed: int = 0) -> Answer:
+    if not 0 < target < 1:
+        raise ReserveError("the target must be a chance between 0 and 1, such as 0.01")
+    base = scenario_for(reserve, scale, window)
+    central, _ = _buffer(draw(base, -np.ones(8), scale), target, central_paths, threads,
+                         bootstrap=200, seed=seed)
+    rng = np.random.default_rng(seed)
+    vals = np.array([_buffer(draw(base, rng.random(8), scale), target, paths, threads)[1]
+                     for _ in range(draws)])
+    swing = {}
+    for i, name in enumerate(NAMES):
+        # The 5th and 95th percentile of each range, one input at a time.
+        lo_u, hi_u = 0.05, 0.95
+        u = -np.ones(8)
+        u[i] = lo_u
+        lo = _buffer(draw(base, u, scale), target, paths, threads)[1]
+        u[i] = hi_u
+        hi = _buffer(draw(base, u, scale), target, paths, threads)[1]
+        swing[name] = (lo, hi)
+    return Answer(reserve=reserve.name, scale=scale, window=window, target=target,
+                  central=central, draws=vals, swing=swing)
+
+
+def caveat(reserve: Reserve, ans: Answer) -> str:
+    slow = [b for b in reserve.buckets if b.get("lag_days", 0) >= ans.window]
+    if slow:
+        names = ", ".join(str(b.get("name")) for b in slow)
+        return (f"{names} cannot be turned into cash inside the {ans.window} day window, so "
+                f"the answer rests on the rest of the reserve.")
+    top = ans.moves_most()
+    if top is None:
+        return ("Nothing in the ranges tried moves the buffer: a serious miss needs a loss of over "
+                "1% of the float or assets locked past the deadline, and this reserve has neither "
+                "under these assumptions.")
+    if top in ("impact", "haircut", "impact memory"):
+        return ("The cost of selling in a hurry is the least supported input; no public source "
+                "fixes it.")
+    return ("The run is March 2023 USDC pace times the scale you chose. Real runs can be "
+            "bigger, and clustering at the scale of days could not be measured.")
+
+
+def fmt(x: float) -> str:
+    if not np.isfinite(x):
+        return "more than 50%"
+    return f"{100 * x:.2f}%"

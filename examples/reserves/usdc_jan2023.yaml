@@ -1,0 +1,14 @@
+# USDC reserve from the last report public before March 2023. Not an assessment of
+# Circle or of USDC: the model's output for this mix under the stated assumptions.
+name: "USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen"
+source: "Circle, USDC reserve report for January 2023, examined by Deloitte & Touche LLP, dated 2 Mar 2023, https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/USDCAttestationReports/2023%20USDC_Circle%20Examination%20Report%20January%202023.pdf ; 3.3 billion at SVB per Circle, 12 Mar 2023, https://www.circle.com/pressroom/3-3-billion-of-usdc-reserve-risk-removed-dollar-de-peg-closes"
+as_of: "2023-01-31"
+reserve:
+  # Circle Reserve Fund 33,662,183,796; bank cash 8,673,550,278 of which 3.3 billion at SVB.
+  # Weights are shares of total reserves, 42,335,734,074.
+  - {name: reserve_fund, class: mas_bill, weight: 0.795125, haircut: 0.0001, lag_days: 1, impact_k: 0.0016}
+  - {name: bank_cash, class: bank_deposit, weight: 0.126927, haircut: 0.0, lag_days: 0, impact_k: 0.0}
+  # Frozen: unavailable for the whole run, so a 99% haircut and 60 days to settle. Harsher
+  # than what happened (released 13 Mar). A zero cost frozen asset would be sold first by
+  # the cheapest first rule, which does not look at deadlines; see docs/model.md.
+  - {name: svb_deposit, class: bank_deposit, weight: 0.077948, haircut: 0.99, lag_days: 60, impact_k: 0.0}
