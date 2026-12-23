@@ -7,11 +7,16 @@ between them is not enough on its own.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
 from pegstress import _core as core
 from pegstress import reference as ref
+from pegstress.config import load_scenario
+
+SCENARIOS = Path(__file__).resolve().parents[1] / "scenarios"
 
 MON, FRI, SAT = 0, 4, 5
 
@@ -51,6 +56,16 @@ def test_overdue_measures_the_size_of_the_miss():
     result = core.run_path(cfg, 0)
     assert result.breached
     assert result.peak_overdue == pytest.approx(10.0)
+
+
+def test_rounding_dust_is_not_a_missed_deadline():
+    """About one miss in a hundred on the severe scenario was once a millionth of a
+    dollar that floating point had left on a paid request."""
+    scenario = load_scenario(SCENARIOS / "severe.yaml")
+    arrays = core.run_paths_arrays(scenario.to_core(paths=20_000))
+    misses = arrays["peak_overdue"][arrays["breached"]]
+    assert len(misses) > 1000
+    assert misses.min() > 1.0
 
 
 def test_nothing_is_paid_on_a_weekend():

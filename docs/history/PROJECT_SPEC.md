@@ -204,7 +204,6 @@ pegstress/
   docs/
   tests/                Python tests
   README.md
-  CLAUDE.md
 ```
 
 `reference.py` is not optional. It is a deliberately simple numpy

@@ -9,7 +9,6 @@ in the direction it claims to.
 
 from __future__ import annotations
 
-import math
 from dataclasses import replace
 
 import numpy as np
@@ -18,7 +17,6 @@ import pytest
 from pegstress import _core as core
 from pegstress import reference as ref
 from pegstress.config import ConfigError, load_scenario, parse_scenario
-from pegstress.metrics import breach_probability
 
 
 @pytest.fixture(scope="module")

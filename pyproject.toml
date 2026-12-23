@@ -1,16 +1,31 @@
 [build-system]
-requires = ["scikit-build-core>=0.9", "pybind11>=2.12"]
+requires = ["scikit-build-core>=0.11", "pybind11>=2.12"]
 build-backend = "scikit_build_core.build"
 
 [project]
 name = "pegstress"
-version = "0.0.1"
-description = "Stablecoin reserve and redemption run simulator (unofficial, models a consultation draft)"
+version = "0.1.0"
+description = "Simulates whether a stablecoin issuer can redeem in time during a run"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+authors = [{name = "Vijay Babu Sreeraamulu"}]
+keywords = ["stablecoin", "monte carlo", "hawkes process", "liquidity risk", "stress testing"]
+classifiers = [
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business :: Financial",
+  "Topic :: Scientific/Engineering :: Mathematics",
+]
 requires-python = ">=3.11"
 dependencies = ["numpy", "pyyaml", "matplotlib"]
 
 [project.optional-dependencies]
 dev = ["pytest", "hypothesis"]
+
+[project.urls]
+Repository = "https://github.com/vijayy-exe/pegstress"
+Explorer = "https://vijayy-exe.github.io/pegstress/"
 
 [project.scripts]
 pegstress = "pegstress.cli:main"

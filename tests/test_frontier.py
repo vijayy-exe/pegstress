@@ -190,9 +190,16 @@ def test_critical_cash_share_is_the_smallest_clearing_share(severe):
 
 
 def test_an_unreachable_bar_is_reported_rather_than_guessed(severe):
-    found = F.critical_cash_share(severe, max_breach_probability=1e-9)
+    short = replace(severe, min_reserve_ratio=0.9)  # not enough even as cash
+    found = F.critical_cash_share(short, max_breach_probability=1e-9)
     assert found.share is None
     assert not found.bracketed
+
+
+def test_an_all_cash_reserve_at_par_never_misses(severe):
+    found = F.critical_cash_share(severe, max_breach_probability=1e-9)
+    assert found.share is not None
+    assert found.share > 0.99
 
 
 def test_critical_reserve_ratio_rejects_an_upper_bound_at_par(base):

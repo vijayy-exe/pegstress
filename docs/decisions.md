@@ -7,7 +7,7 @@ Older entries are kept as written. They mention files since removed or moved to
 
 ## 22 Dec 2026: an audit of this repository's own claims
 
-Seven things written here were wrong.
+Eight things here were wrong.
 
 1. **Assets were sold twice.** Proceeds on their way were not counted, so the same
    demand triggered a new sale each day until the first one settled. The core and
@@ -29,6 +29,12 @@ Seven things written here were wrong.
    changes its size a great deal. Only the chance was being counted.
 7. **The USDC depeg was not reproduced.** The level was matched by tuning a premium
    and the timing was off by more than a week.
+
+8. **Rounding was counted as a missed deadline.** About one miss in a hundred on the
+   severe scenario was a millionth of a dollar left on a paid request. It surfaced
+   when the core and the browser engine disagreed on the date of one miss on a
+   different processor. A miss now has to exceed one part in a billion of the float.
+   The sensitivity ranking had a similar flaw in how it broke ties, also fixed.
 
 Chosen: one script, `bench/study.py`, runs every experiment and asserts each claim
 it prints. A third implementation, in the browser, is compared with the core path

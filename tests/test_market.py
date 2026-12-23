@@ -17,7 +17,6 @@ import yaml
 from pegstress import _core as core
 from pegstress import reference as ref
 from pegstress.config import ConfigError, load_scenario, parse_scenario
-from pegstress.scenarios import run_scenario
 
 
 @pytest.fixture(scope="module")

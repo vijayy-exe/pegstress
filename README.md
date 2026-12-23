@@ -1,11 +1,18 @@
 # pegstress
 
+[![ci](https://github.com/vijayy-exe/pegstress/actions/workflows/ci.yml/badge.svg)](https://github.com/vijayy-exe/pegstress/actions/workflows/ci.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 Can a stablecoin issuer pay everyone back in time when holders run? pegstress
 simulates it: redemptions arrive in bursts, the reserve is sold at a cost, sales
 take days to settle, and the regulator's clock is ticking.
 
-A C++17 Monte Carlo core, a Python package around it, and a live explorer that runs
-in the browser. Open `explorer/index.html`; it needs no server and no install.
+**[Try it in your browser](https://vijayy-exe.github.io/pegstress/)**. Nothing to
+install.
+
+[![The explorer: many simulated runs, with the ones that missed the deadline in red](docs/explorer.png)](https://vijayy-exe.github.io/pegstress/)
+
+Underneath is a C++17 Monte Carlo core with a Python package around it.
 
 ## What it finds
 
@@ -15,7 +22,7 @@ in the browser. Open `explorer/index.html`; it needs no server and no install.
 | Same expected redemptions (75% of all coins), clustered instead of independent | a serious miss goes from 2.8% to 17.1% |
 | The same run on a fixed daily schedule | never misses, so a schedule hides the risk |
 | Assets settle in 4 business days, then in 5, with a 5 day window | a serious miss goes from 9% to 100% |
-| Cash raised from 0% to 80% of the reserve | the chance of any miss barely moves, 9.5% to 7.8%, but its size falls from 4.1% to 1.5% of all coins |
+| Cash raised from 0% to 80% of the reserve | the chance of any miss barely moves, 9.4% to 7.8%, but its size falls from 4.2% to 1.5% of all coins |
 | Reserve raised from 100% to 105% of par | a serious miss goes from 8.8% to 0.4% |
 | USDC on 11 March 2023, average price 0.935 | the market was pricing a loss of about 87% on the Silicon Valley Bank deposit |
 <!-- /study -->
@@ -39,7 +46,7 @@ publishes. The findings describe how the mechanism behaves, not any real issuer.
   depend on the number of threads.
 - **Address and undefined behaviour sanitizers** pass on the C++ tests.
 - **A record of what was wrong.** [docs/decisions.md](docs/decisions.md) opens with
-  seven mistakes this project made and how each was fixed.
+  eight mistakes this project made and how each was fixed.
 
 Speed, with hardware and method, is in [docs/benchmarks.md](docs/benchmarks.md).
 
@@ -48,6 +55,7 @@ Speed, with hardware and method, is in [docs/benchmarks.md](docs/benchmarks.md).
 Needs a C++17 compiler, CMake 3.20 or later and Python 3.11 or later.
 
 ```
+git clone https://github.com/vijayy-exe/pegstress && cd pegstress
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 pegstress run scenarios/severe.yaml     # writes a report listing every parameter
@@ -109,6 +117,8 @@ endorsed or certified it. MAS consulted on stablecoin law from 1 September to
 16 October 2026 (P015-2026); no enactment date had been found as of 20 December 2026.
 Only summaries of that paper were read, not the paper itself.
 
-Contains information from Current Banks Interest Rates (End Of Period), Monthly from
-data.gov.sg, published by the Singapore Department of Statistics, made available under
-the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence) version 1.0.
+## Licence
+
+[MIT](LICENSE). Data from other projects is listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). To change the code, see
+[CONTRIBUTING.md](CONTRIBUTING.md).

@@ -166,6 +166,10 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
                         static_cast<int>(std::ceil(cfg.horizon_days - kEps)), window_days))
                   : cfg.horizon_days + cfg.redemption_window_days;
   std::vector<double> settles_at(cfg.buckets.size());
+  // One part in a billion of the float, a dollar on a billion. Paying a queue in
+  // floating point can leave a millionth of a dollar on a request, and that is
+  // rounding and not a missed deadline.
+  const double dust = 1e-9 * cfg.circulation;
   const auto step_count = static_cast<std::size_t>(std::ceil(run_to / cfg.step_days - kEps));
   double admitted = 0.0;  // cumulative demand admitted, capped at circulation
   // Pressure read at each step, so a lagged reaction can look back. Only as
@@ -333,14 +337,16 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
     // arrived. The first one to pass that deadline unpaid is the breach.
     // Deadlines are in order, so everything overdue sits at the front.
     double overdue = 0.0;
+    double missed_deadline = 0.0;
     for (const Request& r : queue) {
       if (now < r.deadline - kEps) break;
+      if (overdue <= dust) missed_deadline = r.deadline;
       overdue += r.outstanding;
     }
-    if (overdue > 0.0) {
+    if (overdue > dust) {
       if (!result.breached) {
         result.breached = true;
-        result.time_to_first_breach = queue.front().deadline;
+        result.time_to_first_breach = missed_deadline;
       }
       result.peak_overdue = std::max(result.peak_overdue, overdue);
     }

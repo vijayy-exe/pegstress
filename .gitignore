@@ -8,3 +8,5 @@ data/cache/
 reports/
 .DS_Store
 *.so
+.hypothesis/
+.ruff_cache/

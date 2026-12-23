@@ -9,8 +9,7 @@ M700071 as the table it was adapted from.
 
 Attribution is required by the licence and is written into the cache file, so
 that anything printing these numbers can print where they came from. Nothing
-here implies that MAS endorses this tool; the licence forbids that and so does
-CLAUDE.md.
+here implies that MAS endorses this tool; the licence forbids that.
 
 A note for anyone extending this: the API returns 403 to a request with no User
 Agent header. The novelty research behind docs/history/PREBUILD_CHECKS.md recorded 403s on

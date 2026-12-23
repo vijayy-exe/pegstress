@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stablecoin run explorer</title>
-<meta name="claude:search" content="An interactive simulator of a stablecoin redemption run. Sliders set the size of the run, how clustered requests are, the cash share, the buffer above par and settlement time. It draws many simulated runs, marks those that miss the redemption deadline, and shows any one of them day by day. White and cobalt, like an engineering datasheet.">
+<meta name="description" content="Simulate a stablecoin redemption run in the browser and see which runs miss the deadline to pay.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#10131c,#eef1fa);--soft:light-dark(#555c6e,#a5adc2);--zone:light-dark(#eef2ff,#141a2e);--rule:light-dark(#cdd5ee,#2c3554);--run:light-dark(#8f9ab8,#5d6a8f);--main:light-dark(#1240e0,#7d9bff);--miss:light-dark(#d1242f,#ff6b66);--head:light-dark(#1240e0,#1a2f8f)}
@@ -66,7 +66,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <style>#about{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}#about p{margin-top:6px}a{color:var(--main)}</style>
 <section class="band" id="about">
 <div><h2>What it does</h2><p>Requests arrive at random and each one can set off others. Cash pays first, oldest request first. The rest is sold cheapest first, loses a little to price impact, and settles some business days later. Weekends do not count.</p></div>
-<div><h2>What to trust</h2><p>The mechanics, not the levels. Reserve mix, price impact and request sizes are assumptions, not any issuer's figures. This page runs the same random draws as the project's C++ core, and a test checks that the two agree run by run.</p></div>
+<div><h2>What to trust</h2><p>The mechanics, not the levels. Reserve mix, price impact and request sizes are assumptions, not any issuer's figures. This page runs the same random draws as the project's C++ core, and a test checks that the two agree run by run. <a href="https://github.com/vijayy-exe/pegstress">Code and findings</a>.</p></div>
 <div><h2>What it is not</h2><p>Unofficial. Not a compliance tool, not advice, and not endorsed by MAS or anyone else. The five business day default follows the <a href="https://www.mas.gov.sg/news/media-releases/2023/mas-finalises-stablecoin-regulatory-framework">MAS framework of August 2023</a>.</p></div>
 </section>
 
@@ -136,7 +136,7 @@ const pegstress = (() => {
   }
   function run(c, path, trace) {
     const arr = arrivals(c, rng(c.seed, path)), left = c.buckets.map(b => b.notional);
-    const end = after(c, Math.ceil(c.horizon - EPS), c.window), days = [];
+    const end = after(c, Math.ceil(c.horizon - EPS), c.window), days = [], dust = 1e-9 * c.circulation;
     let cash = 0, pending = [], queue = [], admitted = 0, paid = 0, next = 0, peak = 0, first = -1, missed = false, cost = 0;
     for (let day = 1; day <= end; day++) {
       pending = pending.filter(p => p[1] <= day + EPS ? (cash += p[0], false) : true);
@@ -168,8 +168,8 @@ const pegstress = (() => {
           while (pay > EPS && queue.length) { const q = queue[0], k = Math.min(pay, q[1]); q[1] -= k; pay -= k; if (q[1] <= EPS) queue.shift(); }
         }
       }
-      let over = 0; for (const q of queue) { if (day < q[0] - EPS) break; over += q[1]; }
-      if (over > 0) { if (!missed) { missed = true; first = queue[0][0]; } peak = Math.max(peak, over); }
+      let over = 0, late = 0; for (const q of queue) { if (day < q[0] - EPS) break; if (over <= dust) late = q[0]; over += q[1]; }
+      if (over > dust) { if (!missed) { missed = true; first = late; } peak = Math.max(peak, over); }
       if (trace) days.push({ day, open: isOpen, asked: admitted, paid, cash, over });
     }
     return { missed, first, peak, asked: admitted, paid, cost, count: arr.length, days };
@@ -254,9 +254,7 @@ const seek = want => { for (let k = 1; k <= 120; k++) { const i = (pick + k) % 1
 $("bad").addEventListener("click", () => seek(true)); $("ok").addEventListener("click", () => seek(false));
 $("controls").addEventListener("input", e => { s[e.target.id.slice(2)] = +e.target.value; update(500); });
 $("presets").addEventListener("click", e => { const i = e.target.dataset.i; if (i) { s = { ...DEF, ...P[i][1] }; update(4000); } });
-const start = d => { if (d && d.s) s = { ...DEF, ...d.s }; update(4000); pick = Math.max(0, runs.findIndex(bad)); fan(); one(); };
-const hot = window.claude?.hot; hot?.snapshot?.(() => ({ s }));
-hot?.ready ? hot.ready(start) : start(hot?.data);
+update(4000); pick = Math.max(0, runs.findIndex(bad)); fan(); one();
 let w = innerWidth; addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; fan(); one(); } });
 }
 </script></body></html>

@@ -52,8 +52,8 @@ window:
 | 0 | 9.31% | 8.82% |
 | 1 | 9.31% | 8.82% |
 | 2 | 9.31% | 8.82% |
-| 3 | 9.47% | 8.82% |
-| 4 | 9.67% | 8.82% |
+| 3 | 9.31% | 8.82% |
+| 4 | 9.31% | 8.82% |
 | 5 | 100.00% | 99.93% |
 | 6 | 100.00% | 100.00% |
 
@@ -67,24 +67,24 @@ none.
 
 | cash share | any miss | miss over 1% of float | size of a miss, share of float |
 | --- | --- | --- | --- |
-| 0% | 9.51% | 8.89% | 4.12% |
-| 20% | 9.18% | 8.56% | 3.67% |
-| 40% | 8.76% | 8.21% | 3.12% |
-| 60% | 8.29% | 7.83% | 2.43% |
+| 0% | 9.38% | 8.89% | 4.18% |
+| 20% | 9.10% | 8.56% | 3.70% |
+| 40% | 8.74% | 8.21% | 3.12% |
+| 60% | 8.28% | 7.83% | 2.43% |
 | 80% | 7.77% | 7.33% | 1.46% |
 | 95% | 7.29% | 0.00% | 0.43% |
 
 | reserve above par | any miss | miss over 1% of float | size of a miss, share of float |
 | --- | --- | --- | --- |
-| 0% | 9.43% | 8.82% | 4.02% |
-| 1% | 8.91% | 8.27% | 3.26% |
-| 2% | 8.41% | 7.82% | 2.48% |
-| 3% | 7.98% | 7.06% | 1.64% |
-| 4% | 7.23% | 1.93% | 0.79% |
-| 5% | 2.21% | 0.36% | 0.54% |
+| 0% | 9.31% | 8.82% | 4.06% |
+| 1% | 8.82% | 8.27% | 3.30% |
+| 2% | 8.28% | 7.82% | 2.52% |
+| 3% | 7.82% | 7.06% | 1.67% |
+| 4% | 7.13% | 1.93% | 0.80% |
+| 5% | 2.08% | 0.36% | 0.57% |
 
 Moving from no cash to 80% cash barely changes how often a deadline is missed, and
-cuts the size of a miss from 4.1% of the float to
+cuts the size of a miss from 4.2% of the float to
 1.5%. A reserve at exactly par has nothing to absorb the cost
 of selling, so when everyone asks, something goes unpaid. Five percent above par
 takes a material miss from 8.8% to
@@ -101,11 +101,11 @@ against each. One is a perfect ordering, zero is none.
 
 | assumption | rank correlation |
 | --- | --- |
-| price impact | +0.53 |
+| price impact | +0.55 |
 | size of the run | +0.39 |
-| spread of request sizes | +0.33 |
+| spread of request sizes | +0.34 |
 | reserve above par | -0.23 |
-| clustering | +0.22 |
+| clustering | +0.23 |
 | cash share | -0.10 |
 | settlement days | -0.02 |
 
@@ -113,7 +113,7 @@ Price impact comes first, and it is the input with the weakest support: nobody
 publishes what an issuer pays to sell in a hurry. Next is how much is asked for,
 then how unequal the requests are, which is the few large holders question.
 
-Clustering ranks fifth, which tempers finding one. Its effect is large but
+Clustering comes after those three, which tempers finding one. Its effect is large but
 concentrated at high branching ratios, so across the whole range it orders outcomes
 less than those three do. Settlement was varied from zero to four days, inside the
 window, and does nothing there, as finding two says.

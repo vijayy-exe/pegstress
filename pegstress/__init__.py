@@ -1,2 +1,2 @@
-"""pegstress: unofficial simulator modelling a MAS consultation draft. Not endorsed by MAS."""
-__version__ = "0.0.1"
+"""pegstress: an unofficial stablecoin run simulator. Not endorsed by MAS."""
+__version__ = "0.1.0"

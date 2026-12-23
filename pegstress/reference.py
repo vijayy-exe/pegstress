@@ -554,10 +554,18 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
         unmet = sum(item[1] for item in queue)
         peak_unmet = max(peak_unmet, unmet)
 
-        overdue = sum(left for deadline, left in queue if now >= deadline - EPS)
-        if overdue > 0.0:
+        # A millionth of a dollar left by rounding is not a missed deadline.
+        dust = 1e-9 * cfg.circulation
+        overdue, missed_deadline = 0.0, -1.0
+        for deadline, amount in queue:
+            if now < deadline - EPS:
+                break
+            if overdue <= dust:
+                missed_deadline = deadline
+            overdue += amount
+        if overdue > dust:
             if not breached:
-                breached, breach_time = True, queue[0][0]
+                breached, breach_time = True, missed_deadline
             peak_overdue = max(peak_overdue, overdue)
 
     liabilities = cfg.circulation - total_paid

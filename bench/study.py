@@ -63,7 +63,10 @@ def with_clustering(scenario, ratio, demand):
 
 
 def ranks(x):
-    return np.argsort(np.argsort(x)).astype(float)
+    """Ranks with ties sharing their average. Many draws never miss, and breaking
+    those ties by sort order gave a different answer on a different processor."""
+    _, where, count = np.unique(x, return_inverse=True, return_counts=True)
+    return (np.cumsum(count) - (count - 1) / 2.0)[where]
 
 
 def sensitivity(base, draws=600, paths=3000):
@@ -249,7 +252,7 @@ Price impact comes first, and it is the input with the weakest support: nobody
 publishes what an issuer pays to sell in a hurry. Next is how much is asked for,
 then how unequal the requests are, which is the few large holders question.
 
-Clustering ranks fifth, which tempers finding one. Its effect is large but
+Clustering comes after those three, which tempers finding one. Its effect is large but
 concentrated at high branching ratios, so across the whole range it orders outcomes
 less than those three do. Settlement was varied from zero to four days, inside the
 window, and does nothing there, as finding two says.
