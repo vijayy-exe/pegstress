@@ -3,18 +3,117 @@
 [![ci](https://github.com/vijayy-exe/pegstress/actions/workflows/ci.yml/badge.svg)](https://github.com/vijayy-exe/pegstress/actions/workflows/ci.yml)
 [![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-Can a stablecoin issuer pay everyone back in time when holders run? pegstress
-simulates it: redemptions arrive in bursts, the reserve is sold at a cost, sales
-take days to settle, and the regulator's clock is ticking.
+**The question.** For a given reserve, how much buffer above par keeps a serious
+missed deadline below 1% likely? A serious miss is more than 1% of all coins still
+unpaid when the time to pay runs out.
 
-**[Try it in your browser](https://vijayy-exe.github.io/pegstress/)**. Nothing to
-install.
+<!-- answer -->
+**For reserves of cash, overnight repo and short bills: no buffer**, at up to three times the pace of USDC redemptions in March 2023. Across the uncertain inputs the 95th percentile stays below 0.50%. **With 7.8% of the reserve frozen at a failed bank: none at that pace, but 7.50% at three times it**, and never much past 7.37%, where the reachable reserve covers 99% of coins. The buffer is set by how much of the reserve can be lost or locked past the deadline, not by how requests cluster. With five business days to pay. **With one business day, as in Hong Kong, no buffer of this kind is enough** when bills settle the next day: a request made at the weekend falls due on Monday, before a Monday sale settles.
 
-[![The explorer: many simulated runs, with the ones that missed the deadline in red](docs/explorer.png)](https://vijayy-exe.github.io/pegstress/)
+| reserve | run as in March 2023 | twice | three times |
+| --- | --- | --- | --- |
+| Illustrative: 20% deposits, 80% Treasury bills | 0.00% (0.00% to 0.00%) | 0.00% (0.00% to 0.00%) | 0.00% (0.00% to 0.00%) |
+| BUSD reserve, 30 Dec 2022 | 0.00% (0.00% to 0.00%) | 0.00% (0.00% to 0.00%) | 0.00% (0.00% to 0.00%) |
+| USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | 0.00% (0.00% to 7.74%) | 7.48% (0.00% to 8.20%) | 7.50% (7.48% to 8.24%) |
+| Illustrative: 20% deposits, 40% bills, 40% two year notes | 0.00% (0.00% to 0.63%) | 0.00% (0.00% to 1.26%) | 0.00% (0.00% to 1.42%) |
 
-Underneath is a C++17 Monte Carlo core with a Python package around it.
+Buffer above par, central inputs, with the 5th to 95th percentile over the inputs that could not be pinned down. Five business days to pay. From [docs/answer.md](docs/answer.md), written by `bench/answer.py`.
+<!-- /answer -->
 
-## What it finds
+![Buffer by reserve and run size](docs/answer.png)
+
+**[Try it in your browser](https://vijayy-exe.github.io/pegstress/)** with your own
+reserve mix, run size and deadline. Nothing to install, nothing tracked.
+
+A model output under stated assumptions. It assesses no real issuer, is not advice,
+and is not endorsed by MAS or anyone else.
+
+## Why trust it, and how far
+
+- **Real arrivals.** The run is fitted to 101,656 USDC burns on Ethereum from
+  January 2022 to June 2023, read from public nodes and reconciled with published
+  supply ([docs/data.md](docs/data.md)).
+- **A negative result kept.** Burns cluster strongly within minutes, because one
+  redemption is paid out as many transfers. Merged into hourly events, clustering is
+  weak or not identified ([docs/clustering.md](docs/clustering.md)). Version 1's
+  headline was that clustering drives misses; that now holds only as a property of
+  the model.
+- **Predictions fixed first.** [docs/predictions.md](docs/predictions.md) set the
+  inputs and the failure rule for each replay before any replay ran. The model calls
+  USDC and BUSD paid and Silicon Valley Bank a serious miss. **A simpler answer did as
+  well**: cash plus assets that settle in time, over the run, gets all three right
+  with one division ([docs/replays.md](docs/replays.md)). Three events prove little.
+- **Uncertainty kept apart.** Inputs that could not be pinned down are drawn from
+  stated ranges and give the range above. Simulation error is reported separately,
+  and a variance based sensitivity ranks the inputs ([docs/answer.md](docs/answer.md)).
+- **Estimators tested on made up data first**, including drift and batching, which
+  is what fooled version 1 ([docs/estimator_check.md](docs/estimator_check.md)).
+- **Three engines, compared path by path.** The C++ core, a numpy reference and the
+  browser engine run the same random draws. Hand worked cases catch what agreement
+  cannot. Property tests and both sanitizers run in CI.
+- **Mistakes on record.** [docs/decisions.md](docs/decisions.md) lists what was
+  wrong and how it was fixed.
+
+## Run it
+
+Needs a C++17 compiler, CMake 3.20 or later and Python 3.11 or later.
+
+```
+git clone https://github.com/vijayy-exe/pegstress && cd pegstress
+python -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+pegstress buffer examples/reserves/usdc_jan2023.yaml --scale 2
+python -m pytest                        # the explorer tests also need Node
+```
+
+`pegstress buffer` prints the buffer, its simulation error, its range over the
+uncertain inputs, the input that moves it most and the main caveat. A reserve file
+lists assets with a weight, a haircut, days to settle and a price impact; see
+[examples/reserves](examples/reserves). `--target`, `--window` and `--scale` change
+the chance aimed for, the business days allowed and the size of the run.
+
+Every results document is written by a script that asserts its claims; the list is in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Limits
+
+- **The run is one month of one coin.** March 2023 USDC, about 40% of coins asked for
+  in 30 days, scaled up to three times. No request larger than the largest seen, 7.5%
+  of supply in one merged event, can be drawn.
+- **Selling in a hurry costs what is assumed.** Bill haircuts come from published
+  spreads; price impact and how long it lasts have no public source
+  ([docs/selling_costs.md](docs/selling_costs.md)).
+- **Clustering over days is not measured.** The data identify it within the hour
+  only.
+- **Assets are sold cheapest first**, which ignores deadlines. A frozen deposit has to
+  be marked as costly to stay unsold ([docs/model.md](docs/model.md)).
+- **One issuer**, no contagion, no new coins issued during a run, no borrowing.
+- **Deadlines differ.** Five business days follows the MAS framework of 15 Aug 2023.
+  The OCC final rule of 23 Oct 2026 sets two for the issuers it supervises, and the
+  HKMA guideline one
+  ([docs/regulation.md](docs/regulation.md)).
+
+## Prior work
+
+The mechanisms are known. These came before, and are worth reading:
+
+- [mlassst/stablecoin-depeg-risk](https://github.com/mlassst/stablecoin-depeg-risk),
+  MIT. Hawkes redemptions, tranched reserves and USDC in 2023. The closest to this,
+  and the source of the reflexive haircut and the USDC supply and price files.
+- [PegGuard](https://github.com/madhupolluru/IS4228-TeamBulge-PegGuard), a student
+  project at NUS. Panic feedback, MAS rules and a survival frontier, with a wider view
+  of holder behaviour than this has. It has no licence, so nothing here is copied
+  from it.
+- Hammerl, arXiv 2508.09429: redemptions as exciting processes, inside a control
+  problem.
+- Ma, Zeng and Zhang, NBER 33882: few holders can redeem directly.
+- BIS Working Paper 1355 and the IMF paper From Par to Pressure: runs with feedback.
+
+## Version 1 findings, on made up inputs
+
+Version 1 used no data. Its table is kept as it was written; each finding is retested
+on calibrated inputs, as survived, weakened or failed, in
+[docs/answer.md](docs/answer.md).
 
 <!-- study -->
 | question, on an assumed severe run | answer |
@@ -27,95 +126,13 @@ Underneath is a C++17 Monte Carlo core with a Python package around it.
 | USDC on 11 March 2023, average price 0.935 | the market was pricing a loss of about 87% on the Silicon Valley Bank deposit |
 <!-- /study -->
 
-A serious miss is more than 1% of all coins unpaid past the deadline. The numbers
-are written by `bench/study.py`, which stops if a claim no longer holds. The full
-account, with the tables, is in [docs/findings.md](docs/findings.md).
-
-**Read the levels with care.** Nothing is calibrated. When every assumption is
-varied at once, the answer follows price impact most, and that is the input nobody
-publishes. The findings describe how the mechanism behaves, not any real issuer.
-
-## Why believe the code
-
-- **Three implementations.** The C++ core, a plain numpy reference, and the
-  JavaScript in the explorer. The JavaScript is compared with the core path by path
-  on the same random draws, including runs that fail.
-- **Hand worked cases**, because implementations can share a misunderstanding. The
-  first two once did: both sold the same assets twice.
-- **Property tests.** Money is conserved, nothing goes negative, results do not
-  depend on the number of threads.
-- **Address and undefined behaviour sanitizers** pass on the C++ tests.
-- **A record of what was wrong.** [docs/decisions.md](docs/decisions.md) opens with
-  eight mistakes this project made and how each was fixed.
-
-Speed, with hardware and method, is in [docs/benchmarks.md](docs/benchmarks.md).
-
-## Run it
-
-Needs a C++17 compiler, CMake 3.20 or later and Python 3.11 or later.
-
-```
-git clone https://github.com/vijayy-exe/pegstress && cd pegstress
-python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-pegstress run scenarios/severe.yaml     # writes a report listing every parameter
-pegstress sweep scenarios/sweep_window.yaml
-python -m pytest                        # the explorer test also needs Node
-python bench/study.py                   # every number above
-```
-
-C++ tests:
-
-```
-cmake -S . -B build -DPEGSTRESS_BUILD_TESTS=ON && cmake --build build && ./build/core_tests
-```
-
-## The model
-
-Requests arrive as a Hawkes process, where each one can set off others, or as a
-Poisson process, or on a replayed schedule. Sizes are lognormal. Cash pays the oldest
-request first. The rest of the reserve is sold cheapest first, with haircuts, price
-impact and a settlement lag for each asset. A request unpaid at the end of the window
-is a miss. The window is five business days, from the
-[MAS framework of 15 August 2023](https://www.mas.gov.sg/news/media-releases/2023/mas-finalises-stablecoin-regulatory-framework).
-
-Optional parts let holders react to the issuer's state, widen haircuts under stress,
-and price the coin on a secondary market. [docs/model.md](docs/model.md) has the
-detail and the limits.
-
-## Limits
-
-- Price impact, request sizes and clustering are assumptions. Fitting clustering to
-  USDC's daily supply found no evidence for it at the timescales used here, and daily
-  data cannot show bursts within a day. See [docs/calibration.md](docs/calibration.md).
-- One issuer, no contagion, no new coins issued during a run.
-- Each sale is priced as if the market had recovered from the last one.
-- The one real episode replayed, USDC in March 2023, was an easy one for the reserve.
-
-## Related work
-
-The mechanisms here are known. These came before, and are worth reading:
-
-- [mlassst/stablecoin-depeg-risk](https://github.com/mlassst/stablecoin-depeg-risk),
-  MIT. Hawkes redemptions, tranched reserves and USDC in 2023. The closest to this,
-  and the source of the reflexive haircut and the USDC data files.
-- [PegGuard](https://github.com/madhupolluru/IS4228-TeamBulge-PegGuard), a student
-  project at NUS. Panic feedback, MAS rules and a survival frontier, with a wider view
-  of holder behaviour than this has.
-- Hammerl, arXiv 2508.09429: redemptions as exciting processes, inside a control
-  problem.
-- Ma, Zeng and Zhang, NBER 33882: few holders can redeem directly.
-- BIS Working Paper 1355 and the IMF paper From Par to Pressure: runs with feedback.
-
-The weight here is on comparing clustered and smooth runs at matched demand, on the
-size of a miss as well as its chance, and on checking.
-
 ## Not a compliance tool
 
 Unofficial. It assesses no real issuer and is not advice. MAS has not approved,
 endorsed or certified it. MAS consulted on stablecoin law from 1 September to
-16 October 2026 (P015-2026); no enactment date had been found as of 20 December 2026.
-Only summaries of that paper were read, not the paper itself.
+16 October 2026 (consultation paper P015-2026, read in full except Annex C); it
+refers to timeframes MAS will prescribe and sets no number of days. Data from MAS and
+other public sources is attributed where it is used.
 
 ## Licence
 
