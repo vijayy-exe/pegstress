@@ -76,3 +76,14 @@ def test_the_command_refuses_bad_arguments(capsys, tmp_path):
     assert "no such file" in capsys.readouterr().err
     assert main(["buffer", str(EX / "bills_and_deposits.yaml"), "--target", "2"]) == 2
     assert main(["buffer", str(EX / "bills_and_deposits.yaml"), "--scale", "0"]) == 2
+
+
+def test_run_scale_multiplies_demand_and_keeps_clustering():
+    from pegstress import frontier as F
+    r = A.load_reserve(EX / "bills_and_deposits.yaml")
+    one, three = A.scenario_for(r, 1.0), A.scenario_for(r, 3.0)
+    assert three.excitation / three.decay == pytest.approx(one.excitation / one.decay)
+    assert F.expected_demand_fraction(three) == pytest.approx(3 * F.expected_demand_fraction(one))
+    d1, d3 = A.draw(one, -np.ones(8), 1.0), A.draw(three, -np.ones(8), 3.0)
+    assert d3.excitation / d3.decay == pytest.approx(d1.excitation / d1.decay)
+    assert F.expected_demand_fraction(d3) == pytest.approx(3 * F.expected_demand_fraction(d1))

@@ -110,8 +110,9 @@ def scenario_for(reserve: Reserve, scale: float = 1.0, window: int = 5, paths: i
     raw["reserve"] = reserve.buckets
     raw["regulatory"]["redemption_window_days"] = int(window)
     raw["simulation"]["paths"] = paths
+    # Only the baseline scales: the expected count is baseline / (1 - n), so this
+    # scales the run and leaves the branching ratio n alone.
     raw["redemptions"]["baseline_intensity"] *= scale
-    raw["redemptions"]["excitation"] *= scale
     try:
         return parse_scenario(raw, source=CALIBRATED)
     except ConfigError as e:
