@@ -7,14 +7,29 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
+The USDC event files in `data/processed` are rebuilt from public Ethereum nodes by
+`scripts/usdc_events.py`; raw responses are cached in `data/cache`, which git ignores.
+
 A few rules keep the results believable.
 
 - **Three engines stay in step.** A change to the C++ core goes into
   `pegstress/reference.py` and the engine in `explorer/index.html` in the same commit.
   The tests compare all three.
 - **Claims live beside assertions.** Statements about results are written by
-  `bench/study.py`, which checks them. Do not edit `docs/findings.md`,
-  `docs/benchmarks.md`, `docs/calibration.md` or the README table by hand.
+  scripts that check them, and are never edited by hand:
+
+  | script | writes |
+  | --- | --- |
+  | `bench/answer.py` | `docs/answer.md`, `docs/answer.json`, `docs/answer.png` |
+  | `bench/replay.py` | `docs/replays.md`, `docs/replays.json` |
+  | `bench/usdc_calibration.py` | `docs/data.md`, `docs/clustering.md`, `docs/calibration_v2.json` |
+  | `bench/estimator_check.py` | `docs/estimator_check.md`, `docs/estimator_check.json` |
+  | `bench/study.py` | `docs/findings.md`, `docs/benchmarks.md`, `docs/calibration.md` (version 1) |
+  | `scripts/explorer_data.py` | the `DATA` block in `explorer/index.html` |
+
+- **Predictions are fixed before results.** `docs/predictions.md` and
+  `docs/analysis_plan.md` are not edited after the runs they govern; changes made
+  after results were seen are listed in the plan as such.
 - **Every number has a source:** code output, a citation or a stated assumption.
   Claims about regulation carry a date and a document name.
 - **Finance assumptions stay out of the core.** They belong in the scenario files.
