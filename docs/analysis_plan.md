@@ -118,3 +118,19 @@ Every value in `scenarios/calibrated.yaml` names its evidence or says assumption
   each event weighted by its chance of being a background event, four rounds. On the
   same simulated cases this moved the mean from 0.454 to 0.479. No real data had been
   fitted when this was decided.
+- 24 Dec 2026, after the fits. The Stage 1 reconciliation failed date for date
+  (correlation 0.28) and passed with supply shifted one day (0.85). The bar of 0.5 was
+  kept; both numbers are reported in `docs/data.md`. The shift is inferred from the
+  data, not documented by the source.
+- 24 Dec 2026, after the fits. The merging rule above was triggered: merging burns
+  within 60 minutes cut the March 2023 branching ratio from 0.86 to 0.15. So step 6
+  changed. The calibrated scenario is built from burns merged within 60 minutes, not
+  from raw burns, because the simulator pays and settles in days and the plan's own
+  rule flags clustering under an hour as possibly an artefact of batching. Its
+  branching ratio carries the hourly interval, which for March 2023 is too wide to
+  say anything.
+- 24 Dec 2026, after the fits. Step 5 could not be applied to the hourly events: March
+  2023 has 104 of them, so the largest 1% is one event. A lognormal fitted to them
+  has a mean of about the whole supply per event against an observed 0.39%, so it is
+  not used. The scenario resamples the 104 observed shares. No size larger than the
+  largest observed, 7.5% of supply, can be drawn; that is a stated limit.
