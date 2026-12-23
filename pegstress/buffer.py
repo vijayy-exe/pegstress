@@ -54,7 +54,10 @@ def tilt(scale: float, size_shift: float):
         a = cfg.arrivals
         cfg.arrivals = core.ArrivalParams(baseline_intensity=a.baseline_intensity * scale,
                                           excitation=a.excitation * scale, decay=a.decay)
-        cfg.size = core.SizeDist(mu=cfg.size.mu + size_shift, sigma=cfg.size.sigma)
+        if size_shift:
+            if cfg.size.empirical:
+                raise ValueError("a size shift needs lognormal sizes")
+            cfg.size = core.SizeDist(mu=cfg.size.mu + size_shift, sigma=cfg.size.sigma)
     return edit
 
 

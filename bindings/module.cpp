@@ -313,8 +313,13 @@ PYBIND11_MODULE(_core, m) {
         if (target.feedback.coverage_sensitivity != 0.0 || target.feedback.depletion != 0.0 ||
             proposal.feedback.coverage_sensitivity != 0.0 || proposal.feedback.depletion != 0.0)
           throw std::invalid_argument("importance sampling does not support feedback");
-        if (!target.size.empirical.empty() || !proposal.size.empirical.empty())
-          throw std::invalid_argument("importance sampling needs lognormal sizes");
+        // Empirical sizes are allowed only when both use the same table, so the
+        // size ratio is exactly one and only the timing is tilted.
+        const bool empirical = !target.size.empirical.empty();
+        if (empirical != !proposal.size.empirical.empty() ||
+            (empirical && target.size.empirical != proposal.size.empirical))
+          throw std::invalid_argument(
+              "importance sampling needs lognormal sizes, or the same empirical table");
         if (!(ta.baseline_intensity > 0.0) || pa.decay != ta.decay)
           throw std::invalid_argument("proposal must share the decay and have a baseline");
         const double s = pa.baseline_intensity / ta.baseline_intensity;
@@ -337,6 +342,7 @@ PYBIND11_MODULE(_core, m) {
           double log_size = 0.0;
           for (const Arrival& a : arrivals) {
             if (alpha > 0.0) compensator += alpha / beta * (1.0 - std::exp(-beta * (T - a.time)));
+            if (empirical) continue;
             const double lx = std::log(a.size);
             const double z0 = (lx - m0) / s0, z1 = (lx - m1) / s1;
             log_size += -std::log(s0) - 0.5 * z0 * z0 + std::log(s1) + 0.5 * z1 * z1;

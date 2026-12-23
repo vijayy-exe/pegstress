@@ -1,0 +1,54 @@
+# A run at the pace of USDC in March 2023, on a reserve of short bills and cash.
+#
+# Every value below names its evidence or says ASSUMPTION. Fitted values come from
+# bench/usdc_calibration.py (docs/clustering.md, docs/calibration_v2.json); selling
+# costs from docs/selling_costs.md. Ranges for the parameter uncertainty in
+# bench/answer.py are listed beside each value.
+meta:
+  name: calibrated
+  basis: "USDC burns on Ethereum, March 2023, merged within 60 minutes; selling costs from public studies"
+  data_retrieved: "2026-12-24"
+  notes:
+    - "Arrivals: 104 hourly burn events in March 2023, 3.35 a day (docs/clustering.md).
+       Branching ratio 0.15, fitted; its 95% interval is 0.00 to 0.95, so it is not
+       identified and bench/answer.py varies it over that range at the same expected
+       demand. Decay 0.092 an hour, fitted, is 2.21 a day."
+    - "Sizes: the 104 observed event sizes as shares of supply, resampled. Mean 0.395%
+       of supply, largest 7.54%. No larger event can be drawn."
+    - "At this pace a 30 day run asks for about 40% of the float. These are gross
+       burns; new issuance during the run is ignored, which makes the run harsher."
+    - "Reserve mix: an ASSUMPTION, 20% bank deposits and 80% Treasury bills of three
+       months or less. Replace it with your own reserve."
+    - "Bills settle in one business day: ASSUMPTION, the usual market convention for
+       Treasuries, not checked against a primary source here."
+    - "Bill haircut 1 basis point: central value in docs/selling_costs.md, a normal
+       times spread (Fleming 2003) times a stress multiple of ten (Duffie 2020). Low
+       0.1, high 10 basis points; the high value is an ASSUMPTION."
+    - "Price impact 0.0016, square root: ASSUMPTION. Chosen so that selling a tenth of
+       the bills costs 5 basis points. No source fits a square root impact to bills.
+       Range 0.0003 to 0.016."
+    - "Impact half life 1 day: ASSUMPTION. Range 0 to 5 days."
+    - "Window: five business days, MAS framework of 15 Aug 2023."
+regulatory:
+  min_reserve_ratio: 1.00       # par; the buffer is what bench/answer.py and pegstress buffer find
+  redemption_window_days: 5     # business days, MAS framework of 15 Aug 2023
+calendar: {business_days: true, start_weekday: monday}   # ASSUMPTION; varied in bench/answer.py
+issuer:
+  circulation: 1000000000       # sizes in data/usdc_mar2023_event_shares.txt are shares times 1e9
+reserve:
+  - {name: deposits, class: bank_deposit, weight: 0.20, haircut: 0.0,    lag_days: 0, impact_k: 0.0}
+  - {name: bills,    class: mas_bill,     weight: 0.80, haircut: 0.0001, lag_days: 1, impact_k: 0.0016}
+redemptions:
+  model: hawkes
+  # baseline = 3.35 a day times (1 - 0.15) = 2.8475; excitation = 0.15 times 2.208 = 0.3312
+  baseline_intensity: 2.8475
+  excitation: 0.3312
+  decay: 2.208
+  size: {dist: empirical, file: data/usdc_mar2023_event_shares.txt}
+simulation:
+  paths: 20000
+  horizon_days: 30
+  step_days: 1
+  seed: 20261224
+  impact: sqrt
+  impact_half_life_days: 1.0
