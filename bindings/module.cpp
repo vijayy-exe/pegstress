@@ -1,3 +1,5 @@
+#include <cmath>
+#include <stdexcept>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -290,6 +292,61 @@ PYBIND11_MODULE(_core, m) {
         return py::make_tuple(counts, totals);
       },
       py::arg("config"));
+
+  // Importance sampling weights. Paths are run from `proposal`, a copy of
+  // `target` whose baseline and excitation are both multiplied by one factor s
+  // and whose lognormal sizes may have other parameters. Because the proposal
+  // intensity is then s times the target intensity on every history, the
+  // likelihood ratio of a path's arrival times is exactly
+  //   s^-N exp((s - 1) Lambda(T)),
+  // with Lambda the target compensator over the horizon, times the ratio of
+  // size densities. This is estimator code, not engine behaviour: no engine
+  // changes, and the paths are those run_paths gives for `proposal`.
+  m.def(
+      "importance_log_weights",
+      [](const SimConfig& target, const SimConfig& proposal) {
+        const auto& ta = target.arrivals;
+        const auto& pa = proposal.arrivals;
+        if (target.arrival_model == ArrivalModel::Schedule ||
+            proposal.arrival_model != target.arrival_model)
+          throw std::invalid_argument("importance sampling needs the same random arrival model");
+        if (target.feedback.coverage_sensitivity != 0.0 || target.feedback.depletion != 0.0 ||
+            proposal.feedback.coverage_sensitivity != 0.0 || proposal.feedback.depletion != 0.0)
+          throw std::invalid_argument("importance sampling does not support feedback");
+        if (!target.size.empirical.empty() || !proposal.size.empirical.empty())
+          throw std::invalid_argument("importance sampling needs lognormal sizes");
+        if (!(ta.baseline_intensity > 0.0) || pa.decay != ta.decay)
+          throw std::invalid_argument("proposal must share the decay and have a baseline");
+        const double s = pa.baseline_intensity / ta.baseline_intensity;
+        const bool hawkes = target.arrival_model == ArrivalModel::Hawkes;
+        if (hawkes && std::abs(pa.excitation - s * ta.excitation) > 1e-12 * (1.0 + ta.excitation))
+          throw std::invalid_argument("proposal excitation must be s times the target's");
+        if (proposal.horizon_days != target.horizon_days || proposal.seed != target.seed)
+          throw std::invalid_argument("proposal must share the horizon and seed");
+        const double T = target.horizon_days;
+        const double mu = ta.baseline_intensity, alpha = hawkes ? ta.excitation : 0.0;
+        const double beta = ta.decay;
+        const double m0 = target.size.mu, s0 = target.size.sigma;
+        const double m1 = proposal.size.mu, s1 = proposal.size.sigma;
+        py::array_t<double> out(proposal.paths);
+        auto w = out.mutable_unchecked<1>();
+        for (std::uint64_t i = 0; i < proposal.paths; ++i) {
+          Rng rng = rng_for_path(proposal.seed, i);
+          const auto arrivals = generate_arrivals(proposal, rng);
+          double compensator = mu * T;
+          double log_size = 0.0;
+          for (const Arrival& a : arrivals) {
+            if (alpha > 0.0) compensator += alpha / beta * (1.0 - std::exp(-beta * (T - a.time)));
+            const double lx = std::log(a.size);
+            const double z0 = (lx - m0) / s0, z1 = (lx - m1) / s1;
+            log_size += -std::log(s0) - 0.5 * z0 * z0 + std::log(s1) + 0.5 * z1 * z1;
+          }
+          const double n = static_cast<double>(arrivals.size());
+          w(i) = -n * std::log(s) + (s - 1.0) * compensator + log_size;
+        }
+        return out;
+      },
+      py::arg("target"), py::arg("proposal"));
 
   // Exposed so the arrival process can be tested directly against the numpy
   // reference without going through a whole path.
