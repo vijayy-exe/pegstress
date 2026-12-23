@@ -1,0 +1,59 @@
+{
+ "events": [
+  {
+   "replay_late": 0.0,
+   "replay_miss": false,
+   "sim_chance": 0.0,
+   "flat_chance": 0.0,
+   "cover": 4.361490577099858,
+   "demand": 0.21162757745985622,
+   "observed": 0.2116275774598562,
+   "name": "USDC, March 2023 (fitted)",
+   "miss_happened": false,
+   "model": "right",
+   "a": "right",
+   "b": "right",
+   "c": "right"
+  },
+  {
+   "replay_late": 0.0,
+   "replay_miss": false,
+   "sim_chance": 0.0,
+   "flat_chance": 0.0,
+   "cover": 3.1900631186766715,
+   "demand": 0.31969581082857346,
+   "observed": 0.31969581082857346,
+   "name": "BUSD, February 2023 (held out)",
+   "miss_happened": false,
+   "model": "right",
+   "a": "right",
+   "b": "right",
+   "c": "right"
+  },
+  {
+   "replay_late": 0.13950195040640684,
+   "replay_miss": true,
+   "sim_chance": 0.78525,
+   "flat_chance": 0.79275,
+   "cover": 0.828845665,
+   "demand": 0.8087390025937417,
+   "observed": 0.8087390025937415,
+   "name": "Silicon Valley Bank, March 2023 (held out, the failure case)",
+   "miss_happened": true,
+   "model": "right",
+   "a": "wrong",
+   "b": "right",
+   "c": "right"
+  }
+ ],
+ "dates_corrected": {
+  "replay_late": 0.0,
+  "replay_miss": false,
+  "sim_chance": 0.0,
+  "flat_chance": 0.0,
+  "cover": 4.591865863641426,
+  "demand": 0.20101015847480994,
+  "observed": 0.20101015847480994,
+  "name": "USDC, March 2023, dates corrected"
+ }
+}
