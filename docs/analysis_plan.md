@@ -111,4 +111,10 @@ Every value in `scenarios/calibrated.yaml` names its evidence or says assumption
 
 ## Changes after results were seen
 
-None yet.
+- 24 Dec 2026, before any fit to real data. The estimator check on simulated data
+  showed the branching ratio biased low, 0.45 for a true 0.5, because the background
+  was fitted to all events, offspring included. Steps 2 and 3 now use stochastic
+  declustering (Zhuang, Ogata and Vere-Jones, 2002): the background is refitted with
+  each event weighted by its chance of being a background event, four rounds. On the
+  same simulated cases this moved the mean from 0.454 to 0.479. No real data had been
+  fitted when this was decided.
