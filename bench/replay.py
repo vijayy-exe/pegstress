@@ -168,6 +168,14 @@ def main():
          "**Three events prove little.** Every outcome was public before the predictions "
          "were written. A bank is not a stablecoin: it lends, it can borrow from a central "
          "bank, and its deposits have no five day window. None of this assesses any issuer.",
+         "",
+         "**Prior work replays the same events.** PegGuard "
+         "(<https://github.com/madhupolluru/IS4228-TeamBulge-PegGuard>, `pegguard/backtest.py`) "
+         "replays USDT May 2022, USDC March 2023, Silicon Valley Bank and BUSD February 2023 "
+         "from the last public report before each, using the same SVB sources, and scores "
+         "agreement with what happened. Nothing here is copied from it; it has no licence. "
+         "What this file adds is a failure rule and inputs fixed in advance, and the contest "
+         "with simpler answers.",
          "", "## Results", "",
          "| event | run, share of float | replay: unpaid past deadline | simulated chance of a "
          "serious miss | liquid cover | outcome | model |", "| --- | --- | --- | --- | --- | --- | --- |"]
@@ -218,6 +226,13 @@ def main():
         L.append(f"- Run: {', '.join(f'{x / 1e9:.2f}' for x in e['run'])} billion a day, "
                  f"{money(sum(e['run']))} in all.")
         L.append("")
+    L.append("One correction to a source line in `docs/predictions.md`, which is not "
+             "edited: the BUSD December 2022 report is at "
+             "<http://web.archive.org/web/20230209233119id_/https://paxos.com/wp-content/"
+             "uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf>, captured on 9 Feb "
+             "2023. The 13 Feb 2023 address given there redirects to it. The figures are "
+             "unchanged.")
+    L.append("")
     L.append(f"Sources for every input are in `docs/predictions.md`. Ran in "
              f"{time.time() - started:.0f} seconds.")
     (ROOT / "docs" / "replays.md").write_text("\n".join(L) + "\n")

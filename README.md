@@ -48,7 +48,8 @@ The short version, with figures, is [docs/note.md](docs/note.md).
   headline was that clustering drives misses; that now holds only as a property of
   the model.
 - **Predictions fixed first.** [docs/predictions.md](docs/predictions.md) set the
-  inputs and the failure rule for each replay before any replay ran. The model calls
+  inputs and the failure rule for each replay before any replay ran. PegGuard
+  replayed the same events earlier; see prior work. The model calls
   USDC and BUSD paid and Silicon Valley Bank a serious miss. **A simpler answer did as
   well**: cash plus assets that settle in time, over the run, gets all three right
   with one division ([docs/replays.md](docs/replays.md)). Three events prove little.
@@ -110,9 +111,10 @@ The mechanisms are known. These came before, and are worth reading:
   MIT. Hawkes redemptions, tranched reserves and USDC in 2023. The closest to this,
   and the source of the reflexive haircut and the USDC supply and price files.
 - [PegGuard](https://github.com/madhupolluru/IS4228-TeamBulge-PegGuard), a student
-  project at NUS. Panic feedback, MAS rules and a survival frontier, with a wider view
-  of holder behaviour than this has. It has no licence, so nothing here is copied
-  from it.
+  project for the course IS4228. Panic feedback, MAS and other rules, and a survival
+  frontier, with a wider view of holder behaviour than this has. It already replays
+  USDT May 2022, USDC March 2023, Silicon Valley Bank and BUSD February 2023 from the
+  last public report before each. It has no licence, so nothing here is copied from it.
 - Hammerl, arXiv 2508.09429: redemptions as exciting processes, inside a control
   problem.
 - Ma, Zeng and Zhang, NBER 33882: few holders can redeem directly.

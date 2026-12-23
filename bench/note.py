@@ -224,8 +224,10 @@ One month of one coin's redemptions, scaled; selling costs under stress assumed;
 clustering over days; cheapest first sales that ignore deadlines; one issuer, no
 contagion, no new issuance and no borrowing. Prior work covers much of this ground:
 mlassst/stablecoin-depeg-risk models Hawkes redemptions and USDC in 2023, and PegGuard
-models panic feedback under MAS rules. This note adds the burn level fit, the negative
-clustering result, the buffer with its range and the scored replays.
+models panic feedback under MAS rules and already replays the same four events from
+the last public report before each. This note adds the fit to individual burns, the
+negative clustering result, the buffer with its range, and replays scored by a rule
+fixed in advance against simpler answers.
 """
     (D / "note.md").write_text(L)
 

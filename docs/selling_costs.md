@@ -29,8 +29,9 @@ Paper 62, June 2020, <https://www.brookings.edu/wp-content/uploads/2020/05/wp62_
 reports dealer to customer spreads rising by a multiple of over ten; the series is not
 specific to bills.
 
-**Disclosed losses are mostly interest rate losses.** Silicon Valley Bank sold about
-21 billion dollars of securities in March 2023 at an after tax loss of about 1.8 billion
+**Disclosed losses are mostly interest rate losses.** Silicon Valley Bank sold securities
+with a book value of about 23.97 billion dollars for about 21.45 billion in March 2023,
+at an after tax loss of about 1.8 billion
 (Form 8-K, <https://www.sec.gov/Archives/edgar/data/719739/000119312523070254/d487554d8k.htm>).
 Silvergate sold 5.2 billion of debt securities in the fourth quarter of 2022 at a loss
 of 751.4 million (earnings release of 17 Jan 2023,

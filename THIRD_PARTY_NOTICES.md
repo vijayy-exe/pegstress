@@ -37,6 +37,7 @@ SOFTWARE.
 ## Singapore interest rates
 
 `pegstress fetch-data` downloads Current Banks Interest Rates (End Of Period), Monthly
-from data.gov.sg, published by the Singapore Department of Statistics, under the
+from data.gov.sg, managed by the Singapore Department of Statistics with the Monetary
+Authority of Singapore named as its source, under the
 [Singapore Open Data Licence](https://data.gov.sg/open-data-licence) version 1.0. The
 data is not included here, and no agency endorses this tool.
