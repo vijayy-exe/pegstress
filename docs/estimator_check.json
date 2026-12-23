@@ -1,0 +1,90 @@
+[
+ {
+  "case": "Poisson, constant rate",
+  "true_n": 0.0,
+  "mean_n": 0.005887783443841996,
+  "sd_n": 0.014472188786873593,
+  "bias": 0.005887783443841996,
+  "coverage": 0.95,
+  "excludes_zero": 0.05,
+  "median_beta": 168.07903563032522,
+  "events": 4019.3
+ },
+ {
+  "case": "Hawkes n 0.3, constant",
+  "true_n": 0.3,
+  "mean_n": 0.26966972054986216,
+  "sd_n": 0.03313084548719647,
+  "bias": -0.03033027945013783,
+  "coverage": 0.9,
+  "excludes_zero": 1.0,
+  "median_beta": 0.9953816162559794,
+  "events": 4055.5
+ },
+ {
+  "case": "Hawkes n 0.6, constant",
+  "true_n": 0.6,
+  "mean_n": 0.5772354386059395,
+  "sd_n": 0.031734405905217804,
+  "bias": -0.022764561394060467,
+  "coverage": 0.85,
+  "excludes_zero": 1.0,
+  "median_beta": 0.9919706058499073,
+  "events": 4067.5
+ },
+ {
+  "case": "Poisson, drifting rate",
+  "true_n": 0.0,
+  "mean_n": 0.00932960029675814,
+  "sd_n": 0.015987914264177654,
+  "bias": 0.00932960029675814,
+  "coverage": 1.0,
+  "excludes_zero": 0.0,
+  "median_beta": 83.1196003424286,
+  "events": 4036.85
+ },
+ {
+  "case": "Hawkes n 0.5, drifting",
+  "true_n": 0.5,
+  "mean_n": 0.4737693852167923,
+  "sd_n": 0.027401221145586335,
+  "bias": -0.026230614783207706,
+  "coverage": 0.9,
+  "excludes_zero": 1.0,
+  "median_beta": 1.0523211880070409,
+  "events": 4070.95
+ },
+ {
+  "case": "Hawkes n 0.5, drifting, batched hourly",
+  "true_n": 0.5,
+  "mean_n": 0.24584925606103392,
+  "sd_n": 0.32126553973062516,
+  "bias": -0.2541507439389661,
+  "coverage": 0.6,
+  "excludes_zero": 0.55,
+  "median_beta": 0.03828872848291317,
+  "events": 4040.45
+ },
+ {
+  "case": "Hawkes n 0.5, drifting, batched 6 hourly",
+  "true_n": 0.5,
+  "mean_n": 1.6799210508741032e-08,
+  "sd_n": 3.394677606975774e-24,
+  "bias": -0.4999999832007895,
+  "coverage": 0.0,
+  "excludes_zero": 0.0,
+  "median_beta": 246.7022330262605,
+  "events": 4027.05
+ },
+ {
+  "case": "Poisson, drifting, fitted as if flat",
+  "true_n": 0.0,
+  "mean_n": 0.8251923310323775,
+  "sd_n": 0.008672484220421533,
+  "bias": 0.8251923310323775,
+  "coverage": 0.0,
+  "excludes_zero": 1.0,
+  "median_beta": 0.4715665280440835,
+  "events": 4030.85
+ }
+]
