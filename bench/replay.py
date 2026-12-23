@@ -109,12 +109,12 @@ def events():
              haircut=0.99, lag_days=60, impact_k=0.0),
     ]
     first, last = date(2023, 3, 11), date(2023, 3, 24)
-    usdc = event("USDC, March 2023 (fitted)", 42_288_053_870, usdc_buckets, "saturday", 5,
+    usdc = event("USDC, March 2023 (the month the model was fitted to)", 42_288_053_870, usdc_buckets, "saturday", 5,
                  supply_falls(first, last))
     usdc_fix = event("USDC, March 2023, dates corrected", 42_288_053_870, usdc_buckets,
                      "saturday", 5, supply_falls(first, last, shift=1))
     busd_run = [2.8e9 / 6] * 6 + [(5_343_933_013 - 2.8e9) / 9] * 9
-    busd = event("BUSD, February 2023 (held out)", 16_715_680_443.70, [
+    busd = event("BUSD, February 2023 (not used in fitting)", 16_715_680_443.70, [
         dict(name="bills", **{"class": "mas_bill"}, amount=3_888_435_500, **BILL),
         dict(name="reverse_repo", **{"class": "cash"}, amount=12_576_600_064, haircut=0.0,
              lag_days=1, impact_k=0.0),
@@ -122,7 +122,7 @@ def events():
              impact_k=0.0),
     ], "monday", 5, busd_run)
     htm_cut = 1 - 76_169 / 91_327
-    svb = event("Silicon Valley Bank, March 2023 (held out, the failure case)", 173_109e6, [
+    svb = event("Silicon Valley Bank, March 2023 (not used in fitting; a bank, the failure case)", 173_109e6, [
         dict(name="cash", **{"class": "cash"}, amount=13_803e6, haircut=0.0, lag_days=0,
              impact_k=0.0),
         dict(name="available_for_sale", **{"class": "mas_bill"}, amount=26_069e6, **BILL),

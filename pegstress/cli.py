@@ -100,7 +100,9 @@ def _print_buffer(args) -> int:
     print(f"Buffer above par for a serious miss chance of {args.target:.2%} or less: "
           f"{A.fmt(c.buffer if not c.above_range else float('inf'))}")
     if not c.above_range and c.sim_low == c.sim_low:
-        print(f"  simulation error alone: {A.fmt(c.sim_low)} to {A.fmt(c.sim_high)}")
+        sim = (f"{A.fmt(c.sim_low)} to {A.fmt(c.sim_high)}" if c.sim_high - c.sim_low >= 1e-4
+               else "less than 0.01 percentage points either way")
+        print(f"  simulation error alone: {sim}")
     print(f"  when the uncertain inputs vary over their ranges: {A.fmt(lo)} to {A.fmt(hi)} "
           f"(5th to 95th percentile of {len(ans.draws)} draws)")
     if top is None:

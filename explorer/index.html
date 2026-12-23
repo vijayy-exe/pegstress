@@ -85,7 +85,7 @@ small{font-size:14px;color:var(--soft);display:block}
 <main class="band" id="top">
 <div><div id="presets"></div><div id="controls"></div></div>
 <section aria-live="polite">
-<div id="answer"><div><b class="n" id="p"></b><small>chance of missing the deadline<br>on more than 1% of all coins</small></div>
+<div id="answer"><div><b class="n" id="p"></b><small>chance of missing the deadline<br>on more than 1% of all coins, made up inputs</small></div>
 <div id="bars"></div></div>
 <h2 id="say"></h2>
 <small id="key">Each line is one simulated run: share of all coins asked for, by day. Red runs missed. Click a line to open it.</small>
@@ -258,7 +258,7 @@ if (typeof module !== "undefined") module.exports = pegstress;
 // pegstress/answer.py draw(), for the browser. DATA is written by
 // scripts/explorer_data.py. tests/test_explorer.py checks the central buffer against
 // the Python one on the same paths.
-const DATA = {"sizes":[363106.73,5496253.4,29442165.87,19485.7,46524.02,53879.39,116304.11,1159206.12,289321.76,161946.55,578.38,46270.47,92083.96,53211.04,1.16,46733.75,2749140.71,22207941.62,92403.06,719928.44,430837.26,542171.31,75179.05,133002.84,502670.47,74026.7,154102.1,5689048.72,75369118.03,2510246.97,45178231.98,2.81,6782836.18,662.77,18920427.42,22220691.62,3.09,268.8,19942457.34,1687672.18,15283126.85,670892.34,94535.38,34.56,518094.81,3.2,4288.26,699.67,325802.99,332833.92,2.65,3249186.35,17322437.8,9148.4,2704962.25,2042653.14,645572.06,119037.59,14317.44,147754.68,14251725.18,55136.29,39890.67,2515.45,94880.14,4447.53,35523.25,14798704.63,705162.32,163930.15,508545.23,17047366.19,3.39,3.5,148368.25,44723.95,29684.28,29684.23,27186.6,8556.55,622602.43,860.84,268663.6,50312.08,143.82,21373725.53,228968.96,6101793.52,3587.87,30.36,8503.09,91217.2,2086228.69,0.61,1519.99,16466.94,13834862.95,939581.99,70206.82,460055.4,512021.73,6191339.08,3037958.84,11340.9],"events":[{"name":"USDC, March 2023 (fitted)","circulation":42288053870,"window":5,"weekday":5,"run":[975783458.0,1539161655.0,192478691.0,1386311259.0,975079312.0,905376473.0,576544211.0,724482086.0,4720240.0,31460712.0,736799103.0,109371651.0,456664282.0,335085262.9999962],"missed":false,"buckets":[{"name":"reserve_fund","amount":33662183796,"haircut":0.0001,"lag":1,"impact":0.0016},{"name":"bank_cash","amount":5373550278,"haircut":0.0,"lag":0,"impact":0.0},{"name":"svb_deposit","amount":3300000000,"haircut":0.99,"lag":60,"impact":0.0}]},{"name":"BUSD, February 2023 (held out)","circulation":16715680443.7,"window":5,"weekday":0,"run":[466666666.6666667,466666666.6666667,466666666.6666667,466666666.6666667,466666666.6666667,466666666.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667],"missed":false,"buckets":[{"name":"bills","amount":3888435500,"haircut":0.0001,"lag":1,"impact":0.0016},{"name":"reverse_repo","amount":12576600064,"haircut":0.0,"lag":1,"impact":0.0},{"name":"cash","amount":582836893,"haircut":0.0,"lag":0,"impact":0.0}]},{"name":"Silicon Valley Bank, March 2023 (held out, the failure case)","circulation":173109000000.0,"window":1,"weekday":3,"run":[40000000000.0,100000000000.0],"missed":true,"buckets":[{"name":"cash","amount":13803000000.0,"haircut":0.0,"lag":0,"impact":0.0},{"name":"available_for_sale","amount":26069000000.0,"haircut":0.0001,"lag":1,"impact":0.0016},{"name":"held_to_maturity","amount":91327000000.0,"haircut":0.1659750128658557,"lag":1,"impact":0.0016}]}]};
+const DATA = {"sizes":[363106.73,5496253.4,29442165.87,19485.7,46524.02,53879.39,116304.11,1159206.12,289321.76,161946.55,578.38,46270.47,92083.96,53211.04,1.16,46733.75,2749140.71,22207941.62,92403.06,719928.44,430837.26,542171.31,75179.05,133002.84,502670.47,74026.7,154102.1,5689048.72,75369118.03,2510246.97,45178231.98,2.81,6782836.18,662.77,18920427.42,22220691.62,3.09,268.8,19942457.34,1687672.18,15283126.85,670892.34,94535.38,34.56,518094.81,3.2,4288.26,699.67,325802.99,332833.92,2.65,3249186.35,17322437.8,9148.4,2704962.25,2042653.14,645572.06,119037.59,14317.44,147754.68,14251725.18,55136.29,39890.67,2515.45,94880.14,4447.53,35523.25,14798704.63,705162.32,163930.15,508545.23,17047366.19,3.39,3.5,148368.25,44723.95,29684.28,29684.23,27186.6,8556.55,622602.43,860.84,268663.6,50312.08,143.82,21373725.53,228968.96,6101793.52,3587.87,30.36,8503.09,91217.2,2086228.69,0.61,1519.99,16466.94,13834862.95,939581.99,70206.82,460055.4,512021.73,6191339.08,3037958.84,11340.9],"events":[{"name":"USDC, March 2023 (the month the model was fitted to)","circulation":42288053870,"window":5,"weekday":5,"run":[975783458.0,1539161655.0,192478691.0,1386311259.0,975079312.0,905376473.0,576544211.0,724482086.0,4720240.0,31460712.0,736799103.0,109371651.0,456664282.0,335085262.9999962],"missed":false,"buckets":[{"name":"reserve_fund","amount":33662183796,"haircut":0.0001,"lag":1,"impact":0.0016},{"name":"bank_cash","amount":5373550278,"haircut":0.0,"lag":0,"impact":0.0},{"name":"svb_deposit","amount":3300000000,"haircut":0.99,"lag":60,"impact":0.0}]},{"name":"BUSD, February 2023 (not used in fitting)","circulation":16715680443.7,"window":5,"weekday":0,"run":[466666666.6666667,466666666.6666667,466666666.6666667,466666666.6666667,466666666.6666667,466666666.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667,282659223.6666667],"missed":false,"buckets":[{"name":"bills","amount":3888435500,"haircut":0.0001,"lag":1,"impact":0.0016},{"name":"reverse_repo","amount":12576600064,"haircut":0.0,"lag":1,"impact":0.0},{"name":"cash","amount":582836893,"haircut":0.0,"lag":0,"impact":0.0}]},{"name":"Silicon Valley Bank, March 2023 (not used in fitting; a bank, the failure case)","circulation":173109000000.0,"window":1,"weekday":3,"run":[40000000000.0,100000000000.0],"missed":true,"buckets":[{"name":"cash","amount":13803000000.0,"haircut":0.0,"lag":0,"impact":0.0},{"name":"available_for_sale","amount":26069000000.0,"haircut":0.0001,"lag":1,"impact":0.0016},{"name":"held_to_maturity","amount":91327000000.0,"haircut":0.1659750128658557,"lag":1,"impact":0.0016}]}]};
 const model = (() => {
   const RATE = 104 / 31, DECAY = 2.208, EVENTS = 104, F = 1e9, T = 30;
   // haircut, business days to settle, price impact; from scenarios/calibrated.yaml and
@@ -342,7 +342,7 @@ function show() {
 }
 function link() {
   const m = M.map(([k]) => k + "." + (st.mix[k] || 0)).join(",");
-  return `#mix=${m}&run=${st.run}&days=${st.days}`;
+  return `#mix=${m}&run=${st.run}&days=${st.days}` + (st.ex >= 0 ? `&ex=${st.ex}` : "");
 }
 function read(h) {
   const q = new URLSearchParams(h.replace(/^#/, "")); if (!q.has("mix")) return false;
@@ -350,7 +350,9 @@ function read(h) {
   for (const part of q.get("mix").split(",")) { const [k, v] = part.split("."), x = +part.slice(k.length + 1); if (M.some(m => m[0] === k) && x >= 0 && x <= 100) { mix[k] = x; sum += x; } }
   const run = +q.get("run"), days = +q.get("days");
   if (sum > 100 || !(run >= 1 && run <= 5) || !(days >= 1 && days <= 10 && days % 1 === 0)) return false;
-  st = { mix, run, days, ex: -1 }; return true;
+  const ex = q.has("ex") ? +q.get("ex") : -1;
+  const same = ex >= 0 && ex < EX.length && M.every(([k]) => (EX[ex][1][k] || 0) === (mix[k] || 0));
+  st = { mix, run, days, ex: same ? ex : -1 }; return true;
 }
 function engine() {
   if (!worker) {
@@ -360,7 +362,7 @@ function engine() {
         const out = [];
         for (let i = 0; i < m.draws; i++) { const g = pegstress.rng(777, i), u = Array.from({ length: 8 }, () => g.uniform());
           const r = pegstress.findBuffer(model.make(m.mix, m.run, m.days, u, g), m.paths); out.push(r.above ? Infinity : r.buffer);
-          postMessage({ id: m.id, kind: "tick", done: i + 1 }); }
+          postMessage({ id: m.id, kind: "tick", done: i + 1, r: out.slice() }); }
         postMessage({ id: m.id, kind: m.kind, r: out }); };`;
     worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
     worker.onmessage = got;
@@ -370,10 +372,11 @@ function engine() {
 const say = b => b === Infinity ? "more than 50%" : pc(b);
 function got(e) {
   const m = e.data; if (m.id !== job) return;
-  if (m.kind === "tick") { $("surep").textContent = `Trying setting ${m.done} of ${DRAWS}…`; return; }
+  if (m.kind === "tick") { const v = m.r.slice().sort((a, b) => a - b); $("surep").textContent = `Tried ${m.done} of ${DRAWS} settings of the inputs that could not be measured well. So far the extra reserve needed runs from ${say(v[0])} to ${say(v.at(-1))}. Still working…`; return; }
   if (m.kind === "central") {
     last = m.r; const r = m.r, b = r.above ? Infinity : r.buffer;
     $("need").textContent = b === 0 ? "None" : say(b);
+    $("needsay").textContent = b === 0 ? "extra reserve needed" : "extra reserve needed, as a share of all coins, held in the same mix as the reserve";
     $("needtext").textContent = b === 0 ? `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss, already below 1 in 100.`
       : r.above ? "Even half again as much reserve leaves more than 1 in 100 runs with a serious miss." + (st.days === 1 ? " With one day to pay, a request made at the weekend falls due on Monday, before a sale made on Monday has settled. Extra reserve held in the same mix does not fix that; cash held over the weekend would." : "") : `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss. With ${say(b)} more, it falls to 1 in 100.`;
     const done = m.paths >= PATHS;
@@ -381,7 +384,7 @@ function got(e) {
     $("out").setAttribute("aria-busy", String(!done)); curve(r); return;
   }
   const v = m.r.slice().sort((a, b) => a - b), lo = v[1], hi = v[v.length - 2];
-  $("surep").textContent = `Some things could not be measured well: how much one request sets off others, how fast requests come, how long a burst lasts, which sizes turn up, what selling in a hurry costs, and how long a big sale keeps prices down. Over ${DRAWS} settings of those, the extra reserve needed was between ${say(lo)} and ${say(hi)} in ${DRAWS - 2} of ${DRAWS}. Each figure here comes from ${PATHS.toLocaleString("en")} simulated runs, or 500 when trying settings, so it carries some chance error too.`;
+  $("surep").textContent = `Some things could not be measured well: how much one request sets off others, how fast requests come, how long a burst lasts, which sizes turn up, what selling in a hurry costs, and how long a big sale keeps prices down. Over ${DRAWS} settings of those, the extra reserve needed was between ${say(lo)} and ${say(hi)} in ${DRAWS - 2} of ${DRAWS}.${lo < 0.005 && hi > 0.03 ? " The answer jumps rather than spreads: depending on those inputs it is close to zero or close to the higher figure, little in between." : ""} Each figure here comes from ${PATHS.toLocaleString("en")} simulated runs, or 500 when trying settings, so it carries some chance error too.`;
 }
 function go() {
   show(); job++; if (worker) { worker.terminate(); worker = null; } $("out").setAttribute("aria-busy", "true"); $("need").textContent = "…"; $("needtext").textContent = "Simulating…"; $("surep").textContent = "";
@@ -408,7 +411,7 @@ function replay(i) {
   const w = el.clientWidth, h = el.clientHeight, L = 48, B = 26, T = 10, Rt = 12, n = r.days.length, top = Math.max(0.05, r.asked / F) * 1.1;
   const x = d => L + d / n * (w - L - Rt), y = v => T + (1 - v / top) * (h - T - B);
   let g = ""; for (let k = 0; k <= 4; k++) { const v = top * k / 4; g += `<line x1="${L}" x2="${w - Rt}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${pc(v, 0)}</text>`; }
-  for (let d = 0; d <= n; d += Math.max(1, Math.round(n / 6))) g += `<text x="${x(d)}" y="${h - 6}" text-anchor="middle">${d ? "day " + d : ""}</text>`;
+  for (let d = 0; d <= n; d += Math.max(1, Math.round(n / 6))) g += `<text x="${x(d)}" y="${h - 6}" text-anchor="middle">${d ? "day " + d : "calendar days"}</text>`;
   const ln = k => "M" + x(0) + " " + y(0) + r.days.map(d => `L${x(d.day).toFixed(1)} ${y(d[k] / F).toFixed(1)}`).join("");
   g += `<path d="${ln("asked")}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="${ln("paid")}" fill="none" stroke="var(--main)" stroke-width="2.5" stroke-dasharray="6 3"/>`;
   g += `<path d="${ln("over")}" fill="none" stroke="var(--miss)" stroke-width="2.5"/>`;
