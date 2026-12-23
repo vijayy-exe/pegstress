@@ -34,7 +34,7 @@ OUT = ROOT / "data" / "processed"
 TOKEN = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
 # Free public endpoints that need no account or key. Cloudflare's gateway caps a
 # log query at 800 blocks and a batch at 10 calls, so those are the units used.
-ENDPOINTS = ["https://cloudflare-eth.com", "https://rpc.mevblocker.io"]
+ENDPOINTS = ["https://cloudflare-eth.com", "https://rpc.flashbots.net", "https://rpc.mevblocker.io"]
 STEP = 800
 BATCH = 10
 DECIMALS = 6
