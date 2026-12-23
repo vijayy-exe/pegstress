@@ -375,7 +375,7 @@ function got(e) {
     last = m.r; const r = m.r, b = r.above ? Infinity : r.buffer;
     $("need").textContent = b === 0 ? "None" : say(b);
     $("needtext").textContent = b === 0 ? `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss, already below 1 in 100.`
-      : r.above ? "Even half again as much reserve leaves more than 1 in 100 runs with a serious miss." : `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss. With ${say(b)} more, it falls to 1 in 100.`;
+      : r.above ? "Even half again as much reserve leaves more than 1 in 100 runs with a serious miss." + (st.days === 1 ? " With one day to pay, a request made at the weekend falls due on Monday, before a sale made on Monday has settled. Extra reserve held in the same mix does not fix that; cash held over the weekend would." : "") : `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss. With ${say(b)} more, it falls to 1 in 100.`;
     const done = m.paths >= PATHS;
     $("needtext").textContent += done ? ` From ${PATHS.toLocaleString("en")} simulated runs.` : ` A first look from ${m.paths} runs; refining…`;
     $("out").setAttribute("aria-busy", String(!done)); curve(r); return;
