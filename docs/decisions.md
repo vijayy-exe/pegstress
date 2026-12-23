@@ -2,6 +2,39 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 24 Dec 2026: what the burn data could and could not settle
+
+**Supply dates.** `data/external/usdc_supply_daily.csv` correlates 0.28 with
+Ethereum burns date for date and 0.74 with one day of shift (`docs/data.md`). Options:
+(a) shift the series, (b) keep it and report both. Chosen: (b) for anything fixed in
+advance. `docs/predictions.md` named the series as it was, so the replay uses it, and
+`docs/replays.md` shows the shifted replay beside it. Version 1 placed each daily
+outflow one day late.
+
+**Event scale.** Raw burns cluster within minutes (branching ratio near 0.86) because
+one redemption is executed as many transfers. A deadline is days, so the scenario uses
+burns merged within 60 minutes, where clustering is weak (0.15, interval 0 to 0.95).
+Options: (a) raw burns, which would put operational batching into a run model, (b)
+merged events, (c) daily totals, too few to fit. Chosen: (b). The merge window was
+chosen after the raw fit was seen; `docs/analysis_plan.md` lists it as a change.
+
+**Sizes.** A lognormal fitted to the merged March 2023 events has a mean near 98% of
+supply, driven by the tail. Options: (a) lognormal, (b) resample the 104 observed
+sizes. Chosen: (b). It cannot draw an event larger than the largest observed, 7.5% of
+supply, which is stated where it is used.
+
+**Run scale.** `pegstress buffer --scale k` multiplies the baseline rate only. The
+expected count is baseline over one minus the branching ratio, so this multiplies the
+run by k and leaves clustering unchanged. An earlier draft also multiplied the
+excitation, which would have made a larger run more clustered. No published result
+used that path, since every answer rebuilds the rates in `draw()`;
+`tests/test_answer.py` now checks both properties.
+
+**Frozen assets.** See the limit in `docs/model.md`: cheapest first would sell a zero
+cost asset that settles after the deadline first. Options: (a) a deadline aware sale
+policy, (b) mark frozen assets with a 99% haircut and a long lag so they go last.
+Chosen: (b) for this release, because (a) changes the policy all three engines share.
+
 ## 24 Dec 2026: price impact that lingers
 
 Version 1 priced each sale as if the market had recovered from the one before. That

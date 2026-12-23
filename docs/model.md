@@ -165,13 +165,17 @@ Property tested over generated parameters rather than fixed examples:
 - The optional fear premium reads any waiting request as distress, including one
   that is only waiting for a weekend to end.
 - Liquidation policy is fixed at cheapest first. A real treasury weighs cost
-  against urgency.
+  against urgency. Cheapest first does not look at deadlines, so an asset that
+  costs nothing to sell but settles after the window, such as a frozen deposit,
+  is sold first and its proceeds arrive too late. The example reserves model a
+  frozen deposit with a 99% haircut and a 60 day lag so that it is sold last.
 - Sizes are lognormal unless a scenario supplies observed sizes, and an
   empirical file is resampled with no smoothing, so it cannot produce a size
   larger than its largest observation.
-- Calibration is not done. Every number in the shipped scenarios is a
-  placeholder chosen to make the scenario behave, not an estimate from any
-  issuer's disclosures.
+- Only `scenarios/calibrated.yaml` is calibrated, from USDC burns on Ethereum
+  (`docs/clustering.md`) and public selling cost studies (`docs/selling_costs.md`).
+  The other shipped scenarios are version 1 placeholders. Selling costs under
+  stress, impact memory and clustering at the scale of days remain assumptions.
 
 ## What this must not be read as
 
