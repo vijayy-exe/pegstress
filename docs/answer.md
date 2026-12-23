@@ -85,21 +85,21 @@ The frozen deposit reserve at par, with the run at 1.25 and 1.5 times the March 
 
 | intensity factor | estimate | standard error | difference from plain, in standard errors | mean weight | effective sample size | gain | usable |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1.05 | 0.136% | 0.009% | -0.69 | 0.999 | 74.7% | 0.67 | yes |
-| 1.1 | 0.145% | 0.010% | +0.13 | 0.995 | 33.5% | 0.53 | yes |
-| 1.2 | 0.167% | 0.021% | +1.08 | 0.970 | 3.0% | 0.11 | yes |
-| 1.35 | 0.157% | 0.035% | +0.39 | 0.734 | 0.1% | 0.03 | no |
+| 1.05 | 0.136% | 0.009% | -0.69 | 0.999 | 74.7% | 0.85 | yes |
+| 1.1 | 0.145% | 0.010% | +0.13 | 0.995 | 33.5% | 0.90 | yes |
+| 1.2 | 0.167% | 0.021% | +1.08 | 0.970 | 3.0% | 0.19 | yes |
+| 1.35 | 0.157% | 0.035% | +0.39 | 0.734 | 0.1% | 0.06 | no |
 
 **1.5 times the pace.** Plain simulation of 400,000 paths: 1.340% (standard error 0.018%).
 
 | intensity factor | estimate | standard error | difference from plain, in standard errors | mean weight | effective sample size | gain | usable |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1.05 | 1.356% | 0.032% | +0.45 | 0.998 | 70.3% | 0.55 | yes |
-| 1.1 | 1.327% | 0.037% | -0.30 | 0.994 | 26.4% | 0.38 | yes |
+| 1.05 | 1.356% | 0.032% | +0.45 | 0.998 | 70.3% | 0.44 | yes |
+| 1.1 | 1.327% | 0.037% | -0.30 | 0.994 | 26.4% | 0.32 | yes |
 | 1.2 | 1.413% | 0.140% | +0.52 | 0.955 | 1.1% | 0.02 | yes |
-| 1.35 | 0.907% | 0.170% | -2.54 | 0.914 | 0.0% | 0.01 | no |
+| 1.35 | 0.907% | 0.170% | -2.54 | 0.914 | 0.0% | 0.02 | no |
 
-No usable factor gives a real gain (best 0.67). A thirty day path has around a hundred requests, so tilting every one of them spreads the weights fast, and at a 1% target the event is not rare enough for that to pay. Plain simulation is kept.
+No usable factor gives a real gain (best 0.90). A thirty day path has around a hundred requests, so tilting every one of them spreads the weights fast, and at a 1% target the event is not rare enough for that to pay. Plain simulation is kept.
 
 ## What is left of version 1
 
@@ -116,4 +116,4 @@ Version 1's study, rerun with calibrated arrivals, sizes and bill costs at its e
 
 **On clustering.** Survives as a property of the model at a branching ratio of 0.8. The burn data do not support 0.8 at the scale of hours: the fit is 0.15, interval 0 to 0.95 (`docs/clustering.md`). So the mechanism stands and its size in real runs is unknown.
 
-Ran in 0 minutes on arm64, Darwin, 8 cores, 8 threads, Python 3.14.8.
+Ran in 10 minutes on arm64, Darwin, 8 cores, 8 threads, Python 3.14.8.

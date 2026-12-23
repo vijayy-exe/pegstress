@@ -3,12 +3,18 @@
 [![ci](https://github.com/vijayy-exe/pegstress/actions/workflows/ci.yml/badge.svg)](https://github.com/vijayy-exe/pegstress/actions/workflows/ci.yml)
 [![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-**The question.** For a given reserve, how much buffer above par keeps a serious
-missed deadline below 1% likely? A serious miss is more than 1% of all coins still
-unpaid when the time to pay runs out.
+**The question.** For a given reserve, how much extra reserve above one dollar per
+coin keeps the chance below 1 in 100 that more than 1% of coins are still unpaid when
+the time to pay runs out? That event is called a serious miss below.
 
 <!-- answer -->
-**For reserves of cash, overnight repo and short bills: no buffer**, at up to three times the pace of USDC redemptions in March 2023. Across the uncertain inputs the 95th percentile stays below 0.50%. **With 7.8% of the reserve frozen at a failed bank: none at that pace, but 7.50% at three times it**, and never much past 7.37%, where the reachable reserve covers 99% of coins. The buffer is set by how much of the reserve can be lost or locked past the deadline, not by how requests cluster. With five business days to pay. **With one business day, as in Hong Kong, no buffer of this kind is enough** when bills settle the next day: a request made at the weekend falls due on Monday, before a Monday sale settles.
+Five business days to pay, as in the MAS framework of 15 Aug 2023. "No buffer" means the chance of a serious miss is already below 1 in 100 at par. Up to 1% of coins can still be paid late in any run, and more than that in fewer than 1 run in 100. A run "as in March 2023" asks for about 40% of coins in 30 days, so three times that asks for every coin.
+
+- **Cash, overnight repo and short bills: no buffer**, at every run size. The worst 95th percentile over the uncertain inputs is 0.00%.
+- **7.8% of the reserve frozen at a failed bank: about 0 or about 7.5%, little in between.** At the March 2023 pace the central answer is 0.00% but the 95th percentile is 7.74%; at three times it is 7.50%. Once the reserve that can be reached covers 99% of coins, about 7.37% plus selling costs, no run can miss seriously. The buffer here is held in the same mix as the reserve; held as cash it would need about 6.79% by the same arithmetic, before selling costs (not simulated).
+- **One business day to pay, as in Hong Kong: no buffer in the same mix is enough** unless enough is held as cash over the weekend. A request made at the weekend falls due on Monday, and bills are assumed to settle the next business day.
+
+The buffer is set by how much of the reserve can be lost or locked past the deadline, not by how requests cluster. Assumed throughout: assets are sold cheapest first, bills settle the next business day, and there is no borrowing.
 
 | reserve | run as in March 2023 | twice | three times |
 | --- | --- | --- | --- |
@@ -17,7 +23,7 @@ unpaid when the time to pay runs out.
 | USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | 0.00% (0.00% to 7.74%) | 7.48% (0.00% to 8.20%) | 7.50% (7.48% to 8.24%) |
 | Illustrative: 20% deposits, 40% bills, 40% two year notes | 0.00% (0.00% to 0.63%) | 0.00% (0.00% to 1.26%) | 0.00% (0.00% to 1.42%) |
 
-Buffer above par, central inputs, with the 5th to 95th percentile over the inputs that could not be pinned down. Five business days to pay. From [docs/answer.md](docs/answer.md), written by `bench/answer.py`.
+Buffer above par, central inputs, with the 5th to 95th percentile over the inputs that could not be pinned down. The USDC row treats the Silicon Valley Bank deposit as frozen for the whole run, which is harsher than what happened (it was released on 13 Mar 2023); it is not an assessment of Circle. From [docs/answer.md](docs/answer.md), written by `bench/answer.py`.
 <!-- /answer -->
 
 ![Buffer by reserve and run size](docs/answer.png)
@@ -93,7 +99,7 @@ Every results document is written by a script that asserts its claims; the list 
 - **One issuer**, no contagion, no new coins issued during a run, no borrowing.
 - **Deadlines differ.** Five business days follows the MAS framework of 15 Aug 2023.
   The OCC final rule of 23 Oct 2026 sets two for the issuers it supervises, and the
-  HKMA guideline one
+  HKMA guideline of August 2025 one
   ([docs/regulation.md](docs/regulation.md)).
 
 ## Prior work

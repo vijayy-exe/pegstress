@@ -259,12 +259,14 @@ def chart(rows):
         lo = np.array([100 * min(r["p5"], 0.5) for r in rr])
         hi = np.array([100 * min(r["p95"], 0.5) for r in rr])
         ax.errorbar(x, y, yerr=[np.maximum(0, y - lo), np.maximum(0, hi - y)], marker=mk,
-                    linestyle=ls, color="black", capsize=3, label=rr[0]["title"])
+                    linestyle="none", color="black", capsize=3, markersize=6,
+                    markerfacecolor="white" if mk in ("o", "D") else "black",
+                    label=rr[0]["title"])
     ax.set_xticks(SCALES)
     ax.set_xticklabels([RUN[k] for k in SCALES])
     ax.set_xlabel("size of the run, against the pace of USDC redemptions in March 2023")
     ax.set_ylabel("buffer above par, % of coins")
-    ax.set_title("Buffer that keeps a serious missed deadline below 1%\n"
+    ax.set_title("Buffer that keeps the chance of a serious miss below 1 in 100\n"
                  "point: central inputs; bar: 5th to 95th percentile over uncertain inputs",
                  fontsize=9)
     ax.legend(fontsize=7.5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2),
@@ -462,24 +464,43 @@ def readme(rows, by, frozen1, frozen3, cap):
     liquid = [by[(n, k)] for n in ("bills_and_deposits", "busd_dec2022") for k in SCALES]
     worst_liquid = max(r["p95"] for r in liquid)
     assert worst_liquid < 0.005
+    assert frozen3["buffer"] > 0.05 and frozen1["p95"] > 0.05
     cell = lambda r: (pct(float("inf") if r["above"] else r["buffer"]) +
                       f" ({pct(r['p5'])} to {pct(r['p95'])})")
-    B = [f"**For reserves of cash, overnight repo and short bills: no buffer**, at up to "
-         f"three times the pace of USDC redemptions in March 2023. Across the uncertain "
-         f"inputs the 95th percentile stays below {pct(0.005)}. **With 7.8% of the reserve "
-         f"frozen at a failed bank: none at that pace, but {pct(frozen3['buffer'])} at three "
-         f"times it**, and never much past {pct(cap)}, where the reachable reserve covers 99% "
-         f"of coins. The buffer is set by how much of the reserve can be lost or locked past "
-         f"the deadline, not by how requests cluster. With five business days to pay. "
-         f"**With one business day, as in Hong Kong, no buffer of this kind is enough** when "
-         f"bills settle the next day: a request made at the weekend falls due on Monday, "
-         f"before a Monday sale settles.", "",
+    one = F.expected_demand_fraction(A.draw(A.scenario_for(
+        A.load_reserve(EX / "bills_and_deposits.yaml"), 1, 5), -np.ones(8), 1))
+    assert 0.3 < one < 0.5 and 3 * one > 1
+    cash_cap = 0.99 - (1 - 0.077948)
+    B = [f"Five business days to pay, as in the MAS framework of 15 Aug 2023. \"No buffer\" "
+         f"means the chance of a serious miss is already below 1 in 100 at par. Up to 1% of "
+         f"coins can still be paid late in any run, and more than that in fewer than 1 run "
+         f"in 100. A run \"as in March 2023\" "
+         f"asks for about {one:.0%} of coins in 30 days, so three times that asks for every "
+         f"coin.", "",
+         f"- **Cash, overnight repo and short bills: no buffer**, at every run size. The "
+         f"worst 95th percentile over the uncertain inputs is {pct(worst_liquid)}.",
+         f"- **7.8% of the reserve frozen at a failed bank: about 0 or about 7.5%, little in "
+         f"between.** At the March 2023 pace the central answer is "
+         f"{pct(frozen1['buffer'])} but the 95th percentile is {pct(frozen1['p95'])}; at three "
+         f"times it is {pct(frozen3['buffer'])}. Once the reserve that can be reached covers "
+         f"99% of coins, about {pct(cap)} plus selling costs, no run can miss seriously. The "
+         f"buffer here is held in the same mix as the reserve; held as cash it would need "
+         f"about {pct(cash_cap)} by the same arithmetic, before selling costs (not "
+         f"simulated).",
+         "- **One business day to pay, as in Hong Kong: no buffer in the same mix is enough** "
+         "unless enough is held as cash over the weekend. A request made at the weekend falls "
+         "due on Monday, and bills are assumed to settle the next business day.", "",
+         "The buffer is set by how much of the reserve can be lost or locked past the "
+         "deadline, not by how requests cluster. Assumed throughout: assets are sold "
+         "cheapest first, bills settle the next business day, and there is no borrowing.", "",
          "| reserve | run as in March 2023 | twice | three times |", "| --- | --- | --- | --- |"]
     for name in RESERVES:
         rr = [by[(name, k)] for k in SCALES]
         B.append(f"| {rr[0]['title']} | " + " | ".join(cell(r) for r in rr) + " |")
     B += ["", "Buffer above par, central inputs, with the 5th to 95th percentile over the "
-          "inputs that could not be pinned down. Five business days to pay. From "
+          "inputs that could not be pinned down. The USDC row treats the Silicon Valley Bank "
+          "deposit as frozen for the whole run, which is harsher than what happened (it was "
+          "released on 13 Mar 2023); it is not an assessment of Circle. From "
           "[docs/answer.md](docs/answer.md), written by `bench/answer.py`."]
     path = ROOT / "README.md"
     text = path.read_text()
@@ -501,8 +522,9 @@ def main():
             fn(out)
             if cache:
                 Path(cache).write_text(json.dumps(out, default=float))
+    out.setdefault("seconds", time.time() - started)  # the run that computed the results
     chart(out["main"])
-    write(out, time.time() - started)
+    write(out, out["seconds"])
 
 
 if __name__ == "__main__":

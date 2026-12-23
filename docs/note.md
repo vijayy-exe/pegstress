@@ -98,7 +98,7 @@ question about weekend cash, which this note does not answer.
 
 Importance sampling, which raises every intensity and reweights each path by its exact
 likelihood ratio, was unbiased wherever its weights passed checks, but its best gain in
-precision per unit of computing time was 0.67. A thirty day
+precision per unit of computing time was 0.90. A thirty day
 path has around a hundred requests, so tilting all of them spreads the weights fast.
 Plain simulation is kept.
 
