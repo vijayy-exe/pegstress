@@ -735,7 +735,7 @@ function breaks(s, r) {
   chart(r, s); table(r);
 }
 function chart(r, s) {
-  const svg = $("chart"), W = svg.clientWidth || 640, H = svg.clientHeight || 280, L = 44, Rr = 10, T = 12, B = 28, d = r.days, n = d.length;
+  const svg = $("chart"), W = svg.clientWidth || 640, H = svg.clientHeight || 280, L = 44, Rr = 10, T = 22, B = 28, d = r.days, n = d.length;
   const top = Math.max(0.05, ...d.map(x => x.asked)), ymax = Math.ceil(top * 10) / 10 || 0.1;
   const x = i => L + (W - L - Rr) * i / n, y = v => T + (H - T - B) * (1 - v / ymax);
   let g = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="var(--late)"/></pattern></defs>`;
@@ -749,8 +749,8 @@ function chart(r, s) {
   for (let k = 0; k <= 4; k++) { const v = ymax * k / 4; g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${P.pct(v, 0)}</text>`; }
   for (let k = 0; k <= n; k += 5) g += `<text x="${x(k)}" y="${H - 8}" text-anchor="middle">${k === 0 ? "day 0" : k}</text>`;
   const first = d.findIndex(q => q.late > 1e-9);
-  if (first >= 0) g += `<line x1="${x(first + 1)}" x2="${x(first + 1)}" y1="${T}" y2="${H - B}" stroke="var(--late)" stroke-width="2" stroke-dasharray="5 3"/><text x="${Math.min(x(first + 1) + 6, W - 150)}" y="${T + 14}" fill="var(--late)" style="fill:var(--late);font-weight:600">first missed deadline</text>`;
-  g += `<text x="${x(n) - 4}" y="${y(d[n - 1].asked) - 6}" text-anchor="end" style="fill:var(--ink)">asked for</text>`;
+  if (first >= 0) g += `<line x1="${x(first + 1)}" x2="${x(first + 1)}" y1="${T}" y2="${H - B}" stroke="var(--late)" stroke-width="2" stroke-dasharray="5 3"/><text x="${x(first + 1) > W * 0.6 ? x(first + 1) - 6 : x(first + 1) + 6}" y="${H - B - 10}" text-anchor="${x(first + 1) > W * 0.6 ? "end" : "start"}" fill="var(--late)" paint-order="stroke" stroke="var(--card)" stroke-width="4" style="fill:var(--late);font-weight:600">first missed deadline</text>`;
+  g += `<text x="${x(n) - 4}" y="${Math.max(14, y(d[n - 1].asked) - 6)}" text-anchor="end" paint-order="stroke" stroke="var(--card)" stroke-width="4" style="fill:var(--ink)">asked for</text>`;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
 }
 function table(r) {

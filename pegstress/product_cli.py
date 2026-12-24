@@ -111,7 +111,7 @@ def check(args) -> int:
 
 def _svg(days: list, width: int = 640, height: int = 220) -> str:
     """The day by day picture the page draws, as an SVG with explicit colours."""
-    L, R, T, B, n = 44, 10, 12, 28, len(days)
+    L, R, T, B, n = 44, 10, 22, 28, len(days)
     top = max([0.05] + [d["asked"] for d in days])
     ymax = (math.ceil(top * 10) / 10) or 0.1
     x = lambda i: L + (width - L - R) * i / n
@@ -144,10 +144,12 @@ def _svg(days: list, width: int = 640, height: int = 220) -> str:
                  f'{"day 0" if k == 0 else k}</text>')
     first = next((i for i, d in enumerate(days) if d["late"] > 1e-9), None)
     if first is not None:
+        right = x(first + 1) > width * 0.6
         g.append(f'<line x1="{x(first + 1):.1f}" x2="{x(first + 1):.1f}" y1="{T}" y2="{height - B}" '
                  f'stroke="#b42323" stroke-width="2" stroke-dasharray="5 3"/>'
-                 f'<text x="{min(x(first + 1) + 6, width - 150):.1f}" y="{T + 14}" fill="#b42323">'
-                 f'first missed deadline</text>')
+                 f'<text x="{x(first + 1) + (-6 if right else 6):.1f}" y="{height - B - 10}" '
+                 f'text-anchor="{"end" if right else "start"}" fill="#b42323" paint-order="stroke" '
+                 f'stroke="#fff" stroke-width="4">first missed deadline</text>')
     return (f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="One run, day by day" '
             f'style="width:100%;height:auto;font:12px system-ui,sans-serif;fill:#4f5768">'
             + "".join(g) + "</svg>")
