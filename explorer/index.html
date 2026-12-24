@@ -1,116 +1,171 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stablecoin reserve buffer explorer</title>
-<meta name="description" content="How much spare reserve keeps a stablecoin paying on time? Simulated in the browser, with real reserve examples and replays.">
+<title>pegstress: can this reserve pay everyone on time in a bad run?</title>
+<meta name="description" content="Test a stablecoin reserve against a bad run in your browser. A verdict in plain words, what breaks first, and changes that pass.">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#10131c,#eef1fa);--soft:light-dark(#555c6e,#a5adc2);--zone:light-dark(#eef2ff,#141a2e);--rule:light-dark(#cdd5ee,#2c3554);--run:light-dark(#8f9ab8,#5d6a8f);--main:light-dark(#1240e0,#7d9bff);--miss:light-dark(#d1242f,#ff6b66);--head:light-dark(#1240e0,#1a2f8f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbfd,#0c0f17);--card:light-dark(#fff,#141926);--ink:light-dark(#121620,#eceff6);--soft:light-dark(#4f5768,#a9b1c3);
+--rule:light-dark(#dfe3ec,#2a3244);--zone:light-dark(#f1f3f8,#1a2030);--main:light-dark(#2347d6,#8aa4ff);--onmain:light-dark(#fff,#0c0f17);
+--pays:light-dark(#146c43,#5fd39a);--close:light-dark(#8a5300,#f2b14c);--misses:light-dark(#b42323,#ff8a80);--depends:light-dark(#2347d6,#8aa4ff);
+--paid:light-dark(#9fb4f2,#3a5bd6);--wait:light-dark(#dfe5f6,#2b3550);--late:light-dark(#b42323,#ff8a80);--wkend:light-dark(#e6e9f1,#232a3c)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,b.n{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
-h2{font-size:21px}p{margin:0;max-width:68ch}
-.band{padding:20px max(16px,calc((100vw - 1200px)/2))}
-svg{display:block;width:100%;overflow:visible}svg text{font:13px Inter,sans-serif;fill:var(--soft)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
-
-<style>
-header{background:var(--head);color:#fff}
-h1{font-size:clamp(28px,4.4vw,42px);max-width:24ch}
-header p{margin-top:8px}
-#ask{display:grid;grid-template-columns:320px minmax(0,1fr);gap:28px}
-@media(max-width:820px){#ask{grid-template-columns:minmax(0,1fr)}#ask>section{order:-1}}
-#ask h2{margin:14px 0 4px}#ask h2:first-child{margin-top:0}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
-#cash{font-size:15px;padding:5px 0}
-#need{color:var(--main)}
-#curve{height:clamp(240px,34vw,360px)}
-#rday{height:240px}
-#replay .chips button{text-align:left}
-.note{margin-top:8px}
-</style>
-<header class="band"><h1>How much spare reserve keeps a stablecoin paying on time?</h1>
-<p>A holder hands back a coin and asks for a dollar. The issuer has a few business days to pay, and most of its reserve has to be sold first. Pick a reserve and a run. This page simulates thousands of runs and finds how much extra reserve, beyond one dollar for every coin, keeps a serious miss below 1 chance in 100. A serious miss is more than 1 in 100 coins still unpaid when the time to pay runs out.</p></header>
-
-<main class="band" id="ask">
-<div>
-<h2>Reserve</h2>
-<div class="chips" id="examples" role="group" aria-label="Reserve examples"></div>
-<small id="source"></small>
-<div id="mix"></div>
-<div id="cash"></div>
-<h2>Run</h2>
-<div id="runc"></div>
-<div class="chips"><button id="share">Copy a link to this</button></div>
-<small id="shared" aria-live="polite"></small>
-</div>
-<section aria-live="polite" aria-busy="false" id="out">
-<div id="answer2"><b class="n" id="need">…</b><small id="needsay">extra reserve needed, as a share of all coins</small></div>
-<p id="needtext"></p>
-<p id="avg"></p>
-<svg id="curve" role="img" aria-label="Chance of a serious miss against extra reserve"></svg>
-<small id="curvekey">Each dot: the share of simulated runs with a serious miss, for that much extra reserve. The dashed line is 1 in 100.</small>
-<div class="chips"><button id="sure">How sure is this?</button></div>
-<p id="surep"></p>
-</section>
-</main>
-
-<section class="band" id="replay">
-<h2>Replay a real run</h2>
-<p class="note">The money that actually left, day by day, against the last public reserve report before it. Fixed in advance in <a href="https://github.com/vijayy-exe/pegstress/blob/main/docs/predictions.md">predictions</a>; results in <a href="https://github.com/vijayy-exe/pegstress/blob/main/docs/replays.md">replays</a>. Three events prove little, and a bank is not a stablecoin.</p>
-<div class="chips" id="evs" role="group" aria-label="Real runs"></div>
-<svg id="rday" role="img" aria-label="Asked for and paid, by day, in the replayed run"></svg>
-<p id="rsay"></p>
-</section>
-
-<section class="band" id="v1"><h2>Look inside one run</h2><p class="note">The version 1 explorer, kept as it was. Its inputs are made up, not measured: use it to see how a run unfolds day by day, not for the answer above.</p></section>
-<style>
-#top{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px}
-@media(max-width:820px){#top{grid-template-columns:minmax(0,1fr)}#top>section{order:-1}}
-#presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
-button[aria-pressed=true]{background:var(--main);color:var(--bg);border-color:var(--main)}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.2;font-weight:650;letter-spacing:-0.01em}
+h1{font-size:clamp(24px,3.6vw,36px);max-width:26ch}
+h2{font-size:19px;margin-bottom:10px}
+p{margin:0}
+a{color:var(--main)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+@media(max-width:520px){.wrap{padding:0 14px}}
+header{padding:28px 0 18px}
+.tag{margin-top:8px;color:var(--soft);font-size:15px}
+.tag b{color:var(--ink);font-weight:600}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:20px}
+@media(max-width:520px){.card{padding:16px}}
+#verdict{display:grid;gap:8px;margin-bottom:20px;border-left:6px solid var(--vc,var(--rule))}
+#verdict[data-v=pays]{--vc:var(--pays)}#verdict[data-v=close]{--vc:var(--close)}#verdict[data-v=misses]{--vc:var(--misses)}#verdict[data-v=depends]{--vc:var(--depends)}
+.vline{display:flex;align-items:center;gap:12px}
+.vline svg{flex:none;width:40px;height:40px}
+#vtext{font-size:clamp(26px,4.2vw,40px);font-weight:700;line-height:1.1;color:var(--vc,var(--ink))}
+#vsay{font-size:18px;max-width:60ch}
+#vmeta{color:var(--soft);font-size:14px}
+.busy{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--soft);min-height:24px}
+progress{width:160px;height:8px;accent-color:var(--main)}
+#verdict[aria-busy=true] #vtext,#verdict[aria-busy=true] #vsay{opacity:.45}
+.grid{display:grid;grid-template-columns:400px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stack{display:grid;gap:20px}
+.step{display:grid;gap:10px}
+.step+.step{margin-top:22px;padding-top:18px;border-top:1px solid var(--rule)}
+.hint{color:var(--soft);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button,.btn{font:600 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--main)}
+button.primary{background:var(--main);color:var(--onmain);border-color:var(--main)}
+button[aria-pressed=true]{border-color:var(--main);box-shadow:inset 0 0 0 1px var(--main);color:var(--main)}
 :focus-visible{outline:3px solid var(--main);outline-offset:2px}
-label{display:grid;grid-template-columns:1fr auto;font-size:15px;padding:5px 0}
-label output{font-weight:600;font-variant-numeric:tabular-nums}
-label input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--main)}
-#answer{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 28px;align-items:center;margin-bottom:12px}
-b.n{font-size:clamp(46px,7vw,72px);color:var(--miss);font-variant-numeric:tabular-nums}
-.bar{display:grid;grid-template-columns:128px minmax(0,1fr) 56px;gap:10px;align-items:center;font-size:14px;margin:4px 0}
-.bar i{height:14px;border-radius:0 4px 4px 0;min-width:2px}.bar span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
-#fan{height:clamp(330px,44vw,500px);cursor:pointer}
-small{font-size:14px;color:var(--soft);display:block}
-@media(max-width:560px){#answer{grid-template-columns:minmax(0,1fr)}}
-</style>
-<main class="band" id="top">
-<div><div id="presets"></div><div id="controls"></div></div>
-<section aria-live="polite">
-<div id="answer"><div><b class="n" id="p"></b><small>chance of missing the deadline<br>on more than 1% of all coins, made up inputs</small></div>
-<div id="bars"></div></div>
-<h2 id="say"></h2>
-<small id="key">Each line is one simulated run: share of all coins asked for, by day. Red runs missed. Click a line to open it.</small>
-<svg id="fan" role="img" aria-label="Simulated runs, share of coins asked for by day"></svg>
-</section></main>
-
-<style>
-#one{background:var(--zone)}#one .row{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:8px}
-#day{height:280px}#read{min-height:44px;font-size:15px;color:var(--ink)}
-.scroll{overflow-x:auto}table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--rule)}
-summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-</style>
-<section class="band" id="one"><div class="row"><h2 id="title"></h2><div><button id="bad">Next run that missed</button> <button id="ok">Next run that held</button></div></div>
-<svg id="day" role="img" aria-label="Asked for and paid, by day, in one run"></svg>
-<small id="read"></small>
-<details><summary>This run as a table</summary><div class="scroll"><table id="tab"></table></div></details></section>
-
-<style>#about{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}#about p{margin-top:6px}a{color:var(--main)}</style>
-<section class="band" id="about">
-<div><h2>What it does</h2><p>Requests arrive at random and each one can set off others. Cash pays first, oldest request first. The rest is sold cheapest first, loses a little to price impact, and settles some business days later. Weekends do not count.</p></div>
-<div><h2>What to trust</h2><p>The mechanics and the data, less the exact levels. The USDC and BUSD examples come from published reports, the other two are made up, and the pace and sizes of requests come from USDC redemptions in March 2023. What selling in a hurry costs is assumed, as is the 99% loss on the frozen deposit. This page runs the same random draws as the project's C++ core, and a test checks that the two agree run by run. <a href="https://github.com/vijayy-exe/pegstress">Code and findings</a>.</p></div>
-<div><h2>What it is not</h2><p>Unofficial. Not a compliance tool, not advice, and not endorsed by MAS or anyone else. The five business day default follows the <a href="https://www.mas.gov.sg/news/media-releases/2023/mas-finalises-stablecoin-regulatory-framework">MAS framework of August 2023</a>.</p></div>
+input,select,textarea{font:16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 10px;width:100%}
+textarea{padding:10px;min-height:96px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+label.f>span{color:var(--ink);font-weight:600}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 44px;gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px solid var(--rule)}
+.row .nm{grid-column:1/-1}
+.row button{padding:0;width:44px}
+.unit{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--soft);flex-wrap:wrap}
+.unit button{min-height:36px}
+#total{font-size:15px;font-weight:600}
+#total.warn{color:var(--misses)}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+legend{padding:0;margin-bottom:4px;font-weight:650;font-size:19px}
+.opt{display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 8px;align-items:start;padding:10px 12px;border:1px solid var(--rule);border-radius:8px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--main);box-shadow:inset 0 0 0 1px var(--main)}
+.opt input{width:20px;height:20px;min-height:0;margin:2px 0 0;accent-color:var(--main)}
+.opt b{font-weight:600}.opt small{grid-column:2;color:var(--soft);font-size:14px}
+details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--main)}
+details[open]>summary{margin-bottom:6px}
+#chart{display:block;width:100%;height:280px}
+#chart text{font:13px system-ui,sans-serif;fill:var(--soft)}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--soft);margin-top:8px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid var(--rule)}
+#cause{font-weight:600;font-size:17px;margin-bottom:8px}
+#fixlist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#fixlist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px;border:1px solid var(--rule);border-radius:8px}
+#fixlist li b{font-weight:600}#fixlist li small{color:var(--soft);font-size:14px;grid-column:1}
+#fixlist li button{grid-row:1/3;grid-column:2}
+@media(max-width:520px){#fixlist li{grid-template-columns:minmax(0,1fr)}#fixlist li button{grid-row:auto;grid-column:1;justify-self:start}}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+td.n,th.n{text-align:right}
+tr.diff td{font-weight:650}tr.diff td:first-child::before{content:"Changed: ";color:var(--main)}
+.scroll{overflow-x:auto}
+ul.plain{margin:0;padding-left:18px;display:grid;gap:6px}
+footer{margin:28px 0 40px;color:var(--soft);font-size:14px;display:grid;gap:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#report{display:none}
+@media print{
+  body{background:#fff;color:#000;font-size:12px}
+  body>*:not(#report){display:none!important}
+  #report{display:block;max-width:none;padding:0}
+  #report h1{font-size:22px}#report h2{font-size:15px;margin:14px 0 4px}
+  #report svg{height:200px;width:100%}
+  #report table{font-size:11px}
+  @page{margin:14mm}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<a class="sr" href="#setup">Skip to the reserve</a>
+<header class="wrap">
+<h1>Can this reserve pay everyone on time in a bad run?</h1>
+<p class="tag"><b>A test under stated assumptions. Not advice, not an assessment of an issuer.</b> Runs in your browser. Nothing you type leaves this page.</p>
+</header>
+<main class="wrap">
+<section class="card" id="verdict" aria-busy="true" aria-labelledby="vtext">
+<div class="vline"><svg id="vicon" viewBox="0 0 40 40" aria-hidden="true"></svg><h2 id="vtext" style="margin:0">Testing the example…</h2></div>
+<p id="vsay" aria-live="polite"></p>
+<p id="vmeta"></p>
+<div class="busy" id="busy"><progress id="prog" max="1" value="0" aria-label="Test progress"></progress><span id="busyt">Starting</span></div>
 </section>
-
+<div class="grid">
+<form class="card" id="setup" onsubmit="return false" aria-label="The test">
+<div class="step">
+<h2>1. Your reserve</h2>
+<p class="hint">Start from an example, or type your own.</p>
+<div class="chips" id="examples" role="group" aria-label="Examples"></div>
+<p class="hint" id="exsource"></p>
+<label class="f"><span>Coins issued</span><input id="coins" inputmode="decimal" autocomplete="off" aria-describedby="coinshint"><small id="coinshint" class="hint">Type 1500000000 or 1.5b.</small></label>
+<div class="unit" role="group" aria-label="Amounts in"><span>Amounts in</span><button type="button" id="u-money" aria-pressed="true">money</button><button type="button" id="u-pct" aria-pressed="false">% of coins</button></div>
+<div class="rows" id="rows"></div>
+<div class="chips"><button type="button" id="addrow">Add a holding</button></div>
+<details id="pastebox"><summary>Paste rows from a spreadsheet</summary>
+<p class="hint">One row per holding: name, kind, amount. A row with kind "coins" sets coins issued. Kinds: cash, repo, bills, notes, frozen.</p>
+<label class="f"><span class="sr">Rows to paste</span><textarea id="paste" placeholder="Cash at banks,cash,200000000&#10;Treasury bills,bills,800000000&#10;Coins issued,coins,1000000000"></textarea></label>
+<div class="chips"><button type="button" id="usepaste">Use these rows</button></div>
+<p class="hint" id="pastemsg" role="status"></p>
+</details>
+<p id="total" role="status"></p>
+<details><summary>What each kind means</summary><ul class="plain hint" id="kindlist"></ul></details>
+</div>
+<div class="step"><fieldset id="runs"><legend>2. The run</legend></fieldset>
+<details id="custom"><summary>Other size</summary>
+<label class="f"><span>Times the pace of USDC in March 2023: <output id="scalev"></output></span><input type="range" id="scale" min="0.5" max="5" step="0.5" value="2"></label>
+<div class="chips"><button type="button" id="usescale">Use this size</button></div>
+</details></div>
+<div class="step"><fieldset id="deadlines"><legend>3. The deadline</legend></fieldset>
+<p class="hint">A 24 hour deadline is not offered. The test counts business days, and sales cannot settle at weekends.</p></div>
+</form>
+<div class="stack">
+<section class="card" id="breaks" aria-labelledby="bh"><h2 id="bh">What breaks first</h2>
+<p id="cause"></p>
+<p class="hint" id="chartsay"></p>
+<svg id="chart" role="img" aria-labelledby="chartsay"></svg>
+<div class="key" aria-hidden="true"><span><i style="background:var(--paid)"></i>Paid</span><span><i style="background:var(--wait)"></i>Waiting, not yet due</span><span><i style="background:repeating-linear-gradient(45deg,var(--late) 0 3px,transparent 3px 6px)"></i>Late</span><span><i style="background:var(--wkend)"></i>Weekend</span></div>
+<details><summary>This run as a table</summary><div class="scroll"><table id="daytab"></table></div></details>
+</section>
+<section class="card" id="fixes" aria-labelledby="fh" aria-busy="true"><h2 id="fh">How to fix it</h2>
+<p class="hint" id="fixnote"></p>
+<ol id="fixlist"></ol>
+</section>
+<section class="card" id="compare" aria-labelledby="ch"><h2 id="ch">Compare</h2>
+<p class="hint" id="cmpnote">Keep this setup as A, change something, then compare.</p>
+<div class="chips"><button type="button" id="keepa">Keep this as A</button><button type="button" id="cleara" hidden>Clear A</button></div>
+<div class="scroll"><table id="cmp" hidden></table></div>
+</section>
+<section class="card" id="take" aria-labelledby="th"><h2 id="th">Take it away</h2>
+<div class="chips"><button type="button" class="primary" id="print">Print or save a one page report</button><button type="button" id="share">Copy a link</button></div>
+<p class="hint" id="shared" role="status"></p>
+</section>
+<section class="card" id="sure" aria-labelledby="sh"><h2 id="sh">How sure is this?</h2>
+<ul class="plain" id="surelist"></ul>
+</section>
+</div>
+</div>
+</main>
+<footer class="wrap" id="foot"></footer>
+<section id="report" class="wrap" aria-hidden="true"></section>
 <script id="engine">
 // A port of the C++ core for Poisson, Hawkes and replayed runs with no feedback.
 // Same generator, same draws, same order. tests/test_explorer.py compares them.
@@ -329,230 +384,482 @@ const model = (() => {
 })();
 if (typeof module !== "undefined") module.exports = { model, DATA };
 </script>
-<script>
-{
-const $ = id => document.getElementById(id), pc = (v, d = 1) => (100 * v).toFixed(d) + "%";
-const PATHS = 2000, DRAWS = 20;
-// Dated public reserves, and illustrative ones labelled as such. Shares of the reserve.
-const EX = [
-  ["USDC, 31 Jan 2023", { bills: 79.5125, cash: 12.6927, frozen: 7.7948 }, "Circle, reserve report for January 2023, examined by Deloitte, 2 Mar 2023. The 3.3 billion at Silicon Valley Bank is shown as frozen, which is harsher than what happened. Not an assessment of Circle.", "https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/USDCAttestationReports/2023%20USDC_Circle%20Examination%20Report%20January%202023.pdf"],
-  ["BUSD, 30 Dec 2022", { bills: 22.8089, repo: 73.7723, cash: 3.4188 }, "Withum (auditor name not confirmed from the archived text), examination of Paxos BUSD as of 30 Dec 2022. Overnight repo is assumed to return cash the next business day. Not an assessment of Paxos.", "http://web.archive.org/web/20230209233119id_/https://paxos.com/wp-content/uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf"],
-  ["Cash and bills", { bills: 80, cash: 20 }, "Made up: 20% cash at banks, 80% Treasury bills.", ""],
-  ["With two year notes", { bills: 40, notes: 40, cash: 20 }, "Made up. A two year note is assumed to lose 2% when sold in a hurry.", ""],
-];
-const M = [["repo", "Overnight loans, back next business day"], ["bills", "Treasury bills, sold at almost no loss"], ["notes", "Two year notes, may sell at a 2% loss"], ["frozen", "Frozen, cannot be reached in time"]];
-const R = [["run", "Size of the run", 1, 5, 0.5], ["days", "Business days allowed to pay", 1, 10, 1]];
-let st = { mix: { ...EX[0][1] }, run: 2, days: 5, ex: 0 }, job = 0, worker = null, last = null;
-
-$("examples").innerHTML = EX.map((e, i) => `<button data-i="${i}">${e[0]}</button>`).join("");
-$("mix").innerHTML = M.map(([k, n]) => `<label for="m-${k}"><span>${n}</span><output id="mo-${k}"></output><input id="m-${k}" type="range" min="0" max="100" step="0.5"></label>`).join("");
-$("runc").innerHTML = R.map(([k, n, a, b, s]) => `<label for="r-${k}"><span>${n}</span><output id="ro-${k}"></output><input id="r-${k}" type="range" min="${a}" max="${b}" step="${s}"></label>`).join("") + `<small id="runsay"></small>`;
-$("evs").innerHTML = DATA.events.map((e, i) => `<button data-i="${i}">${e.name}</button>`).join("");
-
-function mixShares() { // cash is whatever the other kinds leave
-  const m = {}; let used = 0; for (const [k] of M) { m[k] = (st.mix[k] || 0) / 100; used += m[k]; }
-  m.cash = Math.max(0, 1 - used); return m;
-}
-function show() {
-  for (const [k] of M) { $("m-" + k).value = st.mix[k] || 0; $("mo-" + k).textContent = +(st.mix[k] || 0).toFixed(1) + "%"; }
-  $("cash").innerHTML = `Cash at banks: <b>${pc(mixShares().cash)}</b> (the rest)`;
-  $("r-run").value = st.run; $("ro-run").textContent = st.run + " times";
-  $("r-days").value = st.days; $("ro-days").textContent = st.days;
-  const d = model.demand(st.run);
-  $("runsay").textContent = `${st.run} times the pace at which USDC was handed back in March 2023: ${d < 1 ? "about " + Math.round(100 * d) + "% of all coins" : "enough to ask for every coin"} over 30 days, in requests of the sizes seen then.`;
-  const e = EX[st.ex]; $("source").innerHTML = st.ex >= 0 ? (e[3] ? `<a href="${e[3]}">Source</a>: ` : "") + e[2] : "Your own mix. What each kind costs to sell, and how fast it turns into cash, is in its label.";
-  document.querySelectorAll("#examples button").forEach((b, i) => b.setAttribute("aria-pressed", String(i === st.ex)));
-}
-function link() {
-  const m = M.map(([k]) => k + "." + (st.mix[k] || 0)).join(",");
-  return `#mix=${m}&run=${st.run}&days=${st.days}` + (st.ex >= 0 ? `&ex=${st.ex}` : "");
-}
-function read(h) {
-  const q = new URLSearchParams(h.replace(/^#/, "")); if (!q.has("mix")) return false;
-  const mix = {}; let sum = 0;
-  for (const part of q.get("mix").split(",")) { const [k, v] = part.split("."), x = +part.slice(k.length + 1); if (M.some(m => m[0] === k) && x >= 0 && x <= 100) { mix[k] = x; sum += x; } }
-  const run = +q.get("run"), days = +q.get("days");
-  if (sum > 100 || !(run >= 1 && run <= 5) || !(days >= 1 && days <= 10 && days % 1 === 0)) return false;
-  const ex = q.has("ex") ? +q.get("ex") : -1;
-  const same = ex >= 0 && ex < EX.length && M.every(([k]) => (EX[ex][1][k] || 0) === (mix[k] || 0));
-  st = { mix, run, days, ex: same ? ex : -1 }; return true;
-}
-function engine() {
-  if (!worker) {
-    const src = $("engine").textContent + $("model").textContent + `
-      onmessage = e => { const m = e.data;
-        if (m.kind === "central") { for (const n of m.paths) postMessage({ id: m.id, kind: m.kind, paths: n, r: pegstress.findBuffer(model.make(m.mix, m.run, m.days, null), n) }); return; }
-        const out = [], curves = [];
-        for (let i = 0; i < m.draws; i++) { const g = pegstress.rng(777, i), u = Array.from({ length: 8 }, () => g.uniform());
-          const r = pegstress.findBuffer(model.make(m.mix, m.run, m.days, u, g), m.paths); out.push(r.above ? Infinity : r.buffer);
-          curves.push([r.grid, r.p]);
-          postMessage({ id: m.id, kind: "tick", done: i + 1, r: out.slice() }); }
-        // The chance averaged over the draws, linear between each draw's grid points,
-        // as Answer.averaged in pegstress/answer.py.
-        const grid = [...new Set(curves.flatMap(c => c[0]))].sort((a, b) => a - b);
-        const at = (gs, ps, x) => { if (x >= gs.at(-1)) return ps.at(-1); let k = 1; while (gs[k] < x) k++;
-          return ps[k - 1] + (ps[k] - ps[k - 1]) * (x - gs[k - 1]) / (gs[k] - gs[k - 1]); };
-        const mean = grid.map(x => curves.reduce((s, c) => s + at(c[0], c[1], x), 0) / curves.length);
-        const k = mean.findIndex(v => v <= 0.01);
-        const avg = k < 0 ? Infinity : k === 0 ? grid[0] : grid[k - 1] + (mean[k - 1] - 0.01) / (mean[k - 1] - mean[k]) * (grid[k] - grid[k - 1]);
-        postMessage({ id: m.id, kind: m.kind, r: out, avg, atPar: mean[0] }); };`;
-    worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
-    worker.onmessage = got;
+<script id="rules">
+// Written by scripts/explorer_data.py --rules from pegstress/product.py. Do not edit.
+const RULES = {"RULES":{"serious":0.01,"pays_max":0.005,"close_max":0.01,"central_paths":4000,"draws":24,"draw_paths":500,"draw_seed":20261224,"horizon_days":30},"KINDS":{"cash":["Cash at banks","paid out the same day",0.0,0,0.0,"bank_deposit"],"repo":["Overnight loans","back the next business day",0.0,1,0.0,"cash"],"bills":["Treasury bills","sold at almost no loss, cash the next business day",0.0001,1,0.0016,"mas_bill"],"notes":["Two year notes","may sell at about a 2% loss",0.02,1,0.0048,"sgs"],"frozen":["Deposit at a bank that fails","locked for 60 days in this test",0.99,60,0.0,"bank_deposit"]},"ORDER":["bills","cash","repo","notes","frozen"],"RUNS":{"march2023":[1.0,"Like USDC in March 2023","about 40% of coins asked back over 30 days"],"twice":[2.0,"Twice as bad","about 80% of coins asked back over 30 days"],"three":[3.0,"Three times as bad","every coin asked back within 30 days"]},"DEADLINES":{"5":"MAS stablecoin framework, 15 Aug 2023","2":"US OCC rule, 23 Oct 2026","1":"HKMA guideline, Aug 2025"},"INPUTS":["how much one request sets off others","how fast requests come","how long a burst lasts","which sizes of request turn up","what selling bills costs","how much a big sale moves the price","how long a sale keeps prices down","which day the run starts"],"VERDICTS":{"pays":"Pays on time in this test","close":"Close to the limit","misses":"Misses the deadline in this test","depends":"Depends on assumptions"},"CAUSES":{"locked":"Money is locked in the failed bank deposit past the deadline.","settle":"Bills were sold in time, but the cash arrived after the deadline.","loss":"Selling in a hurry lost enough to leave coins unpaid.","few":"More was asked for than the reserve could raise in time."},"LADDER":[0.01,0.02,0.03,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5,0.6,0.7,0.8],"FIXES":[["bills_to_cash","bills","cash","Move {x} from bills to cash."],["add_cash",null,"cash","Add {x} of cash to the reserve."],["notes_to_bills","notes","bills","Move {x} from two year notes to bills."],["frozen_to_cash","frozen","cash","Move {x} from the failing bank to other banks."],["bills_to_repo","bills","repo","Move {x} from bills to overnight loans."]],"YIELD_OF":{"cash":null,"repo":"SOFR","bills":"DTB3","notes":"DGS2","frozen":null},"YIELDS":{"accessed":"2026-12-24","date":"2026-12-22","series":{"DTB3":{"what":"3 month Treasury bill, secondary market rate, discount basis","percent":4.34,"source":"Board of Governors of the Federal Reserve System, H.15","via":"FRED, Federal Reserve Bank of St. Louis, https://fred.stlouisfed.org/series/DTB3","csv":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3&cosd=2026-12-15&coed=2026-12-22"},"DGS2":{"what":"2 year Treasury, constant maturity","percent":4.85,"source":"Board of Governors of the Federal Reserve System, H.15","via":"FRED, Federal Reserve Bank of St. Louis, https://fred.stlouisfed.org/series/DGS2","csv":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2&cosd=2026-12-15&coed=2026-12-22"},"SOFR":{"what":"Secured Overnight Financing Rate","percent":4.17,"source":"Federal Reserve Bank of New York","via":"FRED, Federal Reserve Bank of St. Louis, https://fred.stlouisfed.org/series/SOFR","csv":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR&cosd=2026-12-15&coed=2026-12-22"}}},"EXAMPLES":[{"id":"usdc2023","name":"USDC, 31 Jan 2023, with the Silicon Valley Bank deposit frozen","short":"USDC, 31 Jan 2023","as_of":"2023-01-31","made_up":false,"source":"Circle, USDC reserve report for January 2023, examined by Deloitte & Touche LLP, dated 2 Mar 2023, https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/USDCAttestationReports/2023%20USDC_Circle%20Examination%20Report%20January%202023.pdf ; 3.3 billion at SVB per Circle, 12 Mar 2023, https://www.circle.com/pressroom/3-3-billion-of-usdc-reserve-risk-removed-dollar-de-peg-closes The 3.3 billion at Silicon Valley Bank is from Circle, 12 and 13 Mar 2023: https://www.circle.com/pressroom/3-3-billion-of-usdc-reserve-risk-removed-dollar-de-peg-closes. Treated as frozen, which is harsher than what happened.","coins":42288053870,"holdings":[["Circle Reserve Fund","bills",33662183796],["Cash at other banks","cash",5373550278],["Cash at Silicon Valley Bank","frozen",3300000000]]},{"id":"busd2022","name":"BUSD, 30 Dec 2022","short":"BUSD, 30 Dec 2022","as_of":"2022-12-30","made_up":false,"source":"Withum (auditor name not confirmed from the archived text), examination of Paxos BUSD as of 30 Dec 2022, dated 25 Jan 2023, captured 9 Feb 2023, http://web.archive.org/web/20230209233119id_/https://paxos.com/wp-content/uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf Reverse repos are treated as overnight loans.","coins":16715680443.7,"holdings":[["US Treasury bills","bills",3888435500],["Reverse repurchase agreements","repo",12576600064],["Cash","cash",582836893]]},{"id":"bills80","name":"80% bills, 20% cash (made up)","short":"80% bills, 20% cash","as_of":"","made_up":true,"source":"Made up, to try a plain mix.","coins":1000000000,"holdings":[["Treasury bills","bills",800000000],["Cash at banks","cash",200000000]]},{"id":"notes40","name":"40% two year notes (made up)","short":"40% two year notes","as_of":"","made_up":true,"source":"Made up. The 2% loss on a quick sale of two year notes is an assumption.","coins":1000000000,"holdings":[["Cash at banks","cash",200000000],["Treasury bills","bills",400000000],["Two year notes","notes",400000000]]}],"ASSUMPTIONS":["Requests follow the pace and sizes of USDC redemptions in March 2023, times the run size.","The run lasts 30 days. Weekends are closed. There are no holidays.","Cash pays the same day. Bills, overnight loans and notes pay the next business day.","Selling costs are assumed: bills lose about 0.01% plus a little for size, notes about 2%.","A deposit at a bank that fails is locked for 60 days and loses 99% if sold.","The reserve sells only to pay requests already made, never ahead of a weekend.","Yields are from FRED for {date}. Cash at banks is assumed to earn nothing."],"DISCLAIMER":"A test under stated assumptions. Not advice, not an assessment of an issuer.","DEFAULT":{"example":"usdc2023","run":"march2023","deadline":5},"VERSION":"0.2.0"};
+</script>
+<script id="product">
+// The product test, step for step as pegstress/product.py. RULES comes from that file
+// through scripts/explorer_data.py. tests/test_product.py runs both on the examples
+// and checks they agree.
+const product = (() => {
+  const R = RULES.RULES, K = RULES.KINDS, ORDER = RULES.ORDER;
+  function mulberry(seed) {
+    let a = seed >>> 0;
+    return { uniform() {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    } };
   }
-  return worker;
-}
-const say = b => b === Infinity ? "more than 50%" : pc(b);
-function got(e) {
-  const m = e.data; if (m.id !== job) return;
-  if (m.kind === "tick") { const v = m.r.slice().sort((a, b) => a - b); $("surep").textContent = `Tried ${m.done} of ${DRAWS} settings of the inputs that could not be measured well. So far the extra reserve needed runs from ${say(v[0])} to ${say(v.at(-1))}. Still working…`; return; }
-  if (m.kind === "central") {
-    last = m.r; const r = m.r, b = r.above ? Infinity : r.buffer;
-    $("need").textContent = b === 0 ? "None" : say(b);
-    $("needsay").textContent = b === 0 ? "extra reserve needed" : "extra reserve needed, as a share of all coins, held in the same mix as the reserve";
-    $("needtext").textContent = b === 0 ? `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss, already below 1 in 100.`
-      : r.above ? "Even half again as much reserve leaves more than 1 in 100 runs with a serious miss." + (st.days === 1 ? " With one day to pay, a request made at the weekend falls due on Monday, before a sale made on Monday has settled. Extra reserve held in the same mix does not fix that, because this model sells only for requests already made; cash held over the weekend would." : "") : `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss. With ${say(b)} more, it falls to 1 in 100.`;
-    const done = m.paths >= PATHS;
-    $("needtext").textContent += done ? ` From ${PATHS.toLocaleString("en")} simulated runs.` : ` A first look from ${m.paths} runs; refining…`;
-    $("out").setAttribute("aria-busy", String(!done)); curve(r);
-    // Once the calibrated answer is final, work out the averaged one too, as the
-    // README gives both.
-    if (done) { $("avg").textContent = "Averaged over settings of what could not be measured well: working…"; startRange(); }
-    return;
+  const total = s => s.holdings.reduce((a, h) => a + h.amount, 0);
+  const ratio = s => total(s) / s.coins;
+  const runScale = s => s.scale != null ? s.scale : RULES.RUNS[s.run][0];
+  function byKind(s) { const o = {}; for (const k of ORDER) o[k] = 0; for (const h of s.holdings) o[h.kind] += h.amount; return o; }
+  function mix(s) { const t = total(s), b = byKind(s), m = {}; for (const k of ORDER) if (b[k] > 0) m[k] = b[k] / t; return m; }
+  const config = (s, u, r) => model.make(mix(s), runScale(s), s.deadline, u, r)(ratio(s) - 1);
+  const bad = (r, c) => r.peak / c.circulation > R.serious;
+  function chance(c, paths) { let m = 0; const res = new Array(paths); for (let i = 0; i < paths; i++) { const r = pegstress.run(c, i, false); res[i] = r; if (bad(r, c)) m++; } return [m / paths, res]; }
+  function band(p) { return p <= R.pays_max ? "pays" : p <= R.close_max ? "close" : "misses"; }
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  function median(a) { const v = a.slice().sort((x, y) => x - y), n = v.length; return n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; }
+  function corr(x, y) {
+    const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < x.length; i++) { const a = x[i] - mx, b = y[i] - my; sxy += a * b; sxx += a * a; syy += b * b; }
+    return sxy / Math.sqrt(sxx * syy);
   }
-  const v = m.r.slice().sort((a, b) => a - b), lo = v[1], hi = v[v.length - 2];
-  $("avg").textContent = `Averaged over ${DRAWS} settings of what could not be measured well: ${m.avg === 0 ? "none" : say(m.avg)}. It keeps the chance at or below 1% if those ranges are right. The README uses 100 settings and more runs, so its figures differ a little.`;
-  $("surep").textContent = `Some things could not be measured well: how much one request sets off others, how fast requests come, how long a burst lasts, which sizes turn up, what selling in a hurry costs, and how long a big sale keeps prices down. Over ${DRAWS} settings of those, the extra reserve needed was between ${say(lo)} and ${say(hi)} in ${DRAWS - 2} of ${DRAWS}.${lo < 0.005 && hi > 0.03 ? " The answer jumps rather than spreads: depending on those inputs it is close to zero or close to the higher figure, little in between." : ""} Averaged over those settings, ${pc(m.atPar, 1)} of runs miss seriously with no extra reserve, and the extra reserve that brings that to 1 in 100 is ${m.avg === 0 ? "none" : say(m.avg)}. If you believe those ranges, that averaged figure is the safer answer. Each figure here comes from ${PATHS.toLocaleString("en")} simulated runs, or 500 when trying settings, so it carries some chance error too.`;
-}
-function go() {
-  show(); job++; if (worker) { worker.terminate(); worker = null; } $("out").setAttribute("aria-busy", "true"); $("need").textContent = "…"; $("needtext").textContent = "Simulating…"; $("surep").textContent = ""; $("avg").textContent = "";
-  engine().postMessage({ id: job, kind: "central", mix: mixShares(), run: st.run, days: st.days, paths: [500, PATHS] });
-}
-function curve(r) {
-  const el = $("curve"), w = el.clientWidth, h = el.clientHeight, L = 48, B = 26, T = 10, Rt = 12;
-  const n = r.grid.findIndex(g => g >= Math.max(0.1, (r.above ? 0.5 : r.buffer) * 1.6)), gx = r.grid.slice(0, n < 0 ? undefined : n + 1), px = r.p.slice(0, gx.length);
-  const nice = v => [0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 1].find(t => t >= v - 1e-12) || 1, xm = nice(gx.at(-1) || 0.1), ym = nice(Math.max(0.02, ...px));
-  const x = v => L + v / xm * (w - L - Rt), y = v => T + (1 - v / ym) * (h - T - B);
-  let g = "";
-  for (let i = 0; i <= 4; i++) { const v = ym * i / 4; g += `<line x1="${L}" x2="${w - Rt}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${pc(v, ym < 0.1 ? 1 : 0)}</text>`; }
-  for (let i = 0; i <= 4; i++) { const v = xm * i / 4; g += `<text x="${x(v)}" y="${h - 6}" text-anchor="middle">${pc(v, xm <= 0.1 ? 1 : 0)}</text>`; }
-  g += `<line x1="${L}" x2="${w - Rt}" y1="${y(0.01)}" y2="${y(0.01)}" stroke="var(--miss)" stroke-dasharray="5 4"/>`;
-  g += `<path d="${gx.map((v, i) => (i ? "L" : "M") + x(v).toFixed(1) + " " + y(px[i]).toFixed(1)).join("")}" fill="none" stroke="var(--main)" stroke-width="2"/>`;
-  g += gx.map((v, i) => `<circle cx="${x(v)}" cy="${y(px[i])}" r="3.5" fill="var(--main)"/>`).join("");
-  if (!r.above) g += `<line x1="${x(r.buffer)}" x2="${x(r.buffer)}" y1="${y(ym)}" y2="${y(0)}" stroke="var(--ink)" stroke-dasharray="2 3"/>`;
-  el.innerHTML = g;
-  el.setAttribute("aria-label", "Chance of a serious miss against extra reserve: " + gx.map((v, i) => `${pc(v)} extra, ${pc(px[i])}`).join("; "));
-}
-function replay(i) {
-  const e = DATA.events[i], c = model.replay(e), r = pegstress.run(c, 0, true), F = e.circulation, el = $("rday");
-  document.querySelectorAll("#evs button").forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
-  const w = el.clientWidth, h = el.clientHeight, L = 48, B = 26, T = 10, Rt = 12, n = r.days.length, top = Math.max(0.05, r.asked / F) * 1.1;
-  const x = d => L + d / n * (w - L - Rt), y = v => T + (1 - v / top) * (h - T - B);
-  let g = ""; for (let k = 0; k <= 4; k++) { const v = top * k / 4; g += `<line x1="${L}" x2="${w - Rt}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${pc(v, 0)}</text>`; }
-  for (let d = 0; d <= n; d += Math.max(1, Math.round(n / 6))) g += `<text x="${x(d)}" y="${h - 6}" text-anchor="middle">${d ? "day " + d : "calendar days"}</text>`;
-  const ln = k => "M" + x(0) + " " + y(0) + r.days.map(d => `L${x(d.day).toFixed(1)} ${y(d[k] / F).toFixed(1)}`).join("");
-  g += `<path d="${ln("asked")}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="${ln("paid")}" fill="none" stroke="var(--main)" stroke-width="2.5" stroke-dasharray="6 3"/>`;
-  g += `<path d="${ln("over")}" fill="none" stroke="var(--miss)" stroke-width="2.5"/>`;
-  el.innerHTML = g;
-  const cover = e.buckets.reduce((s, b) => s + (b.lag <= e.window ? b.amount * (1 - b.haircut) : 0), 0) / e.run.reduce((s, v) => s + v, 0);
-  $("rsay").textContent = `Black: asked for. Blue, dashed: paid. Red: unpaid past the time allowed (${e.window} business day${e.window > 1 ? "s" : ""}). `
-    + (r.peak / F > 0.01 ? `In the replay ${pc(r.peak / F)} of the total went unpaid past the deadline: a serious miss.` : "In the replay everyone was paid in time.")
-    + ` What happened: ${e.missed ? "the bank was closed on 10 Mar 2023." : "no failed payout was reported."} Cash and assets that turn into cash in time cover the run ${cover.toFixed(2)} times, which on these three events tells the same story with one division.`;
-}
-$("examples").addEventListener("click", e => { const i = e.target.dataset.i; if (i) { st.ex = +i; st.mix = { ...EX[i][1] }; go(); } });
-$("mix").addEventListener("change", e => {
-  const k = e.target.id.slice(2); let v = +e.target.value, other = 0;
-  for (const [j] of M) if (j !== k) other += st.mix[j] || 0;
-  st.mix[k] = Math.min(v, 100 - other); st.ex = -1; go();
-});
-$("mix").addEventListener("input", e => { const k = e.target.id.slice(2); $("mo-" + k).textContent = e.target.value + "%"; });
-$("runc").addEventListener("change", e => { st[e.target.id.slice(2)] = +e.target.value; go(); });
-$("runc").addEventListener("input", e => { const k = e.target.id.slice(2); $("ro-" + k).textContent = e.target.value + (k === "run" ? " times" : ""); });
-function startRange() { $("surep").textContent = "Starting…"; engine().postMessage({ id: job, kind: "range", mix: mixShares(), run: st.run, days: st.days, paths: 500, draws: DRAWS }); }
-$("sure").addEventListener("click", () => { $("surep").scrollIntoView({ block: "nearest" }); if (!$("surep").textContent) startRange(); });
-$("share").addEventListener("click", async () => { history.replaceState(null, "", link()); try { await navigator.clipboard.writeText(location.href); $("shared").textContent = "Link copied."; } catch { $("shared").textContent = "Link is in the address bar."; } });
-$("evs").addEventListener("click", e => { const i = e.target.dataset.i; if (i) replay(+i); });
-addEventListener("hashchange", () => { if (read(location.hash)) go(); });
-read(location.hash); go(); replay(2);
-let w0 = innerWidth; addEventListener("resize", () => { if (innerWidth !== w0) { w0 = innerWidth; if (last) curve(last); const p = document.querySelector("#evs [aria-pressed=true]"); if (p) replay(+p.dataset.i); } });
-}
+  function std(a) { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); }
+  function decides(us, ps, stat) {
+    if (std(ps) === 0) return null;
+    let best = -1, name = null;
+    for (let i = 0; i < 8; i++) {
+      const x = us.map((u, j) => i === 3 ? stat[j] : u[i]);
+      if (std(x) === 0) continue;
+      const c = Math.abs(corr(x, ps));
+      if (c > best + 1e-12) { best = c; name = RULES.INPUTS[i]; }
+    }
+    return name;
+  }
+  // The calibrated chance and, with draws, the averaged one. tick(done, of) reports progress.
+  function assess(s, withDraws, tick) {
+    const [central, out] = chance(config(s, null), R.central_paths);
+    if (!withDraws) return { central, out };
+    const r = mulberry(R.draw_seed), m0 = mean(DATA.sizes), ps = [], us = [], stat = [];
+    for (let j = 0; j < R.draws; j++) {
+      const u = []; for (let i = 0; i < 8; i++) u.push(r.uniform());
+      const c = config(s, u, r);
+      ps.push(chance(c, R.draw_paths)[0]); us.push(u); stat.push(mean(c.sizes) / m0);
+      if (tick) tick(j + 1, R.draws);
+    }
+    return { central, averaged: mean(ps), out, ps, us, stat };
+  }
+  function pick(out, circ) {
+    const badIdx = []; out.forEach((r, i) => { if (r.peak / circ > R.serious) badIdx.push(i); });
+    if (badIdx.length) { badIdx.sort((i, j) => out[i].peak - out[j].peak || i - j); return badIdx[Math.floor(badIdx.length / 2)]; }
+    let best = 0; out.forEach((r, i) => { if (r.asked > out[best].asked) best = i; }); return best;
+  }
+  function cause(s, path) {
+    const base = config(s, null), m = mix(s);
+    const missed = f => { const c = JSON.parse(JSON.stringify(base)); c.buckets.forEach(f); return bad(pegstress.run(c, path, false), c); };
+    if (m.frozen && !missed(b => { if (b.name === "frozen") { b.haircut = 0; b.lag = 0; b.impact = 0; } })) return "locked";
+    if (!missed(b => { b.lag = 0; })) return "settle";
+    if (!missed(b => { b.haircut = 0; b.impact = 0; })) return "loss";
+    return "few";
+  }
+  function days(s, path) {
+    const c = config(s, null), F = c.circulation;
+    return pegstress.run(c, path, true).days.map(d => ({ day: d.day, weekday: (c.weekday + d.day - 1) % 7, open: d.open, asked: d.asked / F, paid: d.paid / F, late: d.over / F }));
+  }
+  function changed(s, key, x) {
+    const f = RULES.FIXES.find(g => g[0] === key), src = f[1], dst = f[2], amt = x * s.coins, have = byKind(s);
+    if (src !== null && have[src] + 1e-9 * s.coins < amt) return null;
+    const hs = s.holdings.map(h => ({ ...h }));
+    if (src !== null) { let left = amt; for (const h of hs) if (h.kind === src && left > 0) { const take = Math.min(h.amount, left); h.amount -= take; left -= take; } }
+    const t = hs.find(h => h.kind === dst);
+    if (!t) hs.push({ name: K[dst][0], kind: dst, amount: amt }); else t.amount += amt;
+    return { ...s, holdings: hs.filter(h => h.amount > 0) };
+  }
+  const yieldOf = k => { const id = RULES.YIELD_OF[k]; return id === null ? 0 : RULES.YIELDS.series[id].percent / 100; };
+  function fixCost(s, key, x) { const f = RULES.FIXES.find(g => g[0] === key), amt = x * s.coins; return amt * ((f[1] !== null ? yieldOf(f[1]) : yieldOf("bills")) - yieldOf(f[2])); }
+  function findFixes(s, tick, most = 3) {
+    const found = [], checked = [], have = byKind(s), todo = RULES.FIXES.filter(f => f[1] === null || have[f[1]] > 0);
+    todo.forEach(([key, src, , text], n) => {
+      for (const x of RULES.LADDER) {
+        const t = changed(s, key, x); if (t === null) break;
+        let c = assess(t, false).central; checked.push({ fix: key, x, central: c });
+        if (tick) tick(n, todo.length, x);
+        if (band(c) !== "pays") continue;
+        const a = assess(t, true); checked[checked.length - 1].averaged = a.averaged;
+        if (band(a.averaged) === "pays") { found.push({ fix: key, x, text, central: a.central, averaged: a.averaged, cost: fixCost(s, key, x) }); break; }
+      }
+    });
+    const order = k => RULES.FIXES.findIndex(f => f[0] === k);
+    found.sort((a, b) => a.x - b.x || order(a.fix) - order(b.fix));
+    return { fixes: found.slice(0, most), checked };
+  }
+  // The verdict and what breaks first; fixes come separately, as they take longer.
+  function test(s, tick) {
+    const a = assess(s, true, tick), bc = band(a.central), ba = band(a.averaged);
+    const verdict = bc === ba ? bc : "depends", circ = 1e9;
+    const peaks = a.out.map(r => r.peak / circ), badRuns = a.out.filter((r, i) => peaks[i] > R.serious);
+    const path = pick(a.out, circ), matters = decides(a.us, a.ps, a.stat);
+    return { verdict, central: a.central, averaged: a.averaged, draws: a.ps, decides: verdict === "depends" ? matters : null, matters,
+      shortfall: badRuns.length ? median(badRuns.map(r => r.peak / circ)) : null,
+      first_day: badRuns.length ? median(badRuns.map(r => r.first)) : null,
+      path, cause: peaks[path] > R.serious ? cause(s, path) : null, days: days(s, path), fixes: [], checked: [] };
+  }
+  function fixed(x, d) { return (Math.floor(x * 10 ** d + 0.5) / 10 ** d).toFixed(d); }
+  const pct = (x, d = 1) => fixed(100 * x, d) + "%";
+  function money(x) {
+    const a = Math.abs(x);
+    for (const [div, unit] of [[1e12, "trillion"], [1e9, "billion"], [1e6, "million"]]) if (a >= div) return fixed(x / div, a < 10 * div ? 1 : 0) + " " + unit;
+    return Math.floor(x + 0.5).toLocaleString("en-US");
+  }
+  function sentence(s, r) {
+    const n = R.central_paths.toLocaleString("en-US");
+    if (r.verdict === "depends") {
+      const b = band(r.central), word = b === "pays" ? "pays" : b === "close" ? "is close" : "misses";
+      return `At our best estimates it ${word}. It turns on ${r.decides}.`;
+    }
+    if (r.verdict === "pays") return r.central === 0 ? `None of ${n} test runs left over 1% of coins unpaid past the deadline.` : `${pct(r.central)} of test runs left over 1% of coins unpaid past the deadline.`;
+    if (r.verdict === "close") return `${pct(r.central)} of test runs left over 1% of coins unpaid. The limit is 1 in 100.`;
+    return `${pct(r.central)} of test runs left over 1% of coins unpaid. Typical shortfall ${pct(r.shortfall)} of coins, first on day ${fixed(r.first_day, 0)}.`;
+  }
+  const fixLine = (s, f) => f.text.replace("{x}", money(f.x * s.coins));
+  const costLine = f => Math.abs(f.cost) < 0.5 ? "No interest given up, if the banks pay the same." : `About ${money(f.cost)} a year in lost interest, at yields of ${RULES.YIELDS.date}.`;
+  function runLine(s) { if (s.scale != null) return `${fixed(s.scale, 1)} times the pace of USDC in March 2023`; const [, label, what] = RULES.RUNS[s.run]; return `${label}: ${what}`; }
+  function deadlineLine(s) { const rule = RULES.DEADLINES[String(s.deadline)], d = `${s.deadline} business day${s.deadline === 1 ? "" : "s"}`; return rule ? `${d}: ${rule}` : d; }
+  function report(s, r) {
+    const rows = s.holdings.map(h => [h.name, K[h.kind][0], money(h.amount), pct(h.amount / s.coins)]);
+    let fixes = [], note = "";
+    if (r.verdict === "pays") note = "Nothing to fix in this test.";
+    else if (r.fixes.length) fixes = r.fixes.map(f => [fixLine(s, f), costLine(f)]);
+    else note = "No change we tried passes. Try a bigger reserve or a later deadline.";
+    return { title: s.name, verdict: RULES.VERDICTS[r.verdict], sentence: sentence(s, r),
+      cause: r.cause ? RULES.CAUSES[r.cause] : "No test run missed. This is the hardest run we drew.",
+      coins: money(s.coins), holdings: rows, total: `Reserve ${money(total(s))}, which is ${pct(ratio(s))} of coins issued.`,
+      run: runLine(s), deadline: deadlineLine(s), fixes, fix_note: note, matters: r.matters || "none of the uncertain inputs",
+      averaged: `Averaged over ${R.draws} settings of the uncertain inputs, ${pct(r.averaged)} of runs miss. At our best estimates, ${pct(r.central)}.`,
+      assumptions: RULES.ASSUMPTIONS.map(a => a.replace("{date}", RULES.YIELDS.date)), disclaimer: RULES.DISCLAIMER, version: RULES.VERSION };
+  }
+  return { test, findFixes, changed, band, sentence, fixLine, costLine, report, money, pct, fixed, total, ratio, mix, mulberry, runLine, deadlineLine };
+})();
+if (typeof module !== "undefined") module.exports = { product };
 </script>
 <script>
 {
-const $ = id => document.getElementById(id), F = 1e9, HORIZON = 30, MEAN = Math.exp(14.3 + 0.72);
-const pc = (v, d = 0) => (100 * v).toFixed(d) + "%";
-const DEF = { size: 75, burst: 80, cash: 5, buffer: 0, lag: 2, window: 5, uneven: 1.2, impact: 1 };
-const C = [["size", "Coins expected to redeem", 20, 95, 5, v => v + "%"], ["burst", "Requests set off by other requests", 0, 90, 5, v => v ? v + " in 100" : "none"],
- ["cash", "Reserve held as cash", 0, 100, 5, v => v + "%"], ["buffer", "Reserve above par", 0, 6, 0.5, v => v + "%"],
- ["lag", "Days to settle a sale", 0, 6, 1, v => v], ["window", "Days allowed to pay", 1, 10, 1, v => v],
- ["uneven", "How unequal requests are", 0.4, 2, 0.1, v => v < 0.8 ? "alike" : v < 1.5 ? "mixed" : "a few giants"], ["impact", "Cost of selling fast", 0, 2, 0.25, v => v + "x"]];
-const P = [["Severe run", {}], ["Same run, no bursts", { burst: 0 }], ["Slow settlement", { lag: 5 }], ["5% buffer", { buffer: 5 }], ["Nearly all cash", { cash: 95 }]];
-let s = { ...DEF }, runs = [], cfg, pick = 0;
-$("controls").innerHTML = C.map(([k, n, a, b, st]) => `<label for="c-${k}"><span>${n}</span><output id="o-${k}"></output><input id="c-${k}" type="range" min="${a}" max="${b}" step="${st}"></label>`).join("");
-$("presets").innerHTML = P.map((p, i) => `<button data-i="${i}">${p[0]}</button>`).join("");
+const $ = id => document.getElementById(id), K = RULES.KINDS, ORDER = RULES.ORDER, P = product;
+const LINK = "https://github.com/vijayy-exe/pegstress/blob/main/";
+const ICONS = {
+  pays: '<circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12 20.5l5.5 5.5L28.5 14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  close: '<path d="M20 5L36 33H4z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M20 15v9" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="20" cy="28.5" r="2" fill="currentColor"/>',
+  misses: '<rect x="4" y="4" width="32" height="32" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M13 13l14 14M27 13L13 27" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>',
+  depends: '<circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 4"/><path d="M15.5 15.5a4.8 4.8 0 1 1 6.6 4.4c-1.4.6-2.1 1.5-2.1 3v1" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="28.5" r="2" fill="currentColor"/>',
+};
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-function config(burst) {
-  const T = HORIZON, n = burst / 100, per = T / (1 - n) - n * (1 - Math.exp(-(1 - n) * T)) / (1 - n) ** 2;
-  const c = s.cash / 100, R = F * (1 + s.buffer / 100), rest = (1 - c) / 0.95;
-  return { seed: 12345, circulation: F, horizon: T, window: s.window, business: true, weekday: 0, decay: 1, excitation: n,
-    baseline: s.size / 100 * F / MEAN / per, sigma: s.uneven, mu: Math.log(MEAN) - s.uneven ** 2 / 2,
-    buckets: [[c, 0, 0, 0], [0.15 * rest, 0, s.lag, 0], [0.4 * rest, 0.003, s.lag, 0.05], [0.4 * rest, 0.015, s.lag, 0.15]]
-      .filter(b => b[0] > 0).map(([w, haircut, lag, k]) => ({ notional: w * R, haircut, lag, impact: k * s.impact })) };
+// ------------------------------------------------------------------ state
+let st, units = "money", A = null, last = null, worker = null, job = 0, timer = 0;
+function fromExample(id, run = RULES.DEFAULT.run, deadline = RULES.DEFAULT.deadline) {
+  const e = RULES.EXAMPLES.find(x => x.id === id);
+  return { coins: e.coins, holdings: e.holdings.map(([name, kind, amount]) => ({ name, kind, amount })), run, deadline, scale: null, name: e.name, ex: id };
 }
-const bad = r => r.peak > 0.01 * F;
-const rate = (c, n) => { let m = 0; for (let i = 0; i < n; i++) m += bad(pegstress.run(c, i, false)); return m / n; };
-let timer;
-function update(n) {
-  for (const [k, , , , , f] of C) { $("c-" + k).value = s[k]; $("o-" + k).textContent = f(s[k]); }
-  document.querySelectorAll("#presets button").forEach((b, i) => b.setAttribute("aria-pressed", JSON.stringify({ ...DEF, ...P[i][1] }) === JSON.stringify(s)));
-  cfg = config(s.burst);
-  const p = rate(cfg, n), q = s.burst ? rate(config(0), n) : p, top = Math.max(p, q, 0.01);
-  $("p").textContent = pc(p, p < 0.1 ? 1 : 0);
-  $("bars").innerHTML = (s.burst ? [["With bursts", p, "--main"], ["Without bursts", q, "--run"]] : [["Without bursts", p, "--run"]])
-    .map(([t, v, c]) => `<div class="bar"><span>${t}</span><i style="width:${100 * v / top}%;background:var(${c})"></i><span>${pc(v, 1)}</span></div>`).join("")
-    + `<small>${s.burst ? "Same expected total either way. " : ""}${n.toLocaleString("en")} runs, give or take ${pc(2 * Math.sqrt(Math.max(p * (1 - p), 1 / n) / n), 1)}.</small>`;
-  $("say").textContent = p > 0.9 ? (s.lag >= s.window ? "Sales settle too late, so almost every run fails" : "Almost every run misses")
-    : p < 0.002 ? "The reserve holds in almost every run" : s.burst && p > 1.5 * q ? q < 0.0005 ? "Here only bursts cause a miss" : `Bursts make a miss ${(p / q).toFixed(1)} times as likely`
-    : `About ${Math.max(1, Math.round(p * 100))} runs in 100 miss`;
-  runs = Array.from({ length: 120 }, (_, i) => pegstress.run(cfg, i, true));
-  if (!runs[pick]) pick = 0;
-  fan(); one(); clearTimeout(timer);
-  if (n < 4000) timer = setTimeout(() => update(4000), 300);
+function num(t) {
+  let s = String(t).trim().replace(/[,_\s$]/g, ""), m = 1;
+  const u = s.slice(-1).toLowerCase();
+  if ("kmb".includes(u) && s.length > 1) { m = { k: 1e3, m: 1e6, b: 1e9 }[u]; s = s.slice(0, -1); }
+  if (s === "" || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return NaN;
+  return +s * m;
 }
-const box = (el, last) => { const w = el.clientWidth, h = el.clientHeight, L = 44, B = 24, T = 10, R = 10;
-  const x = d => L + d / last * (w - L - R), y = v => T + (1 - v) * (h - T - B);
-  const step = w < 500 ? 10 : 5; let g = [0, .25, .5, .75, 1].map(v => `<line x1="${L}" x2="${w - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${pc(v)}</text>`).join("");
-  for (let d = 0; d <= last; d += step) g += `<text x="${x(d)}" y="${h - 4}" text-anchor="middle">${d ? d : "day 0"}</text>`;
-  return { x, y, g, w, h, L, R }; };
-const line = (r, k, b) => "M" + b.x(0) + " " + b.y(0) + r.days.map(d => `L${b.x(d.day).toFixed(1)} ${b.y(d[k] / F).toFixed(1)}`).join("");
-function fan() {
-  const el = $("fan"), b = box(el, runs[0].days.length), order = runs.map((r, i) => i).sort((i, j) => bad(runs[i]) - bad(runs[j]));
-  el.innerHTML = b.g + order.map(i => `<path d="${line(runs[i], "asked", b)}" fill="none" stroke="var(${bad(runs[i]) ? "--miss" : "--run"})" stroke-opacity="${bad(runs[i]) ? .8 : .45}" stroke-width="1.2"/>`).join("")
-    + `<path d="${line(runs[pick], "asked", b)}" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
+const plain = x => { const v = Math.round(x * 100) / 100; return Number.isInteger(v) ? v.toLocaleString("en-US") : v.toLocaleString("en-US", { maximumFractionDigits: 2 }); };
+
+// ------------------------------------------------------------------ inputs
+function kindOptions(sel) { return ORDER.map(k => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(K[k][0])}</option>`).join(""); }
+function drawRows() {
+  $("rows").innerHTML = st.holdings.map((h, i) => {
+    const v = units === "money" ? plain(h.amount) : plain(100 * h.amount / st.coins);
+    return `<div class="row" data-i="${i}">
+      <input class="nm" aria-label="Holding ${i + 1}, name" value="${esc(h.name)}" data-f="name">
+      <select aria-label="Holding ${i + 1}, kind" data-f="kind">${kindOptions(h.kind)}</select>
+      <input aria-label="Holding ${i + 1}, amount${units === "money" ? "" : " in % of coins"}" inputmode="decimal" value="${v}" data-f="amount" autocomplete="off">
+      <button type="button" aria-label="Remove holding ${i + 1}" data-f="del">✕</button></div>`;
+  }).join("");
+  drawTotal();
 }
-$("fan").addEventListener("click", e => {
-  const r = $("fan").getBoundingClientRect(), b = box($("fan"), runs[0].days.length), n = runs[0].days.length;
-  const d = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left - b.L) / (b.w - b.L - b.R) * n) - 1));
-  let best = 1e9; runs.forEach((q, i) => { const g = Math.abs(b.y(q.days[d].asked / F) - (e.clientY - r.top)); if (g < best) { best = g; pick = i; } });
-  fan(); one();
+function drawTotal() {
+  const t = P.total(st), r = t / st.coins, el = $("total");
+  el.textContent = `Reserve ${P.money(t)}, which is ${P.pct(r)} of coins issued.` + (r < 1 ? " That is less than the coins issued." : "");
+  el.className = r < 1 ? "warn" : "";
+}
+function drawChoices() {
+  $("runs").innerHTML = '<legend>2. The run</legend>' + Object.entries(RULES.RUNS).map(([k, [, label, what]]) =>
+    `<label class="opt"><input type="radio" name="run" value="${k}"${st.scale == null && st.run === k ? " checked" : ""}><b>${esc(label)}</b><small>${esc(what[0].toUpperCase() + what.slice(1))}.</small></label>`).join("")
+    + (st.scale != null ? `<label class="opt"><input type="radio" name="run" value="custom" checked><b>${P.fixed(st.scale, 1)} times March 2023</b><small>A size you chose.</small></label>` : "");
+  const named = Object.keys(RULES.DEADLINES).map(Number).sort((a, b) => b - a);
+  const ds = named.includes(st.deadline) ? named : named.concat([st.deadline]);
+  $("deadlines").innerHTML = '<legend>3. The deadline</legend>' + ds.map(d => {
+    const rule = RULES.DEADLINES[String(d)];
+    return `<label class="opt"><input type="radio" name="deadline" value="${d}"${st.deadline === d ? " checked" : ""}><b>${d} business day${d === 1 ? "" : "s"}</b><small>${rule ? esc(rule) + "." : "From an old link. No rule is named for it."}</small></label>`;
+  }).join("");
+  $("examples").innerHTML = RULES.EXAMPLES.map(e => `<button type="button" data-ex="${e.id}" aria-pressed="${st.ex === e.id}">${esc(e.short)}${e.made_up ? " (made up)" : ""}</button>`).join("");
+  const e = RULES.EXAMPLES.find(x => x.id === st.ex);
+  $("exsource").textContent = e ? (e.made_up ? e.source : `From ${e.as_of ? "the report as of " + e.as_of : "a public report"}. Source in the report.`) : "Your own reserve.";
+  $("scalev").textContent = P.fixed(+$("scale").value, 1);
+}
+function drawInputs() { $("coins").value = plain(st.coins); drawRows(); drawChoices(); }
+function edited() { st.ex = null; st.name = st.name && !RULES.EXAMPLES.some(e => e.name === st.name) ? st.name : "My reserve"; drawChoices(); }
+
+$("rows").addEventListener("input", e => {
+  const row = e.target.closest(".row"); if (!row) return;
+  const i = +row.dataset.i, f = e.target.dataset.f, h = st.holdings[i];
+  if (f === "name") { h.name = e.target.value; edited(); later(); return; }
+  if (f === "kind") { h.kind = e.target.value; edited(); later(); return; }
+  if (f === "amount") {
+    const v = num(e.target.value), ok = Number.isFinite(v) && v >= 0;
+    e.target.setAttribute("aria-invalid", String(!ok));
+    if (!ok) { $("total").textContent = `Holding ${i + 1}: write the amount as a number, like 250000000 or 250m.`; $("total").className = "warn"; return; }
+    h.amount = units === "money" ? v : v / 100 * st.coins; edited(); drawTotal(); later();
+  }
 });
-function one(at) {
-  const r = runs[pick], el = $("day"), b = box(el, r.days.length), end = r.days.at(-1), m = r.days.find(d => d.over > 0.01 * F);
-  $("title").textContent = bad(r) ? `Run ${pick + 1}: ${pc(r.peak / F, 1)} of all coins went past the deadline` : `Run ${pick + 1}: everyone was paid in time${r.missed ? ", bar a sliver" : ""}`;
-  const apart = Math.abs(b.y(end.asked / F) - b.y(end.paid / F)) > 18;
-  el.innerHTML = b.g + `<path d="${line(r, "asked", b)}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="${line(r, "paid", b)}" fill="none" stroke="var(--main)" stroke-width="2.5"/>`
-    + (m ? `<line x1="${b.x(m.day)}" x2="${b.x(m.day)}" y1="${b.y(1)}" y2="${b.y(0)}" stroke="var(--miss)" stroke-dasharray="4 4"/><text x="${b.x(m.day) + (m.day > r.days.length * .6 ? -6 : 6)}" y="${b.y(0.04)}" text-anchor="${m.day > r.days.length * .6 ? "end" : "start"}" style="fill:var(--ink)">missed, day ${m.day}</text>` : "")
-    + (at ? `<line x1="${b.x(at)}" x2="${b.x(at)}" y1="${b.y(1)}" y2="${b.y(0)}" stroke="var(--soft)"/>` : "");
-  const d = at ? r.days[at - 1] : (m || end), dot = c => `<svg width="18" height="10" style="display:inline;width:18px"><line x1="0" x2="16" y1="5" y2="5" stroke="var(${c})" stroke-width="3"/></svg> `;
-  $("read").innerHTML = `Day ${d.day}${d.open ? "" : ", closed"}. ${dot("--ink")}asked for ${pc(d.asked / F, 1)}, ${dot("--main")}paid ${pc(d.paid / F, 1)}, waiting ${pc((d.asked - d.paid) / F, 1)}, overdue ${pc(d.over / F, 1)}.`;
-  if (!at) $("tab").innerHTML = "<tr><th>Day</th><th>Asked</th><th>Paid</th><th>Cash</th><th>Overdue</th></tr>" + r.days.map(d => `<tr><td>${d.day}</td>${["asked", "paid", "cash", "over"].map(k => `<td>${pc(d[k] / F, 1)}</td>`).join("")}</tr>`).join("");
+$("rows").addEventListener("change", e => { if (e.target.dataset.f === "kind") { st.holdings[+e.target.closest(".row").dataset.i].kind = e.target.value; edited(); later(); } });
+$("rows").addEventListener("click", e => {
+  if (e.target.dataset.f !== "del") return;
+  if (st.holdings.length === 1) { $("total").textContent = "Keep at least one holding."; return; }
+  st.holdings.splice(+e.target.closest(".row").dataset.i, 1); edited(); drawRows(); later();
+});
+$("addrow").addEventListener("click", () => {
+  st.holdings.push({ name: "Cash at banks", kind: "cash", amount: 0 }); edited(); drawRows();
+  $("rows").lastElementChild.querySelector("[data-f=amount]").focus();
+});
+$("coins").addEventListener("input", e => {
+  const v = num(e.target.value), ok = Number.isFinite(v) && v > 0;
+  e.target.setAttribute("aria-invalid", String(!ok));
+  if (!ok) { $("total").textContent = "Coins issued: write a number above zero, like 1000000000 or 1b."; $("total").className = "warn"; return; }
+  if (units === "pct") st.holdings.forEach(h => { h.amount = h.amount / st.coins * v; });
+  st.coins = v; edited(); drawTotal(); later();
+});
+for (const [id, u] of [["u-money", "money"], ["u-pct", "pct"]]) $(id).addEventListener("click", () => {
+  units = u; $("u-money").setAttribute("aria-pressed", String(u === "money")); $("u-pct").setAttribute("aria-pressed", String(u === "pct")); drawRows();
+});
+$("examples").addEventListener("click", e => {
+  const b = e.target.closest("[data-ex]"); if (!b) return;
+  st = fromExample(b.dataset.ex, st.run, st.deadline); st.scale = null; drawInputs(); go();
+});
+$("runs").addEventListener("change", e => { if (e.target.value !== "custom") { st.run = e.target.value; st.scale = null; } drawChoices(); go(); });
+$("deadlines").addEventListener("change", e => { st.deadline = +e.target.value; go(); });
+$("scale").addEventListener("input", () => { $("scalev").textContent = P.fixed(+$("scale").value, 1); });
+$("usescale").addEventListener("click", () => {
+  const v = +$("scale").value, preset = Object.entries(RULES.RUNS).find(([, r]) => r[0] === v);
+  if (preset) { st.run = preset[0]; st.scale = null; } else st.scale = v;
+  drawChoices(); go();
+});
+function kindFrom(t) {
+  const s = String(t).trim().toLowerCase();
+  if (K[s]) return s;
+  const w = { "cash at banks": "cash", deposit: "cash", deposits: "cash", "bank deposits": "cash", bank: "cash", "reverse repo": "repo", "overnight loans": "repo", overnight: "repo",
+    bill: "bills", "t-bills": "bills", tbills: "bills", "t bills": "bills", "treasury bills": "bills", treasuries: "bills", note: "notes", "two year notes": "notes", "2y": "notes",
+    failed: "frozen", "failed bank": "frozen", "deposit at a bank that fails": "frozen" };
+  return w[s] || null;
 }
-$("day").addEventListener("pointermove", e => { const r = $("day").getBoundingClientRect(), n = runs[pick].days.length; one(Math.max(1, Math.min(n, Math.round((e.clientX - r.left - 44) / (r.width - 54) * n)))); });
-$("day").addEventListener("pointerleave", () => one());
-const seek = want => { for (let k = 1; k <= 120; k++) { const i = (pick + k) % 120; if (bad(runs[i]) === want) { pick = i; fan(); one(); return; } } $("read").textContent = want ? "None of the 120 runs drawn here missed." : "None of the 120 runs drawn here held."; };
-$("bad").addEventListener("click", () => seek(true)); $("ok").addEventListener("click", () => seek(false));
-$("controls").addEventListener("input", e => { s[e.target.id.slice(2)] = +e.target.value; update(500); });
-$("presets").addEventListener("click", e => { const i = e.target.dataset.i; if (i) { s = { ...DEF, ...P[i][1] }; update(4000); } });
-update(4000); pick = Math.max(0, runs.findIndex(bad)); fan(); one();
-let w = innerWidth; addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; fan(); one(); } });
+$("usepaste").addEventListener("click", () => {
+  const text = $("paste").value, delim = text.includes("\t") ? "\t" : ",", hs = []; let coins = null, err = "";
+  text.split(/\r?\n/).forEach((line, n) => {
+    if (err) return;
+    const c = line.split(delim).map(x => x.trim().replace(/^"|"$/g, ""));
+    if (!c.join("") || c[0].startsWith("#")) return;
+    if (c.length < 3) { err = `Line ${n + 1}: expected name, kind and amount.`; return; }
+    if (n === 0 && /^(amount|value)$/i.test(c[2])) return;
+    const v = num(c[2]);
+    if (!Number.isFinite(v) || v < 0) { err = `Line ${n + 1}: "${c[2]}" is not an amount. Write it like 250000000 or 250m.`; return; }
+    if (/^coins( issued)?$|^coins_issued$/i.test(c[1])) { coins = v; return; }
+    const k = kindFrom(c[1]);
+    if (!k) { err = `Line ${n + 1}: "${c[1]}" is not a kind. Use cash, repo, bills, notes or frozen.`; return; }
+    hs.push({ name: c[0] || K[k][0], kind: k, amount: v });
+  });
+  if (!err && !hs.length) err = "No rows found. Paste one row per holding: name, kind, amount.";
+  if (err) { $("pastemsg").textContent = err; return; }
+  st.holdings = hs; if (coins) st.coins = coins; edited(); drawInputs();
+  $("pastemsg").textContent = `Read ${hs.length} holding${hs.length === 1 ? "" : "s"}${coins ? " and coins issued" : ""}.`; go();
+});
+$("kindlist").innerHTML = ORDER.map(k => `<li><b>${esc(K[k][0])}</b>: ${esc(K[k][1])}.</li>`).join("");
+
+// ------------------------------------------------------------------ running
+const later = () => { clearTimeout(timer); timer = setTimeout(go, 450); };
+function valid() {
+  if (!(st.coins > 0)) return "Coins issued must be above zero.";
+  if (!(P.total(st) > 0)) return "The reserve adds up to zero. Enter at least one amount.";
+  if (P.ratio(st) > 10) return "The reserve is over ten times the coins issued. Check both are in the same units.";
+  return "";
 }
-</script></body></html>
+function source() {
+  const blocks = ["engine", "model", "rules", "product"].map(id => $(id).textContent).join("\n");
+  return blocks + `
+  onmessage = e => { const s = e.data;
+    const r = product.test(s, (d, n) => postMessage({ kind: "tick", d, n }));
+    postMessage({ kind: "verdict", r });
+    if (r.verdict === "pays") { postMessage({ kind: "fixes", fixes: [], checked: [] }); return; }
+    const f = product.findFixes(s, (i, n, x) => postMessage({ kind: "ftick", i, n, x }));
+    postMessage({ kind: "fixes", fixes: f.fixes, checked: f.checked }); };`;
+}
+let src = null;
+function go() {
+  clearTimeout(timer);
+  const bad = valid();
+  if (bad) { $("total").textContent = bad; $("total").className = "warn"; return; }
+  if (worker) worker.terminate();
+  src = src || URL.createObjectURL(new Blob([source()], { type: "text/javascript" }));
+  worker = new Worker(src); const me = ++job, s = JSON.parse(JSON.stringify(st));
+  $("verdict").setAttribute("aria-busy", "true"); $("fixes").setAttribute("aria-busy", "true");
+  $("busy").hidden = false; $("prog").value = 0; $("busyt").textContent = "Testing";
+  $("vmeta").textContent = meta(s);
+  history.replaceState(null, "", link(s));
+  worker.onmessage = e => {
+    if (me !== job) return; const m = e.data;
+    if (m.kind === "tick") { $("prog").value = m.d / m.n; $("busyt").textContent = `Testing ${Math.round(100 * m.d / m.n)}%`; }
+    else if (m.kind === "verdict") { last = { s, r: m.r }; verdict(s, m.r); breaks(s, m.r); sure(s, m.r);
+      $("busy").hidden = true; $("verdict").setAttribute("aria-busy", "false"); fixesWait(s, m.r); report(); }
+    else if (m.kind === "ftick") { $("fixnote").textContent = `Trying changes: ${m.i + 1} of ${m.n} kinds, up to ${P.money(m.x * s.coins)}…`; }
+    else if (m.kind === "fixes") { last.r.fixes = m.fixes; last.r.checked = m.checked; fixes(s, last.r); report(); compare(); worker.terminate(); worker = null; }
+  };
+  worker.onerror = e => { $("vtext").textContent = "The test could not run"; $("vsay").textContent = e.message || "Reload the page and try again."; };
+  worker.postMessage(s);
+}
+function meta(s) {
+  const name = s.ex ? RULES.EXAMPLES.find(e => e.id === s.ex).short : (s.name || "Your reserve");
+  return `${name} · ${s.scale != null ? P.fixed(s.scale, 1) + " times March 2023" : RULES.RUNS[s.run][1]} · ${s.deadline} business day${s.deadline === 1 ? "" : "s"}`;
+}
+
+// ------------------------------------------------------------------ results
+function verdict(s, r) {
+  $("verdict").dataset.v = r.verdict;
+  $("vicon").innerHTML = ICONS[r.verdict]; $("vicon").style.color = `var(--${r.verdict})`;
+  $("vtext").textContent = RULES.VERDICTS[r.verdict];
+  $("vsay").textContent = P.sentence(s, r);
+}
+function breaks(s, r) {
+  $("cause").textContent = r.cause ? RULES.CAUSES[r.cause] : "No test run missed. This is the hardest run we drew.";
+  const d = r.days, first = d.find(x => x.late > 1e-9);
+  $("chartsay").textContent = `One ${r.cause ? "bad" : "hard"} run, day by day, as a share of coins issued. By day ${d.length}, ${P.pct(d.at(-1).asked, 0)} had been asked for` +
+    (first ? `. The first missed deadline was on day ${first.day}, a ${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][first.weekday]}.` : ", and every deadline was met.");
+  chart(r, s); table(r);
+}
+function chart(r, s) {
+  const svg = $("chart"), W = svg.clientWidth || 640, H = svg.clientHeight || 280, L = 44, Rr = 10, T = 12, B = 28, d = r.days, n = d.length;
+  const top = Math.max(0.05, ...d.map(x => x.asked)), ymax = Math.ceil(top * 10) / 10 || 0.1;
+  const x = i => L + (W - L - Rr) * i / n, y = v => T + (H - T - B) * (1 - v / ymax);
+  let g = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="var(--late)"/></pattern></defs>`;
+  d.forEach((p, i) => { if (!p.open) g += `<rect x="${x(i).toFixed(1)}" y="${T}" width="${(x(i + 1) - x(i)).toFixed(1)}" height="${H - T - B}" fill="var(--wkend)"/>`; });
+  const area = (lo, hi, fill) => { let p = `M${x(0)} ${y(lo(d[0]))}`; d.forEach((q, i) => { p += `L${x(i + 1).toFixed(1)} ${y(lo(q)).toFixed(1)}`; }); for (let i = n - 1; i >= 0; i--) p += `L${x(i + 1).toFixed(1)} ${y(hi(d[i])).toFixed(1)}`; p += `L${x(0)} ${y(hi(d[0]))}Z`; return `<path d="${p}" fill="${fill}"/>`; };
+  g += area(() => 0, q => q.paid, "var(--paid)");
+  g += area(q => q.paid, q => q.asked - q.late, "var(--wait)");
+  g += area(q => q.asked - q.late, q => q.asked, "url(#hatch)");
+  let line = `M${x(0)} ${y(0)}`; d.forEach((q, i) => { line += `L${x(i + 1).toFixed(1)} ${y(q.asked).toFixed(1)}`; });
+  g += `<path d="${line}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+  for (let k = 0; k <= 4; k++) { const v = ymax * k / 4; g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${P.pct(v, 0)}</text>`; }
+  for (let k = 0; k <= n; k += 5) g += `<text x="${x(k)}" y="${H - 8}" text-anchor="middle">${k === 0 ? "day 0" : k}</text>`;
+  const first = d.findIndex(q => q.late > 1e-9);
+  if (first >= 0) g += `<line x1="${x(first + 1)}" x2="${x(first + 1)}" y1="${T}" y2="${H - B}" stroke="var(--late)" stroke-width="2" stroke-dasharray="5 3"/><text x="${Math.min(x(first + 1) + 6, W - 150)}" y="${T + 14}" fill="var(--late)" style="fill:var(--late);font-weight:600">first missed deadline</text>`;
+  g += `<text x="${x(n) - 4}" y="${y(d[n - 1].asked) - 6}" text-anchor="end" style="fill:var(--ink)">asked for</text>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+}
+function table(r) {
+  $("daytab").innerHTML = "<thead><tr><th>Day</th><th>Open</th><th class=n>Asked for</th><th class=n>Paid</th><th class=n>Waiting</th><th class=n>Late</th></tr></thead><tbody>" +
+    r.days.map(q => `<tr><td>${q.day}</td><td>${q.open ? "yes" : "no"}</td><td class=n>${P.pct(q.asked)}</td><td class=n>${P.pct(q.paid)}</td><td class=n>${P.pct(Math.max(0, q.asked - q.paid - q.late))}</td><td class=n>${P.pct(q.late)}</td></tr>`).join("") + "</tbody>";
+}
+function fixesWait(s, r) {
+  $("fixlist").innerHTML = "";
+  $("fixnote").textContent = r.verdict === "pays" ? "Nothing to fix in this test." : "Trying changes, each through the same test…";
+}
+function fixes(s, r) {
+  $("fixes").setAttribute("aria-busy", "false");
+  if (r.verdict === "pays") { $("fixnote").textContent = "Nothing to fix in this test."; $("fixlist").innerHTML = ""; return; }
+  if (!r.fixes.length) { $("fixnote").textContent = "No change we tried passes. Try a bigger reserve or a later deadline."; $("fixlist").innerHTML = ""; return; }
+  $("fixnote").textContent = `Smallest change first. Each one passed the same test: at most ${P.pct(RULES.RULES.pays_max)} of runs miss, at best estimates and on average.`;
+  $("fixlist").innerHTML = r.fixes.map((f, i) => `<li><b>${esc(P.fixLine(s, f))}</b><small>${esc(P.costLine(f))} In the test, ${P.pct(f.central)} of runs miss, ${P.pct(f.averaged)} on average.</small><button type="button" data-fix="${i}">Apply</button></li>`).join("");
+}
+$("fixlist").addEventListener("click", e => {
+  const b = e.target.closest("[data-fix]"); if (!b || !last) return;
+  const f = last.r.fixes[+b.dataset.fix], t = P.changed(last.s, f.fix, f.x);
+  st = { ...t, ex: null, name: last.s.name }; drawInputs(); go(); $("verdict").scrollIntoView({ block: "nearest" });
+});
+function sure(s, r) {
+  const items = [
+    `<b>Measured:</b> the pace and sizes of USDC redemptions in March 2023, from ${(101656).toLocaleString("en-US")} burns on Ethereum.`,
+    "<b>Assumed:</b> what selling costs, how long a failed deposit stays locked, a 30 day run, and selling only to pay requests already made.",
+    `<b>Matters most here:</b> ${esc(r.matters || "none of the uncertain inputs moved the result")}.`,
+    `<b>Averaged:</b> ${esc(P.report(s, r).averaged)}`,
+    `<b>Evidence:</b> <a href="${LINK}docs/note.md">the method in five pages</a>, <a href="${LINK}docs/answer.md">the full results</a>, and <a href="${LINK}docs/decisions.md">every choice made</a>.`,
+  ];
+  $("surelist").innerHTML = items.map(t => `<li>${t}</li>`).join("");
+}
+
+// ------------------------------------------------------------------ compare
+function row(s) { const b = {}; for (const k of ORDER) b[k] = 0; for (const h of s.holdings) b[h.kind] += h.amount; return b; }
+function compare() {
+  if (!A || !last) { $("cmp").hidden = true; return; }
+  const a = A, b = last, ka = row(a.s), kb = row(b.s);
+  const lines = [["Coins issued", P.money(a.s.coins), P.money(b.s.coins)]]
+    .concat(ORDER.filter(k => ka[k] || kb[k]).map(k => [K[k][0], P.money(ka[k]), P.money(kb[k])]))
+    .concat([["Reserve, share of coins", P.pct(P.ratio(a.s)), P.pct(P.ratio(b.s))], ["Run", P.runLine(a.s), P.runLine(b.s)], ["Deadline", P.deadlineLine(a.s), P.deadlineLine(b.s)],
+      ["Verdict", RULES.VERDICTS[a.r.verdict], RULES.VERDICTS[b.r.verdict]], ["Runs that miss, best estimates", P.pct(a.r.central), P.pct(b.r.central)], ["Runs that miss, averaged", P.pct(a.r.averaged), P.pct(b.r.averaged)]]);
+  const diff = lines.filter(l => l[1] !== l[2]).length;
+  $("cmpnote").textContent = diff ? `${diff} row${diff === 1 ? "" : "s"} differ. They are marked "Changed".` : "A and the setup on screen are the same.";
+  $("cmp").innerHTML = "<thead><tr><th></th><th>A</th><th>Now</th></tr></thead><tbody>" + lines.map(l => `<tr${l[1] !== l[2] ? ' class="diff"' : ""}><td>${esc(l[0])}</td><td>${esc(l[1])}</td><td>${esc(l[2])}</td></tr>`).join("") + "</tbody>";
+  $("cmp").hidden = false;
+}
+$("keepa").addEventListener("click", () => { if (!last) return; A = JSON.parse(JSON.stringify(last)); $("cleara").hidden = false; $("keepa").textContent = "Keep this as A instead"; compare(); });
+$("cleara").addEventListener("click", () => { A = null; $("cleara").hidden = true; $("keepa").textContent = "Keep this as A"; $("cmp").hidden = true; $("cmpnote").textContent = "Keep this setup as A, change something, then compare."; });
+
+// ------------------------------------------------------------------ report and links
+function report() {
+  if (!last) return;
+  const s = last.s, r = last.r, p = P.report(s, r), today = new Date().toISOString().slice(0, 10);
+  const li = a => a.map(t => `<li>${esc(t)}</li>`).join("");
+  $("report").innerHTML = `<h1>${esc(p.title)}</h1><p>${esc(p.disclaimer)}</p>
+  <h2>${esc(p.verdict)}</h2><p>${esc(p.sentence)}</p><p>${esc(p.cause)}</p>
+  ${$("chart").outerHTML.replace('id="chart"', 'id="rchart"')}
+  <h2>Reserve</h2><p>Coins issued ${esc(p.coins)}. ${esc(p.total)}</p>
+  <table><thead><tr><th>Holding</th><th>Kind</th><th class=n>Amount</th><th class=n>Share of coins</th></tr></thead><tbody>${p.holdings.map(h => `<tr><td>${esc(h[0])}</td><td>${esc(h[1])}</td><td class=n>${esc(h[2])}</td><td class=n>${esc(h[3])}</td></tr>`).join("")}</tbody></table>
+  <p>Run: ${esc(p.run)}. Deadline: ${esc(p.deadline)}.</p>
+  <h2>Changes that pass</h2>${p.fixes.length ? `<ul>${p.fixes.map(f => `<li>${esc(f[0])} ${esc(f[1])}</li>`).join("")}</ul>` : `<p>${esc(p.fix_note)}</p>`}
+  <h2>How sure</h2><p>${esc(p.averaged)} Matters most here: ${esc(p.matters)}.</p>
+  <h2>Assumptions</h2><ul>${li(p.assumptions)}</ul>
+  <p>pegstress ${esc(p.version)}, page, ${today}. https://vijayy-exe.github.io/pegstress/</p>`;
+}
+$("print").addEventListener("click", () => { if (last) { report(); window.print(); } });
+function link(s) {
+  const h = s.holdings.map(x => [encodeURIComponent(x.name), x.kind, +x.amount.toPrecision(12)].join("~")).join("|");
+  return `#c=${+s.coins.toPrecision(12)}&h=${h}&r=${s.scale != null ? "custom" : s.run}&d=${s.deadline}` + (s.scale != null ? `&x=${s.scale}` : "") + (s.ex ? `&e=${s.ex}` : `&n=${encodeURIComponent(s.name || "")}`);
+}
+$("share").addEventListener("click", async () => {
+  const url = location.href.split("#")[0] + link(st);
+  try { await navigator.clipboard.writeText(url); $("shared").textContent = "Link copied. It holds the whole setup, and nothing is sent anywhere."; }
+  catch { $("shared").textContent = url; }
+});
+function read(hash) {
+  const q = new URLSearchParams(hash.replace(/^#/, ""));
+  if (q.has("c") && q.has("h")) { // this page's links
+    const coins = +q.get("c"), hs = q.get("h").split("|").map(t => { const [n, k, a] = t.split("~"); return { name: decodeURIComponent(n), kind: k, amount: +a }; });
+    const d = +q.get("d"), run = q.get("r"), x = q.has("x") ? +q.get("x") : null;
+    if (!(coins > 0) || !hs.length || hs.some(h => !K[h.kind] || !(h.amount >= 0)) || !(d >= 1 && d <= 10 && d % 1 === 0)) return null;
+    if (run === "custom" ? !(x >= 0.5 && x <= 5) : !RULES.RUNS[run]) return null;
+    const ex = RULES.EXAMPLES.find(e => e.id === q.get("e"));
+    return { coins, holdings: hs, run: run === "custom" ? "twice" : run, scale: run === "custom" ? x : null, deadline: d, ex: ex ? ex.id : null, name: ex ? ex.name : (q.get("n") || "My reserve") };
+  }
+  if (q.has("mix")) { // links from version 2: shares in percent, cash the rest, at par
+    const share = {}; let sum = 0;
+    for (const part of q.get("mix").split(",")) { const k = part.split(".")[0], v = +part.slice(k.length + 1); if (["repo", "bills", "notes", "frozen"].includes(k) && v >= 0 && v <= 100) { share[k] = v; sum += v; } }
+    const run = +q.get("run"), d = +q.get("days");
+    if (sum > 100 || !(run >= 1 && run <= 5) || !(d >= 1 && d <= 10 && d % 1 === 0)) return null;
+    const F = 1e9, hs = Object.entries(share).filter(([, v]) => v > 0).map(([k, v]) => ({ name: K[k][0], kind: k, amount: v / 100 * F }));
+    if (sum < 100) hs.unshift({ name: K.cash[0], kind: "cash", amount: (100 - sum) / 100 * F });
+    const preset = Object.entries(RULES.RUNS).find(([, r]) => r[0] === run);
+    return { coins: F, holdings: hs, run: preset ? preset[0] : "twice", scale: preset ? null : run, deadline: d, ex: null, name: "From a version 2 link" };
+  }
+  return null;
+}
+function foot() {
+  const y = RULES.YIELDS;
+  $("foot").innerHTML = `<p>pegstress ${esc(RULES.VERSION)}. Unofficial. Not a compliance tool, and not endorsed by MAS or any regulator. Cookies, tracking and servers: none.</p>
+  <p>Yields for costs: ${Object.entries(y.series).map(([k, v]) => `${esc(v.what)} ${v.percent}% (${esc(v.source)}, via <a href="${esc(v.via.split(", ").pop())}">FRED</a>)`).join("; ")}, for ${esc(y.date)}.</p>
+  <p><a href="v1.html">The version 1 explorer, with made up inputs</a> · <a href="https://github.com/vijayy-exe/pegstress">Code, tests and method</a></p>`;
+}
+
+// ------------------------------------------------------------------ start
+if (location.hash === "#v1") location.replace("v1.html");
+st = read(location.hash) || fromExample(RULES.DEFAULT.example);
+foot(); drawInputs(); go();
+}
+</script>
+</body></html>

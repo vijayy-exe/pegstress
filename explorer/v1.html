@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pegstress version 1 explorer, made up inputs</title>
+<meta name="description" content="The version 1 pegstress explorer. Its inputs are made up, not measured.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#10131c,#eef1fa);--soft:light-dark(#555c6e,#a5adc2);--zone:light-dark(#eef2ff,#141a2e);--rule:light-dark(#cdd5ee,#2c3554);--run:light-dark(#8f9ab8,#5d6a8f);--main:light-dark(#1240e0,#7d9bff);--miss:light-dark(#d1242f,#ff6b66);--head:light-dark(#1240e0,#1a2f8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,b.n{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h2{font-size:21px}p{margin:0;max-width:68ch}
+.band{padding:20px max(16px,calc((100vw - 1200px)/2))}
+svg{display:block;width:100%;overflow:visible}svg text{font:13px Inter,sans-serif;fill:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>header.band{background:var(--head);color:#fff}header.band a{color:#fff}h1{font-size:clamp(26px,4vw,38px)}</style>
+<header class="band" id="v1"><h1>Version 1 explorer: made up inputs</h1><p class="note">Kept as it was in version 1. Its inputs are made up, not measured. Use it to see how a run unfolds, not for an answer. <a href="index.html">The reserve test with measured inputs is here</a>.</p></header>
+<style>
+#top{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px}
+@media(max-width:820px){#top{grid-template-columns:minmax(0,1fr)}#top>section{order:-1}}
+#presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--main);color:var(--bg);border-color:var(--main)}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+label{display:grid;grid-template-columns:1fr auto;font-size:15px;padding:5px 0}
+label output{font-weight:600;font-variant-numeric:tabular-nums}
+label input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--main)}
+#answer{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 28px;align-items:center;margin-bottom:12px}
+b.n{font-size:clamp(46px,7vw,72px);color:var(--miss);font-variant-numeric:tabular-nums}
+.bar{display:grid;grid-template-columns:128px minmax(0,1fr) 56px;gap:10px;align-items:center;font-size:14px;margin:4px 0}
+.bar i{height:14px;border-radius:0 4px 4px 0;min-width:2px}.bar span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+#fan{height:clamp(330px,44vw,500px);cursor:pointer}
+small{font-size:14px;color:var(--soft);display:block}
+@media(max-width:560px){#answer{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band" id="top">
+<div><div id="presets"></div><div id="controls"></div></div>
+<section aria-live="polite">
+<div id="answer"><div><b class="n" id="p"></b><small>chance of missing the deadline<br>on more than 1% of all coins, made up inputs</small></div>
+<div id="bars"></div></div>
+<h2 id="say"></h2>
+<small id="key">Each line is one simulated run: share of all coins asked for, by day. Red runs missed. Click a line to open it.</small>
+<svg id="fan" role="img" aria-label="Simulated runs, share of coins asked for by day"></svg>
+</section></main>
+
+<style>
+#one{background:var(--zone)}#one .row{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:8px}
+#day{height:280px}#read{min-height:44px;font-size:15px;color:var(--ink)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+</style>
+<section class="band" id="one"><div class="row"><h2 id="title"></h2><div><button id="bad">Next run that missed</button> <button id="ok">Next run that held</button></div></div>
+<svg id="day" role="img" aria-label="Asked for and paid, by day, in one run"></svg>
+<small id="read"></small>
+<details><summary>This run as a table</summary><div class="scroll"><table id="tab"></table></div></details></section>
+
+<script id="engine">
+// A port of the C++ core for Poisson, Hawkes and replayed runs with no feedback.
+// Same generator, same draws, same order. tests/test_explorer.py compares them.
+const pegstress = (() => {
+  const EPS = 1e-6, M = (1n << 64n) - 1n, G = 0x9e3779b97f4a7c15n;
+  function rng(seed, path) {
+    let z = (BigInt(seed) ^ ((G * BigInt(path + 1)) & M)) & M;
+    const h = new Uint32Array(4), l = new Uint32Array(4);
+    for (let i = 0; i < 4; i++) {
+      z = (z + G) & M; let x = z;
+      x = ((x ^ (x >> 30n)) * 0xbf58476d1ce4e5b9n) & M;
+      x = ((x ^ (x >> 27n)) * 0x94d049bb133111ebn) & M;
+      x ^= x >> 31n; h[i] = Number(x >> 32n); l[i] = Number(x & 0xffffffffn);
+    }
+    let spare = null;
+    const self = {
+      uniform() { // xoshiro256++ on 32 bit halves
+        let lo = l[0] + l[3], hi = (h[0] + h[3] + (lo > 0xffffffff ? 1 : 0)) >>> 0; lo >>>= 0;
+        const rh = ((hi << 23) | (lo >>> 9)) >>> 0, rl = ((lo << 23) | (hi >>> 9)) >>> 0;
+        lo = rl + l[0]; hi = (rh + h[0] + (lo > 0xffffffff ? 1 : 0)) >>> 0; lo >>>= 0;
+        const th = (h[1] << 17) | (l[1] >>> 15), tl = l[1] << 17;
+        h[2] ^= h[0]; l[2] ^= l[0]; h[3] ^= h[1]; l[3] ^= l[1];
+        h[1] ^= h[2]; l[1] ^= l[2]; h[0] ^= h[3]; l[0] ^= l[3]; h[2] ^= th; l[2] ^= tl;
+        const a = h[3], b = l[3];
+        h[3] = (b << 13) | (a >>> 19); l[3] = (a << 13) | (b >>> 19); // rotl 45
+        const u = (hi * 2097152 + (lo >>> 11)) * 2 ** -53;
+        return u > 0 ? u : 2 ** -53;
+      },
+      normal() {
+        if (spare !== null) { const s = spare; spare = null; return s; }
+        const u1 = self.uniform(), u2 = self.uniform();
+        const r = Math.sqrt(-2 * Math.log(u1)), t = 6.283185307179586 * u2;
+        spare = r * Math.sin(t); return r * Math.cos(t);
+      },
+    };
+    return self;
+  }
+  function arrivals(c, r) {
+    const out = [], hawkes = c.excitation > 0; let t = 0, x = 0;
+    if (c.schedule) { // an observed run, one request a day at midday, no random draws
+      for (let d = 0; d < Math.ceil(c.horizon - 1e-12); d++) { const a = d < c.schedule.length ? Math.max(0, c.schedule[d]) : 0; if (a > 0) out.push([d + 0.5, a]); }
+      return out;
+    }
+    const size = c.sizes ? () => c.sizes[Math.min(c.sizes.length - 1, Math.floor(r.uniform() * c.sizes.length))] : () => Math.exp(c.mu + c.sigma * r.normal());
+    for (;;) {
+      const bound = c.baseline + x; if (bound <= 1e-12) return out;
+      const wait = -Math.log(r.uniform()) / bound; t += wait;
+      if (t >= c.horizon) return out;
+      x *= Math.exp(-c.decay * wait);
+      if (hawkes && r.uniform() * bound > c.baseline + x) continue;
+      out.push([t, size()]); x += c.excitation;
+    }
+  }
+  const open = (c, d) => !c.business || (c.weekday + d - 1) % 7 < 5;
+  function after(c, d, n) { if (!c.business) return d + n; while (n > 0) if (open(c, ++d)) n--; return d; }
+  // p is the share of the asset sold recently; a sale is priced at the impact of p plus its own size.
+  function proceeds(b, f, p) { const u = 1 - b.haircut - b.impact * Math.sqrt(p + f / b.notional); return f > 0 && u > 0 ? f * u : 0; }
+  function sale(b, left, want, p) {
+    const head = 1 - b.haircut;
+    let share = 0;
+    if (b.impact > 0) {
+      if (p > 0) { const s = (2 * head + Math.sqrt(4 * head * head + 12 * b.impact * b.impact * p)) / (6 * b.impact); share = Math.max(0, s * s - p); }
+      else share = (2 * head / (3 * b.impact)) ** 2;
+    }
+    const cap = b.impact > 0 ? Math.min(left, b.notional * share) : left;
+    if (cap <= EPS) return [0, 0];
+    const most = proceeds(b, cap, p); if (most <= want) return [cap, most];
+    let f = want / head;
+    if (b.impact > 0) for (let i = 0; i < 60; i++) {
+      const x = f / b.notional, fr = p + x, k = b.impact * Math.sqrt(fr), gap = want - f * (head - k);
+      const slope = head - k - (fr > 0 ? 0.5 * k * x / fr : 0);
+      if (gap <= 1e-13 * want || slope <= 0) break;
+      f = Math.min(cap, f + gap / slope);
+    }
+    f = Math.min(f, cap); return [f, proceeds(b, f, p)];
+  }
+  // The core has more channels than this engine (holidays, feedback, market price,
+  // reflexive haircuts, linear impact, direct holders). Anything else is refused,
+  // so a config this engine cannot run the same way fails loudly.
+  const KNOWN = new Set(["seed", "circulation", "horizon", "window", "business", "weekday", "decay", "memory",
+    "excitation", "baseline", "mu", "sigma", "sizes", "schedule", "buckets"]);
+  const BUCKET = new Set(["name", "notional", "haircut", "lag", "impact"]);
+  function check(c) {
+    for (const k of Object.keys(c)) if (!KNOWN.has(k)) throw new Error("the browser engine does not model " + k);
+    for (const b of c.buckets) for (const k of Object.keys(b)) if (!BUCKET.has(k)) throw new Error("the browser engine does not model bucket " + k);
+  }
+  function run(c, path, trace) {
+    check(c);
+    const arr = arrivals(c, rng(c.seed, path)), left = c.buckets.map(b => b.notional), press = c.buckets.map(() => 0);
+    const memory = c.memory || 0, keep = memory > 0 ? 0.5 ** (1 / memory) : 0;
+    const end = after(c, Math.ceil(c.horizon - EPS), c.window), days = [], dust = 1e-9 * c.circulation;
+    let cash = 0, pending = [], queue = [], admitted = 0, paid = 0, next = 0, peak = 0, first = -1, missed = false, cost = 0;
+    for (let day = 1; day <= end; day++) {
+      if (day > 1 && memory > 0) for (let i = 0; i < press.length; i++) press[i] *= keep;
+      pending = pending.filter(p => p[1] <= day + EPS ? (cash += p[0], false) : true);
+      for (; next < arr.length && arr[next][0] <= day + EPS; next++) {
+        const size = Math.min(arr[next][1], c.circulation - admitted); if (size <= EPS) continue;
+        admitted += size;
+        queue.push([c.business ? after(c, Math.ceil(arr[next][0] - EPS), c.window) : arr[next][0] + c.window, size]);
+      }
+      let due = 0; for (const q of queue) due += q[1];
+      const isOpen = open(c, day); let flying = 0; for (const p of pending) flying += p[0];
+      if (isOpen) {
+        let want = due > cash + flying + EPS ? due - cash - flying : 0;
+        const sold = c.buckets.map(() => false); // each asset once a raise, as in the core
+        while (want > EPS) {
+          let best = -1, bestCost = Infinity, s = null;
+          c.buckets.forEach((b, i) => {
+            if (left[i] <= EPS || sold[i]) return;
+            const t = sale(b, left[i], want, press[i]); if (t[1] <= EPS) return;
+            const u = (t[0] - t[1]) / t[0];
+            if (u < bestCost - 1e-12 || (best >= 0 && Math.abs(u - bestCost) <= 1e-12 && b.lag < c.buckets[best].lag)) { best = i; bestCost = u; s = t; }
+          });
+          if (best < 0) break;
+          sold[best] = true;
+          press[best] += s[0] / c.buckets[best].notional; // builds within one raise, as in the core
+          left[best] -= s[0]; if (left[best] < EPS) left[best] = 0;
+          cost += s[0] - s[1]; want -= s[1];
+          if (c.buckets[best].lag === 0) cash += s[1]; else pending.push([s[1], after(c, day, c.buckets[best].lag)]);
+        }
+        if (memory <= 0) press.fill(0);
+        let pay = Math.min(due, cash);
+        if (pay > EPS) {
+          cash = Math.max(0, cash - pay); paid += pay;
+          while (pay > EPS && queue.length) { const q = queue[0], k = Math.min(pay, q[1]); q[1] -= k; pay -= k; if (q[1] <= EPS) queue.shift(); }
+        }
+      }
+      let over = 0, late = 0; for (const q of queue) { if (day < q[0] - EPS) break; if (over <= dust) late = q[0]; over += q[1]; }
+      if (over > dust) { if (!missed) { missed = true; first = late; } peak = Math.max(peak, over); }
+      if (trace) days.push({ day, open: isOpen, asked: admitted, paid, cash, over });
+    }
+    return { missed, first, peak, asked: admitted, paid, cost, count: arr.length, days };
+  }
+  // The buffer search of pegstress/buffer.py: the chance of a serious miss on a grid
+  // of buffers, the same paths at every point, refined between the two points either
+  // side of the target and read off by linear interpolation.
+  const COARSE = [0, 0.0025, 0.005, 0.01, 0.015, 0.02, 0.03, 0.04, 0.06, 0.08, 0.10, 0.15, 0.20, 0.30, 0.50];
+  function chance(c, paths) { let m = 0; for (let i = 0; i < paths; i++) if (run(c, i, false).peak / c.circulation > 0.01) m++; return m / paths; }
+  function crossing(g, p, t) {
+    const k = p.findIndex(v => v <= t); if (k < 0) return NaN; if (k === 0) return g[0];
+    const g0 = g[k - 1], g1 = g[k], p0 = p[k - 1], p1 = p[k];
+    return p0 !== p1 ? g0 + (p0 - t) / (p0 - p1) * (g1 - g0) : g1;
+  }
+  function findBuffer(make, paths, target = 0.01) {
+    let grid = COARSE.slice(), p = grid.map(b => chance(make(b), paths));
+    const above = p[p.length - 1] > target;
+    let resolution = 0;
+    // Refine until the step around the answer is at most 0.0005, as buffer.py does.
+    while (!above && p[0] > target) {
+      const k = p.findIndex(v => v <= target), g0 = grid[k - 1];
+      resolution = grid[k] - g0;
+      if (resolution <= 0.0005 + 1e-12) break;
+      const st = resolution / 8;
+      for (let j = 1; j < 8; j++) { const b = j * st + g0; grid.push(b); p.push(chance(make(b), paths)); }
+      const o = grid.map((_, i) => i).sort((i, j) => grid[i] - grid[j]); grid = o.map(i => grid[i]); p = o.map(i => p[i]);
+    }
+    return { buffer: crossing(grid, p, target), above, grid, p, resolution };
+  }
+  return { run, rng, findBuffer };
+})();
+if (typeof module !== "undefined") module.exports = pegstress;
+</script>
+<script>
+{
+const $ = id => document.getElementById(id), F = 1e9, HORIZON = 30, MEAN = Math.exp(14.3 + 0.72);
+const pc = (v, d = 0) => (100 * v).toFixed(d) + "%";
+const DEF = { size: 75, burst: 80, cash: 5, buffer: 0, lag: 2, window: 5, uneven: 1.2, impact: 1 };
+const C = [["size", "Coins expected to redeem", 20, 95, 5, v => v + "%"], ["burst", "Requests set off by other requests", 0, 90, 5, v => v ? v + " in 100" : "none"],
+ ["cash", "Reserve held as cash", 0, 100, 5, v => v + "%"], ["buffer", "Reserve above par", 0, 6, 0.5, v => v + "%"],
+ ["lag", "Days to settle a sale", 0, 6, 1, v => v], ["window", "Days allowed to pay", 1, 10, 1, v => v],
+ ["uneven", "How unequal requests are", 0.4, 2, 0.1, v => v < 0.8 ? "alike" : v < 1.5 ? "mixed" : "a few giants"], ["impact", "Cost of selling fast", 0, 2, 0.25, v => v + "x"]];
+const P = [["Severe run", {}], ["Same run, no bursts", { burst: 0 }], ["Slow settlement", { lag: 5 }], ["5% buffer", { buffer: 5 }], ["Nearly all cash", { cash: 95 }]];
+let s = { ...DEF }, runs = [], cfg, pick = 0;
+$("controls").innerHTML = C.map(([k, n, a, b, st]) => `<label for="c-${k}"><span>${n}</span><output id="o-${k}"></output><input id="c-${k}" type="range" min="${a}" max="${b}" step="${st}"></label>`).join("");
+$("presets").innerHTML = P.map((p, i) => `<button data-i="${i}">${p[0]}</button>`).join("");
+
+function config(burst) {
+  const T = HORIZON, n = burst / 100, per = T / (1 - n) - n * (1 - Math.exp(-(1 - n) * T)) / (1 - n) ** 2;
+  const c = s.cash / 100, R = F * (1 + s.buffer / 100), rest = (1 - c) / 0.95;
+  return { seed: 12345, circulation: F, horizon: T, window: s.window, business: true, weekday: 0, decay: 1, excitation: n,
+    baseline: s.size / 100 * F / MEAN / per, sigma: s.uneven, mu: Math.log(MEAN) - s.uneven ** 2 / 2,
+    buckets: [[c, 0, 0, 0], [0.15 * rest, 0, s.lag, 0], [0.4 * rest, 0.003, s.lag, 0.05], [0.4 * rest, 0.015, s.lag, 0.15]]
+      .filter(b => b[0] > 0).map(([w, haircut, lag, k]) => ({ notional: w * R, haircut, lag, impact: k * s.impact })) };
+}
+const bad = r => r.peak > 0.01 * F;
+const rate = (c, n) => { let m = 0; for (let i = 0; i < n; i++) m += bad(pegstress.run(c, i, false)); return m / n; };
+let timer;
+function update(n) {
+  for (const [k, , , , , f] of C) { $("c-" + k).value = s[k]; $("o-" + k).textContent = f(s[k]); }
+  document.querySelectorAll("#presets button").forEach((b, i) => b.setAttribute("aria-pressed", JSON.stringify({ ...DEF, ...P[i][1] }) === JSON.stringify(s)));
+  cfg = config(s.burst);
+  const p = rate(cfg, n), q = s.burst ? rate(config(0), n) : p, top = Math.max(p, q, 0.01);
+  $("p").textContent = pc(p, p < 0.1 ? 1 : 0);
+  $("bars").innerHTML = (s.burst ? [["With bursts", p, "--main"], ["Without bursts", q, "--run"]] : [["Without bursts", p, "--run"]])
+    .map(([t, v, c]) => `<div class="bar"><span>${t}</span><i style="width:${100 * v / top}%;background:var(${c})"></i><span>${pc(v, 1)}</span></div>`).join("")
+    + `<small>${s.burst ? "Same expected total either way. " : ""}${n.toLocaleString("en")} runs, give or take ${pc(2 * Math.sqrt(Math.max(p * (1 - p), 1 / n) / n), 1)}.</small>`;
+  $("say").textContent = p > 0.9 ? (s.lag >= s.window ? "Sales settle too late, so almost every run fails" : "Almost every run misses")
+    : p < 0.002 ? "The reserve holds in almost every run" : s.burst && p > 1.5 * q ? q < 0.0005 ? "Here only bursts cause a miss" : `Bursts make a miss ${(p / q).toFixed(1)} times as likely`
+    : `About ${Math.max(1, Math.round(p * 100))} runs in 100 miss`;
+  runs = Array.from({ length: 120 }, (_, i) => pegstress.run(cfg, i, true));
+  if (!runs[pick]) pick = 0;
+  fan(); one(); clearTimeout(timer);
+  if (n < 4000) timer = setTimeout(() => update(4000), 300);
+}
+const box = (el, last) => { const w = el.clientWidth, h = el.clientHeight, L = 44, B = 24, T = 10, R = 10;
+  const x = d => L + d / last * (w - L - R), y = v => T + (1 - v) * (h - T - B);
+  const step = w < 500 ? 10 : 5; let g = [0, .25, .5, .75, 1].map(v => `<line x1="${L}" x2="${w - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${pc(v)}</text>`).join("");
+  for (let d = 0; d <= last; d += step) g += `<text x="${x(d)}" y="${h - 4}" text-anchor="middle">${d ? d : "day 0"}</text>`;
+  return { x, y, g, w, h, L, R }; };
+const line = (r, k, b) => "M" + b.x(0) + " " + b.y(0) + r.days.map(d => `L${b.x(d.day).toFixed(1)} ${b.y(d[k] / F).toFixed(1)}`).join("");
+function fan() {
+  const el = $("fan"), b = box(el, runs[0].days.length), order = runs.map((r, i) => i).sort((i, j) => bad(runs[i]) - bad(runs[j]));
+  el.innerHTML = b.g + order.map(i => `<path d="${line(runs[i], "asked", b)}" fill="none" stroke="var(${bad(runs[i]) ? "--miss" : "--run"})" stroke-opacity="${bad(runs[i]) ? .8 : .45}" stroke-width="1.2"/>`).join("")
+    + `<path d="${line(runs[pick], "asked", b)}" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
+}
+$("fan").addEventListener("click", e => {
+  const r = $("fan").getBoundingClientRect(), b = box($("fan"), runs[0].days.length), n = runs[0].days.length;
+  const d = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left - b.L) / (b.w - b.L - b.R) * n) - 1));
+  let best = 1e9; runs.forEach((q, i) => { const g = Math.abs(b.y(q.days[d].asked / F) - (e.clientY - r.top)); if (g < best) { best = g; pick = i; } });
+  fan(); one();
+});
+function one(at) {
+  const r = runs[pick], el = $("day"), b = box(el, r.days.length), end = r.days.at(-1), m = r.days.find(d => d.over > 0.01 * F);
+  $("title").textContent = bad(r) ? `Run ${pick + 1}: ${pc(r.peak / F, 1)} of all coins went past the deadline` : `Run ${pick + 1}: everyone was paid in time${r.missed ? ", bar a sliver" : ""}`;
+  const apart = Math.abs(b.y(end.asked / F) - b.y(end.paid / F)) > 18;
+  el.innerHTML = b.g + `<path d="${line(r, "asked", b)}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="${line(r, "paid", b)}" fill="none" stroke="var(--main)" stroke-width="2.5"/>`
+    + (m ? `<line x1="${b.x(m.day)}" x2="${b.x(m.day)}" y1="${b.y(1)}" y2="${b.y(0)}" stroke="var(--miss)" stroke-dasharray="4 4"/><text x="${b.x(m.day) + (m.day > r.days.length * .6 ? -6 : 6)}" y="${b.y(0.04)}" text-anchor="${m.day > r.days.length * .6 ? "end" : "start"}" style="fill:var(--ink)">missed, day ${m.day}</text>` : "")
+    + (at ? `<line x1="${b.x(at)}" x2="${b.x(at)}" y1="${b.y(1)}" y2="${b.y(0)}" stroke="var(--soft)"/>` : "");
+  const d = at ? r.days[at - 1] : (m || end), dot = c => `<svg width="18" height="10" style="display:inline;width:18px"><line x1="0" x2="16" y1="5" y2="5" stroke="var(${c})" stroke-width="3"/></svg> `;
+  $("read").innerHTML = `Day ${d.day}${d.open ? "" : ", closed"}. ${dot("--ink")}asked for ${pc(d.asked / F, 1)}, ${dot("--main")}paid ${pc(d.paid / F, 1)}, waiting ${pc((d.asked - d.paid) / F, 1)}, overdue ${pc(d.over / F, 1)}.`;
+  if (!at) $("tab").innerHTML = "<tr><th>Day</th><th>Asked</th><th>Paid</th><th>Cash</th><th>Overdue</th></tr>" + r.days.map(d => `<tr><td>${d.day}</td>${["asked", "paid", "cash", "over"].map(k => `<td>${pc(d[k] / F, 1)}</td>`).join("")}</tr>`).join("");
+}
+$("day").addEventListener("pointermove", e => { const r = $("day").getBoundingClientRect(), n = runs[pick].days.length; one(Math.max(1, Math.min(n, Math.round((e.clientX - r.left - 44) / (r.width - 54) * n)))); });
+$("day").addEventListener("pointerleave", () => one());
+const seek = want => { for (let k = 1; k <= 120; k++) { const i = (pick + k) % 120; if (bad(runs[i]) === want) { pick = i; fan(); one(); return; } } $("read").textContent = want ? "None of the 120 runs drawn here missed." : "None of the 120 runs drawn here held."; };
+$("bad").addEventListener("click", () => seek(true)); $("ok").addEventListener("click", () => seek(false));
+$("controls").addEventListener("input", e => { s[e.target.id.slice(2)] = +e.target.value; update(500); });
+$("presets").addEventListener("click", e => { const i = e.target.dataset.i; if (i) { s = { ...DEF, ...P[i][1] }; update(4000); } });
+update(4000); pick = Math.max(0, runs.findIndex(bad)); fan(); one();
+let w = innerWidth; addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; fan(); one(); } });
+}
+</script></body></html>
