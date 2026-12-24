@@ -276,3 +276,16 @@ def test_the_caveat_names_a_lag_equal_to_a_one_day_window():
     ans = A.answer(r, window=1, draws=2, paths=300, central_paths=300, threads=2)
     assert ans.central.above_range
     assert "last day of the 1 day window" in A.caveat(r, ans)
+
+
+def test_subset_and_draw_bootstrap_of_the_averaged_answer():
+    r = A.load_reserve(ROOT / "examples/reserves/usdc_jan2023.yaml")
+    ans = A.answer(r, scale=2, draws=6, paths=300, central_paths=300, threads=2)
+    assert len(ans.us) == 6 and all(len(u) == 8 for u in ans.us)
+    everything = ans.subset(lambda u: True)
+    assert everything.averaged() == ans.averaged()
+    low = ans.subset(lambda u: u[0] < 0.5)
+    assert len(low.curves) == sum(u[0] < 0.5 for u in ans.us)
+    lo, hi = ans.boot_averaged(n=50, seed=1)
+    assert lo <= hi
+    assert (lo, hi) == ans.boot_averaged(n=50, seed=1)  # fixed seed, same range

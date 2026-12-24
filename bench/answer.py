@@ -33,6 +33,8 @@ RESERVES = ["bills_and_deposits", "busd_dec2022", "usdc_jan2023", "with_two_year
 SCALES = [1, 2, 3]
 RUN = {1: "as in March 2023", 2: "twice", 3: "three times"}
 DRAWS = 100
+# u for price impact at five times its calibrated value, on the 0.19 to 10 log range.
+IMPACT5_U = float(np.log(5 / 0.19) / np.log(10 / 0.19))
 HORIZONS = (30, 45, 60)
 MERGES = ((1 / 6, "10 minutes"), (1.0, "60 minutes"), (6.0, "6 hours"))
 
@@ -50,6 +52,9 @@ def main_table(out):
                          threads=THREADS, seed=SEED)
             lo, mid, hi = a.range()
             avg, at_par = a.averaged()
+            n08 = a.subset(lambda u: 0.95 * u[0] <= 0.8)
+            imp5 = a.subset(lambda u: u[5] <= IMPACT5_U)
+            boot = a.boot_averaged(seed=SEED)
             rows.append(dict(reserve=name, title=r.name, scale=k, buffer=a.central.buffer,
                              above=a.central.above_range, sim_low=a.central.sim_low,
                              sim_high=a.central.sim_high, p5=lo, p50=mid, p95=hi,
@@ -57,6 +62,12 @@ def main_table(out):
                              share_over_1pt=a.share_above(0.01),
                              resolution=a.central.resolution,
                              draws=[float(x) for x in a.draws],
+                             averaged_boot=list(boot),
+                             averaged_n08=n08.averaged()[0], n08_at_par=n08.averaged()[1],
+                             n08_count=len(n08.us),
+                             averaged_imp5=imp5.averaged()[0], imp5_count=len(imp5.us),
+                             us=a.us, curves=[[list(map(float, g)), list(map(float, c))]
+                                              for g, c in a.curves],
                              swing={key: list(v) for key, v in a.swing.items()}))
             print(rows[-1]["reserve"], k, pct(a.central.buffer), pct(lo), pct(hi), flush=True)
     out["main"] = rows
@@ -366,9 +377,10 @@ def write(out, seconds):
          "Two answers are given. **Central** fixes every uncertain input at its calibrated "
          "value. **Averaged** treats the input ranges as what is believed about them, "
          f"averages the chance of a serious miss over {DRAWS} draws, and finds the buffer "
-         "that brings that average to 1%. When the inputs are uncertain the averaged answer "
-         "is the one that keeps the chance below 1%; the central one keeps it below 1% only "
-         "if the central inputs are right.", "",
+         "that brings that average to 1%. It keeps the chance, averaged over these assumed "
+         "distributions of the inputs, at or below 1%; the central one does so only if the "
+         "central inputs are right. Both the ranges and their shapes are assumptions, and "
+         "the section below shows which ends of them the averaged answer rests on.", "",
          "| reserve | run | central | averaged | 5th to 95th over draws | draws needing over "
          "1 point | moves it most, one at a time |",
          "| --- | --- | --- | --- | --- | --- | --- |"]
@@ -394,8 +406,10 @@ def write(out, seconds):
     notes = [by[("with_two_year_notes", k)] for k in SCALES]
     # The frozen share caps the buffer: once the reachable reserve covers 99% of coins
     # no run can leave more than 1% unpaid, so the buffer stops just above this.
-    frozen = 0.077948
+    frozen = next(b["weight"] for b in A.load_reserve(ROOT / "examples/reserves/usdc_jan2023.yaml").buckets
+                  if b["name"] == "svb_deposit")
     cap = 0.99 / (1 - frozen) - 1
+    out["frozen_cap"] = cap
     assert cap - 1e-9 <= frozen3["buffer"] <= cap + 0.01
     assert frozen3["p95"] <= cap + 0.01
     fz = [by[("usdc_jan2023", k)] for k in SCALES]
@@ -406,6 +420,35 @@ def write(out, seconds):
     assert all(d <= 0.005 or d >= cap - 0.005 for r in fz for d in r["draws"]
                if np.isfinite(d)) or max(middle) < 0.2
     assert max(r["buffer"] for r in notes) < 0.005 and max(r["averaged"] for r in notes) > 0.005
+    top_row = next(r for r in fz if top_draw in r["draws"])
+    assert top_row["us"][top_row["draws"].index(top_draw)][5] > 0.9  # impact near its top
+    # What the averaged answers rest on, and their own error from using 100 draws.
+    f1, f2, n2 = fz[0], fz[1], notes[1]
+    whole = json.loads((ROOT / "docs/calibration_v2.json").read_text())["hourly"]["whole"]
+    assert f1["averaged"] > 0.05 and f1["averaged_n08"] < 0.005
+    assert abs(f2["averaged_n08"] - f2["averaged"]) < 0.005
+    assert n2["averaged_imp5"] < n2["averaged"]
+    assert whole["hi"] < 0.2
+    rests = [
+        f"- **What the averaged answers rest on.** Averaging uses the ranges and shapes "
+        f"listed above, and two answers depend on where a range ends. At the March 2023 pace "
+        f"the frozen reserve's averaged {pct(f1['averaged'])} comes from draws whose "
+        f"branching ratio is above 0.8: keeping only the {f1['n08_count']} draws at or below "
+        f"0.8 gives {pct(f1['averaged_n08'])} (chance at par {f1['n08_at_par']:.2%}). The "
+        f"fit to {whole['events']:,} hourly burns over the whole period put the ratio at "
+        f"{whole['n']:.2f} (interval {whole['lo']:.3f} to {whole['hi']:.2f}); the March 2023 "
+        f"events alone cannot tell, so the range runs to 0.95. At twice the pace the same cut "
+        f"gives {pct(f2['averaged_n08'])}, so that answer does not rest on it. For two year "
+        f"notes at twice the pace the averaged {pct(n2['averaged'])} rests on price impact "
+        f"above five times its calibrated value, a range end no source fixes; with impact "
+        f"capped there ({n2['imp5_count']} draws) it is {pct(n2['averaged_imp5'])}.",
+        "- **The averaged answers carry their own error.** Resampling the 100 draws gives "
+        "these 95% ranges: " + "; ".join(
+            f"{name} {pct(r['averaged_boot'][0])} to {pct(r['averaged_boot'][1])}"
+            for name, r in (("frozen reserve at 1x", f1), ("at 2x", f2),
+                            ("two year notes at 1x", notes[0]), ("at 2x", n2)))
+        + ". The draws share one path seed, so their simulation errors do not average out.",
+    ]
     L += ["", "## What it says", "",
           f"- **Reserves of cash, overnight repo and short bills need no buffer.** For both such "
           f"mixes, at every run size, the central and averaged answers and the 95th "
@@ -416,7 +459,7 @@ def write(out, seconds):
           f"- **A frozen deposit: about nothing or {pct(cap)} and up, little in between.** "
           f"With 7.8% of the reserve stuck at a failed bank, draws needed either almost no "
           f"buffer or {pct(cap)} plus the cost of selling the rest, up to {pct(top_draw)} "
-          f"when selling costs are at the top of their range; at most {max(middle):.0%} of "
+          f"when price impact is near the top of its range; at most {max(middle):.0%} of "
           f"draws at any run size fell between. At the March 2023 pace the central answer is "
           f"{pct(frozen1['buffer'])}, but {frozen1['share_over_1pt']:.0%} of draws need more "
           f"than 1 point, and averaged over the inputs the answer is "
@@ -438,7 +481,8 @@ def write(out, seconds):
           f"no public source rules out.",
           "- **So for these reserves the buffer is set by how much of the reserve can be "
           "lost or locked past the deadline, and by how much of the float runs.** Whether "
-          "clustering matters could not be settled: see the clustering note below.", ""]
+          "clustering matters could not be settled: see the clustering note below."]
+    L += rests + [""]
     L += ["## Shorter deadlines", "",
           "Two times the pace, central inputs. Five business days is the MAS framework of 15 Aug "
           "2023; two is the OCC rule of 23 Oct 2026; one is the HKMA guideline of Aug 2025 "
@@ -458,7 +502,7 @@ def write(out, seconds):
           f"Monday and bills are assumed to settle the next business day. On the cash and "
           f"bills reserve at par, {wk['base']:.1%} of runs miss seriously; with no weekends "
           f"it is {wk['no_weekends']:.1%}, and with bills settling the same day "
-          f"{wk['same_day']:.1%}. {wk['monday_share']:.0%} of first serious misses fall on a "
+          f"{wk['same_day']:.1%}. {wk['monday_share']:.0%} of first shortfalls of any size fall on a "
           f"Monday. A buffer here is held in proportion to the reserve, so it never adds "
           f"enough cash for the weekend. Under a one day rule the question becomes how much "
           f"cash to hold over a weekend, which this study does not answer, and next day "
@@ -478,10 +522,13 @@ def write(out, seconds):
         L.append(f"| {r['reserve']} | {r['horizon']} days | {r['demand']:.0%} | "
                  f"{r['at_par']:.2%} | {pct(float('inf') if r['above'] else r['buffer'])} |")
     longer_matters = f60["buffer"] > f30["buffer"] + 0.01
+    # "The deadline barely enters": two and five days give the same frozen buffer.
+    fw = {r["window"]: r["buffer"] for r in w if r["reserve"] == "usdc_jan2023"}
+    assert abs(fw[5] - fw[2]) < 0.001
     L += ["", ("**For the frozen deposit the run length decides the answer.** "
                f"At 30 days the central buffer is {pct(f30['buffer'])}; at "
                f"{HORIZONS[-1]} days it is {pct(f60['buffer'])}. The five day deadline barely "
-               "enters: the question is whether the total asked for exceeds what can be "
+               f"enters (two days gives {pct(fw[2])} too): the question is whether the total asked for exceeds what can be "
                "reached, less 1% of coins. So for a reserve with locked assets, read the "
                "answer as a function of how much of the float runs in total, not of the pace "
                "alone." if longer_matters else
@@ -490,8 +537,11 @@ def write(out, seconds):
     L += ["", "## How burns are merged into requests", "",
           "Burns within 60 minutes of the previous one are merged into one request, a choice "
           "made after seeing the data. Merging less gives more, smaller requests; merging "
-          "more gives fewer, larger ones. The expected total asked for, before the cap at every coin, is matched, so "
-          "only how much it varies between runs changes. Central inputs:", "",
+          "more gives fewer, larger ones. The expected total asked for, before the cap at every coin, is matched. Clustering "
+          "and its decay stay at the 60 minute fit for every merge window, though the 10 "
+          "minute data fit much higher clustering, and the largest single request changes "
+          "with the window. Realised demand differs a little because it is capped at every "
+          "coin. Central inputs:", "",
           "| reserve | run | merged within | events in March 2023 | spread of the total asked, "
           "sd as share of coins | chance at par | buffer |",
           "| --- | --- | --- | --- | --- | --- | --- |"]
@@ -511,7 +561,8 @@ def write(out, seconds):
           f"{'by more than a point' if max(widest[1]) - min(widest[1]) > 0.01 else 'by less than a point'}"
           f", but it moves the chance of a miss more: at the March 2023 pace, merging within "
           f"{near['merge']} puts {near['reserve']} at {near['at_par']:.2%} with no buffer, "
-          + ("just under" if near["at_par"] < 0.01 else "over") + " the 1% target."]
+          + ("under" if near["at_par"] < 0.01 else "over") + f" the 1% target, {abs(near['at_par'] - 0.01) / np.sqrt(0.01 * 0.99 / 20_000):.1f} "
+          f"standard errors of 20,000 paths away from it."]
     L += ["", "## Which assumption moves the buffer", "",
           "Sobol indices of the buffer, two times the pace, 48 base rows, "
           f"{sob['usdc_jan2023']['evaluations']} buffer searches a reserve at 2,000 paths each. "
@@ -598,8 +649,10 @@ def write(out, seconds):
     note = {"clustering": "Survives as a property of the model at a branching ratio of 0.8. "
             "Whether real runs cluster that much is not settled. The burn data give 0.15, "
             "interval 0 to 0.95 or more (`docs/clustering.md`), but at that sample size the "
-            "estimator reads a true 0.5 as about the same (`docs/estimator_check.md`), so the "
-            "data neither support nor rule out 0.8. The mechanism stands and its size in "
+            "estimator reads a true 0.5 as 0.25 on average with a spread of 0.29 "
+            "(`docs/estimator_check.md`). No case at 0.8 was simulated. The fit over the "
+            "whole period, with 1,703 hourly events, gives 0.12 (interval 0.055 to 0.19), "
+            "which weighs against 0.8 outside a run. The mechanism stands and its size in "
             "real runs is unknown."}
     o = v1_numbers()
     q = lambda x: f"{x:.1%}"
@@ -660,7 +713,8 @@ def readme(rows, by, frozen1, frozen3, cap, out):
          f"{pct(frozen1['buffer'])}, but averaged over the inputs it is "
          f"{pct(frozen1['averaged'])}: {frozen1['share_over_1pt']:.0%} of draws need more than "
          f"1 point and {np.mean([d >= cap - 0.005 for d in frozen1['draws']]):.0%} the full "
-         f"amount. Twice the pace or more, or the same pace for {HORIZONS[-1]} days "
+         f"amount. That average comes from branching ratios above 0.8; at or below 0.8 it is "
+         f"{pct(frozen1['averaged_n08'])}. Twice the pace or more, or the same pace for {HORIZONS[-1]} days "
          f"instead of 30, needs about 7.5% at the calibrated inputs and up to "
          f"{pct(max(by[('usdc_jan2023', k)]['averaged'] for k in SCALES))} averaged. Once the "
          f"reachable reserve covers 99% of coins, {pct(cap)} plus selling costs, no run can "
@@ -670,7 +724,9 @@ def readme(rows, by, frozen1, frozen3, cap, out):
          f"before selling costs (not simulated).",
          f"- **40% in two year notes: none at the calibrated inputs, "
          f"{', '.join(pct(r['averaged']) for r in notes)} averaged** at one, two and three "
-         f"times the pace. The difference comes from price impact, the least known input.",
+         f"times the pace. The difference comes from price impact above five times its "
+         f"calibrated value, the least known input; capped there the twice pace answer is "
+         f"{pct(notes[1]['averaged_imp5'])}.",
          "- **One business day to pay, as in Hong Kong: no buffer in the same mix is enough** "
          "under a rule that sells only to meet requests already made. A request made at the "
          "weekend falls due on Monday, and bills are assumed to settle the next business "

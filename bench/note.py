@@ -60,7 +60,10 @@ def main():
     liquid = [by[(n, k)] for n in ("bills_and_deposits", "busd_dec2022") for k in (1, 2, 3)]
     assert max(max(r["p95"], r["averaged"]) for r in liquid) < 0.005
     f1, f2, f3 = (by[("usdc_jan2023", k)] for k in (1, 2, 3))
-    cap = 0.99 / (1 - 0.077948) - 1
+    cap = ans["frozen_cap"]
+    top_draw = max(d for k in (1, 2, 3) for d in by[("usdc_jan2023", k)]["draws"] if d < 1)
+    n2 = by[("with_two_year_notes", 2)]
+    assert f1["averaged_n08"] < 0.005 and n2["averaged_imp5"] < n2["averaged"]
     assert f1["buffer"] < 0.005 < f3["buffer"] <= cap + 0.01
     assert f1["averaged"] > 0.05 and f1["share_over_1pt"] > 0.1
     notes = [by[("with_two_year_notes", k)] for k in (1, 2, 3)]
@@ -97,7 +100,9 @@ def main():
     rare = [r for c in ans["rare"]["cases"] for r in c["rows"] if r["usable"]]
     best_ratio = max(r["variance_ratio"] for r in rare)
     times = [r["time_ratio"] for c in ans["rare"]["cases"] for r in c["rows"]]
-    assert best_ratio < min(times) * 1.5   # the variance saved does not repay the cost
+    # Importance sampling pays only where the variance saved beats the extra time a path.
+    assert all(r["variance_ratio"] < r["time_ratio"] for c in ans["rare"]["cases"]
+               for r in c["rows"] if r["usable"])
     ver = ans["verdicts"]
     tot = ans["sobol"]["usdc_jan2023"]["total"]
     names = ["clustering", "pace", "decay", "sizes", "haircut", "impact", "impact memory",
@@ -119,8 +124,8 @@ For a given reserve, how much buffer above par keeps a serious missed deadline b
 passes. The deadline is five business days, from the MAS framework of 15 Aug 2023.
 
 Each answer comes two ways: at the calibrated inputs, and averaged over the inputs that
-could not be pinned down, treating their ranges as what is believed. The averaged one
-is the answer to the question if those ranges are right.
+could not be pinned down. The averaged one keeps the chance, averaged over assumed
+ranges and shapes for those inputs, at or below 1%.
 
 For reserves of cash, overnight repo and short Treasury bills the answer is no
 buffer both ways, at up to three times the pace of USDC redemptions in March 2023. For
@@ -130,10 +135,20 @@ frozen, the calibrated answer at that pace is {p(f1['buffer'], 2)}, but averaged
 and {p(full1, 0)} the full amount. At twice and three times the pace the calibrated answer
 is {p(f2['buffer'], 2)} and {p(f3['buffer'], 2)}, and the averaged one {p(f2['averaged'], 2)}
 and {p(f3['averaged'], 2)}.
-It cannot go much past {p(cap, 2)}: there the reserve that can be reached covers 99% of
-coins, so no run leaves more than 1% unpaid. With 40% in two year notes at an assumed
+The floor of the high answers is {p(cap, 2)}: there the reserve that can be reached
+covers 99% of coins, so once selling costs are met no run leaves more than 1% unpaid.
+Selling costs take draws up to {p(top_draw, 2)}. With 40% in two year notes at an assumed
 2% loss on sale, the calibrated answer is no buffer, but averaged it is
 {', '.join(p(r['averaged'], 2) for r in notes)} at one, two and three times the pace.
+
+Two of these averages rest on the end of a range. At the March 2023 pace the frozen
+reserve's {p(f1['averaged'], 2)} comes from draws with a branching ratio above 0.8; at or
+below 0.8 it is {p(f1['averaged_n08'], 2)}. The whole period hourly fit put the ratio
+near 0.12, but the March events alone cannot tell. For two year notes at twice the pace
+the {p(n2['averaged'], 2)} comes from price impact above five times its calibrated
+value; capped there it is {p(n2['averaged_imp5'], 2)}. Resampling the 100 draws, the
+frozen reserve's averaged answer at that pace could be anywhere from
+{p(f1['averaged_boot'][0], 2)} to {p(f1['averaged_boot'][1], 2)}.
 
 So for these reserves the buffer is set by what can be lost or locked past the
 deadline and by how much of the float runs. Whether clustering matters could not be
@@ -224,7 +239,7 @@ weekends. An issuer that sold on Friday to hold weekend cash would do better; th
 not modelled.
 
 Importance sampling, which raises every intensity and reweights each path by its exact
-likelihood ratio, was unbiased wherever its weights passed checks. It cut the variance
+likelihood ratio, showed no detectable bias wherever its weights passed checks. It cut the variance
 per path by at most {best_ratio:.1f} times, while each path cost {min(times):.1f} to
 {max(times):.1f} times as much, mostly from a second pass to compute the weights. Sizes,
 which drive the misses, were not tilted. Plain simulation is kept.

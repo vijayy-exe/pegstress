@@ -11,8 +11,8 @@ For a given reserve, how much buffer above par keeps a serious missed deadline b
 passes. The deadline is five business days, from the MAS framework of 15 Aug 2023.
 
 Each answer comes two ways: at the calibrated inputs, and averaged over the inputs that
-could not be pinned down, treating their ranges as what is believed. The averaged one
-is the answer to the question if those ranges are right.
+could not be pinned down. The averaged one keeps the chance, averaged over assumed
+ranges and shapes for those inputs, at or below 1%.
 
 For reserves of cash, overnight repo and short Treasury bills the answer is no
 buffer both ways, at up to three times the pace of USDC redemptions in March 2023. For
@@ -22,10 +22,20 @@ frozen, the calibrated answer at that pace is 0.00%, but averaged it is
 and 23% the full amount. At twice and three times the pace the calibrated answer
 is 7.45% and 7.47%, and the averaged one 8.08%
 and 8.18%.
-It cannot go much past 7.37%: there the reserve that can be reached covers 99% of
-coins, so no run leaves more than 1% unpaid. With 40% in two year notes at an assumed
+The floor of the high answers is 7.37%: there the reserve that can be reached
+covers 99% of coins, so once selling costs are met no run leaves more than 1% unpaid.
+Selling costs take draws up to 8.45%. With 40% in two year notes at an assumed
 2% loss on sale, the calibrated answer is no buffer, but averaged it is
 0.00%, 1.35%, 1.60% at one, two and three times the pace.
+
+Two of these averages rest on the end of a range. At the March 2023 pace the frozen
+reserve's 7.45% comes from draws with a branching ratio above 0.8; at or
+below 0.8 it is 0.00%. The whole period hourly fit put the ratio
+near 0.12, but the March events alone cannot tell. For two year notes at twice the pace
+the 1.35% comes from price impact above five times its calibrated
+value; capped there it is 0.45%. Resampling the 100 draws, the
+frozen reserve's averaged answer at that pace could be anywhere from
+1.76% to 7.57%.
 
 So for these reserves the buffer is set by what can be lost or locked past the
 deadline and by how much of the float runs. Whether clustering matters could not be
@@ -116,9 +126,9 @@ weekends. An issuer that sold on Friday to hold weekend cash would do better; th
 not modelled.
 
 Importance sampling, which raises every intensity and reweights each path by its exact
-likelihood ratio, was unbiased wherever its weights passed checks. It cut the variance
-per path by at most 1.7 times, while each path cost 2.5 to
-3.4 times as much, mostly from a second pass to compute the weights. Sizes,
+likelihood ratio, showed no detectable bias wherever its weights passed checks. It cut the variance
+per path by at most 1.7 times, while each path cost 2.4 to
+3.2 times as much, mostly from a second pass to compute the weights. Sizes,
 which drive the misses, were not tilted. Plain simulation is kept.
 
 ## Replays, and a simpler answer that did as well

@@ -11,8 +11,8 @@ the time to pay runs out? That event is called a serious miss below.
 Five business days to pay, as in the MAS framework of 15 Aug 2023. "No buffer" means the chance of a serious miss is already below 1 in 100 at par. A run "as in March 2023" asks for about 40% of coins over 30 days, so three times that asks for every coin. Each answer is given twice: at the calibrated inputs, and averaged over the inputs that could not be pinned down, which is the one to use if those ranges are believed.
 
 - **Cash, overnight repo and short bills: no buffer**, at every run size, both ways. Selling them costs basis points and they settle inside the deadline.
-- **7.8% of the reserve frozen at a failed bank: about 0, or 7.37% and up, little in between.** At the March 2023 pace the calibrated answer is 0.00%, but averaged over the inputs it is 7.45%: 27% of draws need more than 1 point and 23% the full amount. Twice the pace or more, or the same pace for 60 days instead of 30, needs about 7.5% at the calibrated inputs and up to 8.18% averaged. Once the reachable reserve covers 99% of coins, 7.37% plus selling costs, no run can miss seriously. So this is a sum, total demand against what can be reached, more than a matter of timing. Held as cash the buffer would need about 6.79% by the same arithmetic, before selling costs (not simulated).
-- **40% in two year notes: none at the calibrated inputs, 0.00%, 1.35%, 1.60% averaged** at one, two and three times the pace. The difference comes from price impact, the least known input.
+- **7.8% of the reserve frozen at a failed bank: about 0, or 7.37% and up, little in between.** At the March 2023 pace the calibrated answer is 0.00%, but averaged over the inputs it is 7.45%: 27% of draws need more than 1 point and 23% the full amount. That average comes from branching ratios above 0.8; at or below 0.8 it is 0.00%. Twice the pace or more, or the same pace for 60 days instead of 30, needs about 7.5% at the calibrated inputs and up to 8.18% averaged. Once the reachable reserve covers 99% of coins, 7.37% plus selling costs, no run can miss seriously. So this is a sum, total demand against what can be reached, more than a matter of timing. Held as cash the buffer would need about 6.79% by the same arithmetic, before selling costs (not simulated).
+- **40% in two year notes: none at the calibrated inputs, 0.00%, 1.35%, 1.60% averaged** at one, two and three times the pace. The difference comes from price impact above five times its calibrated value, the least known input; capped there the twice pace answer is 0.45%.
 - **One business day to pay, as in Hong Kong: no buffer in the same mix is enough** under a rule that sells only to meet requests already made. A request made at the weekend falls due on Monday, and bills are assumed to settle the next business day. Holding cash over the weekend would change this and is not modelled.
 
 Assumed throughout: assets are sold cheapest first, bills settle the next business day, and there is no borrowing. Whether requests cluster could not be measured at the size of the data, so clustering is varied over a wide range.
@@ -45,8 +45,10 @@ The short version, with figures, is [docs/note.md](docs/note.md).
 - **A question the data could not settle.** Burns cluster strongly within minutes,
   because one redemption is paid out as many transfers. Merged into hourly events the
   fit gives a branching ratio of 0.15 for March 2023, but a test on simulated data of
-  the same size shows this estimator reads a true 0.5 as about the same
-  ([docs/estimator_check.md](docs/estimator_check.md)). So clustering at the scale
+  the same size shows this estimator reads a true 0.5 as 0.25 on average, with a spread
+  of 0.29, so 0.15 cannot be told apart from 0.5
+  ([docs/estimator_check.md](docs/estimator_check.md)). The fit to 1,703 hourly events
+  over the whole period gives 0.12 (interval 0.055 to 0.19). So clustering at the scale
   of hours is not identified, not shown to be weak, and the answer is averaged over a
   wide range of it. Version 1's headline was that clustering drives misses; that now
   holds only as a property of the model.

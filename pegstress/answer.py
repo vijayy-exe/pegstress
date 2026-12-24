@@ -179,6 +179,7 @@ class Answer:
     draws: np.ndarray          # buffer for each parameter draw; inf above the range
     swing: dict                # input name -> (buffer at low, buffer at high)
     curves: list = None        # (grid, chance) for each draw
+    us: list = None            # the point u in [0, 1]^8 of each draw
 
     def averaged(self):
         """The chance of a serious miss averaged over the draws, which treats the input
@@ -192,6 +193,25 @@ class Answer:
         mean = np.mean([np.interp(grid, g, c) for g, c in self.curves], axis=0)
         b = B._crossing(grid, mean, self.target)
         return (float("inf") if not np.isfinite(b) else b), float(mean[0])
+
+    def subset(self, keep):
+        """The same answer restricted to the draws where keep(u) is true: a valid
+        sample from the narrower range, to show what the averaged answer rests on."""
+        idx = [i for i, u in enumerate(self.us) if keep(np.asarray(u))]
+        return replace(self, draws=self.draws[idx], curves=[self.curves[i] for i in idx],
+                       us=[self.us[i] for i in idx])
+
+    def boot_averaged(self, n: int = 1000, seed: int = 0):
+        """2.5% and 97.5% of the averaged buffer over draws resampled with
+        replacement: the error from using a finite number of draws."""
+        rng = np.random.default_rng(seed)
+        k = len(self.curves)
+        out = []
+        for _ in range(n):
+            idx = rng.integers(0, k, k)
+            out.append(replace(self, curves=[self.curves[i] for i in idx]).averaged()[0])
+        out = np.sort(np.where(np.isfinite(out), out, np.inf))
+        return float(out[int(0.025 * (n - 1))]), float(out[int(np.ceil(0.975 * (n - 1)))])
 
     def share_above(self, x: float) -> float:
         """Share of draws that need a buffer above x."""
@@ -236,9 +256,11 @@ def answer(reserve: Reserve, target: float = 0.01, scale: float = 1.0, window: i
     central, _ = _buffer(draw(base, -np.ones(8), scale), target, central_paths, threads,
                          bootstrap=200, seed=seed)
     rng = np.random.default_rng(seed)
-    vals, curves = [], []
+    vals, curves, us = [], [], []
     for _ in range(draws):
-        r, v = _buffer(draw(base, rng.random(8), scale), target, paths, threads)
+        u = rng.random(8)
+        r, v = _buffer(draw(base, u, scale), target, paths, threads)
+        us.append(u.tolist())
         vals.append(v)
         curves.append((np.asarray(r.grid, float), np.asarray(r.chance, float)))
     vals = np.array(vals)
@@ -255,7 +277,7 @@ def answer(reserve: Reserve, target: float = 0.01, scale: float = 1.0, window: i
         hi = _buffer(draw(base, u, scale), target, paths, threads)[1]
         swing[name] = (lo, hi)
     return Answer(reserve=reserve.name, scale=scale, window=window, target=target,
-                  central=central, draws=vals, swing=swing, curves=curves)
+                  central=central, draws=vals, swing=swing, curves=curves, us=us)
 
 
 def caveat(reserve: Reserve, ans: Answer) -> str:

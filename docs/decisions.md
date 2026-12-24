@@ -2,6 +2,44 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 24 Dec 2026: second review round
+
+Fresh reviewers checked the fixes above. Fixed: finite but absurd inputs that still
+hung or overflowed (tiny steps, huge rates, lags of billions of days); selling the same
+asset again within one raise, which beat the single sale optimum, now each asset sells
+once a raise; a caveat that said nothing moves the buffer when no buffer was enough;
+a merged count of draws that need more than 1 point (27%) with those that need the
+full amount (23%); a description of PegGuard's replays as starting from the last
+report before each, which holds for two of its four events; and several citations.
+The demo now shows the averaged answer under the calibrated one.
+
+A second statistical review found no wrong number but four things said too little.
+Fixed: the documents now say that at the March 2023 pace the frozen reserve's averaged
+answer comes from branching ratios above 0.8 and is about zero at or below 0.8; that
+the two year notes answer at twice the pace rests on price impact above five times its
+calibrated value; and they give a 95% range for each averaged answer from resampling
+the 100 draws. The averaged answer is described as keeping the chance at or below 1%
+averaged over assumed distributions, not as the answer outright. Each draw's inputs
+and curve are saved in docs/answer.json so the averages can be checked without a
+rerun. Smaller points fixed: the importance sampling claim is checked row by row; the
+Monday share is described as first shortfalls of any size; the frozen share is read
+from the reserve file; the merge section says what else moves with the window.
+
+Not changed, with reasons:
+
+- The pace input's spread uses the Poisson error of 104 events. Under clustering a
+  count varies more, by about 1/(1 - n), so this range is too narrow at high n.
+  Widening it would make the high n draws, which already drive the averaged frozen
+  answer, more extreme. Left as is and stated here; the effect is unverified.
+
+- The numpy reference agrees with the core to about 1e-8 once price pressure is above
+  zero, because its golden section search stops near the square root of machine
+  precision. The tests allow for this; nothing claims exact agreement there.
+- With no impact memory between days, a sale on each new day is priced as if no
+  earlier sale happened. That is what a half life of zero means, and it is stated.
+- The demo uses 20 draws of 500 paths where the study uses 100 of 4,000, so its
+  averaged figures differ a little. The page says so.
+
 ## 24 Dec 2026: independent review, what was fixed and what was not
 
 Four reviewers worked separately before release: a statistician, a C++ and Python
