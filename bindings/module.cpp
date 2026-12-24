@@ -335,6 +335,8 @@ PYBIND11_MODULE(_core, m) {
         const double beta = ta.decay;
         const double m0 = target.size.mu, s0 = target.size.sigma;
         const double m1 = proposal.size.mu, s1 = proposal.size.sigma;
+        if (!empirical && (s0 <= 0.0 || s1 <= 0.0))
+          throw std::invalid_argument("importance sampling needs a size sigma above zero");
         py::array_t<double> out(proposal.paths);
         auto w = out.mutable_unchecked<1>();
         for (std::uint64_t i = 0; i < proposal.paths; ++i) {

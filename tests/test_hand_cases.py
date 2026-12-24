@@ -128,13 +128,16 @@ def test_one_raise_cannot_split_a_sale_to_dodge_impact():
     # With no memory between days, a raise used to sell the same asset in chunks each
     # priced as if alone. Pressure now builds within a raise whatever the half life.
     def cfg(hl):
-        return _cfg([40.0], [core.Bucket("x", 100, 0.0, 0, 1.0)], 100, 5, half_life=hl)
+        # Window 0: the path is one day, so there is exactly one raise.
+        return _cfg([40.0], [core.Bucket("x", 100, 0.0, 0, 1.0)], 100, 0, half_life=hl)
     none = core.run_path(cfg(0.0), 0).total_paid
     tiny = core.run_path(cfg(1e-9), 0).total_paid
     assert math.isclose(none, tiny, rel_tol=1e-9)
     assert math.isclose(ref.run_path(ref.from_core(cfg(0.0)), 0)["total_paid"], none,
                         rel_tol=1e-7)
-    assert none < 21.0   # it was 37.04 before
+    # The single sale optimum for k = 1 and notional 100 sells 400/9 of face for 400/27;
+    # selling again in the same raise would beat it, so each asset sells once a raise.
+    assert math.isclose(none, 400 / 27, rel_tol=1e-6)
 
 
 @pytest.mark.parametrize("field", ["horizon_days", "circulation", "redemption_window_days"])
@@ -246,3 +249,30 @@ def test_one_at_a_time_swings_leave_out_seeds_and_weekdays():
     ans = A.answer(r, draws=2, paths=200, central_paths=200, threads=2)
     assert set(ans.swing) == set(A.NAMES) - set(A.SWUNG_OUT)
     assert len(ans.curves) == 2
+
+
+@pytest.mark.parametrize("field,value", [("step_days", 1e-9), ("baseline", 1e9),
+                                         ("lag", 2_000_000), ("feedback_lag", 1e300)])
+def test_the_core_refuses_finite_but_absurd_inputs(field, value):
+    c = load_scenario(ROOT / "scenarios/severe.yaml").to_core(paths=10)
+    if field == "step_days":
+        c.step_days = value
+    elif field == "baseline":
+        a = c.arrivals
+        c.arrivals = core.ArrivalParams(baseline_intensity=value, excitation=a.excitation,
+                                        decay=a.decay)
+    elif field == "lag":
+        b = c.buckets[0]
+        c.buckets = [core.Bucket(b.name, b.notional, b.haircut, value, b.impact_k)] + list(c.buckets[1:])
+    else:
+        f = c.feedback
+        c.feedback = core.FeedbackParams(lag_days=value)
+    with pytest.raises(ValueError):
+        core.run_paths_arrays(c)
+
+
+def test_the_caveat_names_a_lag_equal_to_a_one_day_window():
+    r = A.load_reserve(ROOT / "examples/reserves/bills_and_deposits.yaml")
+    ans = A.answer(r, window=1, draws=2, paths=300, central_paths=300, threads=2)
+    assert ans.central.above_range
+    assert "last day of the 1 day window" in A.caveat(r, ans)

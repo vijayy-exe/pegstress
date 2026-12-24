@@ -538,12 +538,13 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
         covered = cash + sum(amount for amount, _ in pending)
         if is_open and demand > covered + EPS:
             want = demand - covered
+            sold = [False for _ in cfg.buckets]  # each asset once a raise, as in the core
             while want > EPS:
                 best = None
                 best_cost = float("inf")
                 best_sale = (0.0, 0.0)
                 for i, bucket in enumerate(cfg.buckets):
-                    if remaining[i] <= EPS:
+                    if remaining[i] <= EPS or sold[i]:
                         continue
                     face, proceeds = _size_sale(
                         cfg, bucket, remaining[i], want, stress, impact_pressure[i]
@@ -560,6 +561,7 @@ def run_path(cfg: RefConfig, path_index: int) -> dict:
                         best, best_cost, best_sale = i, unit_cost, (face, proceeds)
                 if best is None:
                     break
+                sold[best] = True
                 face, proceeds = best_sale
                 # Pressure builds within one raise even with no memory between
                 # days, as in Waterfall::raise.

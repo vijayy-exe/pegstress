@@ -88,7 +88,7 @@ def _print_buffer(args) -> int:
     if args.draws < 1 or args.paths < 100:
         raise A.ReserveError("--draws must be at least 1 and --paths at least 100")
     if args.threads < 0:
-        raise A.ReserveError("--threads must be 0 (all cores) or more")
+        raise A.ReserveError("--threads must be 0 or more (0 and 1 both run on one thread)")
     ans = A.answer(reserve, target=args.target, scale=args.scale, window=args.window,
                    draws=args.draws, paths=args.paths, threads=args.threads, seed=args.seed)
     lo, mid, hi = ans.range()

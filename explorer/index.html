@@ -214,15 +214,17 @@ const pegstress = (() => {
       const isOpen = open(c, day); let flying = 0; for (const p of pending) flying += p[0];
       if (isOpen) {
         let want = due > cash + flying + EPS ? due - cash - flying : 0;
+        const sold = c.buckets.map(() => false); // each asset once a raise, as in the core
         while (want > EPS) {
           let best = -1, bestCost = Infinity, s = null;
           c.buckets.forEach((b, i) => {
-            if (left[i] <= EPS) return;
+            if (left[i] <= EPS || sold[i]) return;
             const t = sale(b, left[i], want, press[i]); if (t[1] <= EPS) return;
             const u = (t[0] - t[1]) / t[0];
             if (u < bestCost - 1e-12 || (best >= 0 && Math.abs(u - bestCost) <= 1e-12 && b.lag < c.buckets[best].lag)) { best = i; bestCost = u; s = t; }
           });
           if (best < 0) break;
+          sold[best] = true;
           press[best] += s[0] / c.buckets[best].notional; // builds within one raise, as in the core
           left[best] -= s[0]; if (left[best] < EPS) left[best] = 0;
           cost += s[0] - s[1]; want -= s[1];

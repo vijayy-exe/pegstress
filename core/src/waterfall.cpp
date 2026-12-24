@@ -196,6 +196,10 @@ double Waterfall::raise(double target, double now, const std::vector<double>& se
   (void)now;
   double raised = 0.0;
   double want = target;
+  // Each asset is sold at most once in a raise. A sale is already sized to the
+  // most it can usefully raise, so selling the same asset again in the same raise
+  // would only split one sale into pieces priced as if apart.
+  std::vector<char> sold(buckets_.size(), 0);
   while (want > kEps) {
     // Cheapest first by the unit cost of raising what is still wanted.
     // A shorter settlement lag breaks a tie, since the same cost paid sooner
@@ -204,7 +208,7 @@ double Waterfall::raise(double target, double now, const std::vector<double>& se
     double best_cost = std::numeric_limits<double>::infinity();
     Sale best_sale{};
     for (std::size_t i = 0; i < buckets_.size(); ++i) {
-      if (remaining_[i] <= kEps) continue;
+      if (remaining_[i] <= kEps || sold[i]) continue;
       const Sale sale = size_sale(i, want);
       if (sale.proceeds <= kEps) continue;
       const double unit_cost = (sale.face - sale.proceeds) / sale.face;
@@ -219,6 +223,7 @@ double Waterfall::raise(double target, double now, const std::vector<double>& se
       }
     }
     if (best == buckets_.size()) break;  // nothing left that raises anything
+    sold[best] = 1;
 
     // Pressure builds within one raise even with no memory between days, so an
     // asset cannot be sold in chunks each priced as if it were the only sale.

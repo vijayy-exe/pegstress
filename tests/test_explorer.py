@@ -42,6 +42,8 @@ def as_js(s):
     # The browser engine leaves these channels out, so a case that uses one cannot
     # be compared and must not be passed silently.
     assert not c.calendar.holidays, "the browser engine has no holidays"
+    assert c.step_days == 1.0, "the browser engine steps one day at a time"
+    assert c.redemption_window_days == int(c.redemption_window_days), "whole day windows only"
     assert all(b.reflexive == 0.0 for b in c.buckets), "no reflexive haircuts in the browser"
     assert c.holders.direct_share == 1.0, "no indirect holders in the browser"
     assert c.impact == core.ImpactModel.SquareRoot, "the browser has square root impact only"

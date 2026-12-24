@@ -112,8 +112,8 @@ def scenario_for(reserve: Reserve, scale: float = 1.0, window: int = 5, paths: i
     """The calibrated scenario with this reserve, a run `scale` times the March 2023
     pace, and a window of `window` business days. Pass the same scale to draw(),
     which rebuilds the arrival rate from the fitted values."""
-    if not scale > 0:
-        raise ReserveError("the run scale must be above zero")
+    if not scale > 0 or not math.isfinite(scale) or scale > 100:
+        raise ReserveError("the run scale must be above zero and at most 100")
     if int(window) != window or window < 0:
         raise ReserveError("the window must be a whole number of business days")
     raw = yaml.safe_load(CALIBRATED.read_text())
@@ -264,6 +264,17 @@ def caveat(reserve: Reserve, ans: Answer) -> str:
         names = ", ".join(str(b.get("name")) for b in slow)
         return (f"{names} cannot be turned into cash inside the {ans.window} day window, so "
                 f"the answer rests on the rest of the reserve.")
+    edge = [b for b in reserve.buckets if b.get("lag_days", 0) == ans.window
+            and b.get("lag_days", 0) > 0]
+    if edge:
+        names = ", ".join(str(b.get("name")) for b in edge)
+        return (f"{names} settles on the last day of the {ans.window} day window, so a request "
+                f"made on a closed day, which can only be sold for on the next open day, "
+                f"misses. The model sells only for requests already made; holding cash over "
+                f"the weekend is not modelled.")
+    if ans.central.above_range:
+        return ("Even the largest buffer tried is not enough under these assumptions: what "
+                "cannot be paid in time is not a share of the reserve that a buffer can fix.")
     top = ans.moves_most()
     if top is None:
         return ("Nothing in the ranges tried moves the buffer: a serious miss needs a loss of over "

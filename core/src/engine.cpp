@@ -66,6 +66,14 @@ void validate(const SimConfig& cfg) {
   if (cfg.horizon_days > 36500.0) throw std::invalid_argument("horizon_days must be at most 36500");
   if (cfg.redemption_window_days > 3650.0)
     throw std::invalid_argument("redemption_window_days must be at most 3650");
+  // Finite but absurd values loop for ever or overflow, so they are refused too.
+  if (cfg.step_days < 1e-3) throw std::invalid_argument("step_days must be at least 0.001");
+  if (cfg.horizon_days / std::max(cfg.step_days, 1e-3) > 1e6)
+    throw std::invalid_argument("horizon_days over step_days must be at most a million steps");
+  for (const Bucket& b : cfg.buckets)
+    if (b.lag_days > 3650) throw std::invalid_argument("bucket lag_days must be at most 3650");
+  if (cfg.feedback.lag_days > 3650.0)
+    throw std::invalid_argument("feedback lag_days must be at most 3650");
   if (cfg.circulation <= 0.0) throw std::invalid_argument("circulation must be positive");
   if (cfg.horizon_days <= 0.0) throw std::invalid_argument("horizon_days must be positive");
   if (cfg.step_days <= 0.0) throw std::invalid_argument("step_days must be positive");
@@ -134,6 +142,15 @@ void validate(const SimConfig& cfg) {
           "excitation times one plus coverage_sensitivity must stay below "
           "decay, otherwise feedback pushes the branching ratio to one and the "
           "process explodes; lower the sensitivity or the excitation");
+  }
+  {
+    const double n = cfg.arrivals.decay > 0.0 ? cfg.arrivals.excitation / cfg.arrivals.decay : 0.0;
+    const double expected = cfg.arrivals.baseline_intensity * cfg.horizon_days /
+                            std::max(1e-9, 1.0 - std::min(n, 0.999999999));
+    if (expected > 1e7)
+      throw std::invalid_argument(
+          "the expected number of requests on one path is over ten million; lower "
+          "baseline_intensity or horizon_days");
   }
 }
 
@@ -458,6 +475,9 @@ std::vector<PathResult> run_paths(const SimConfig& cfg) {
   // keeps its own and the first is rethrown here after every worker has joined.
   std::vector<std::exception_ptr> errors(workers);
   const std::uint64_t block = (cfg.paths + workers - 1) / workers;
+  // If starting a thread fails, the threads already running are joined before the
+  // error leaves, since destroying a joinable thread terminates the process.
+  try {
   for (unsigned w = 0; w < workers; ++w) {
     const std::uint64_t begin = static_cast<std::uint64_t>(w) * block;
     if (begin >= cfg.paths) break;
@@ -469,6 +489,10 @@ std::vector<PathResult> run_paths(const SimConfig& cfg) {
         errors[w] = std::current_exception();
       }
     });
+  }
+  } catch (...) {
+    for (std::thread& worker : pool) worker.join();
+    throw;
   }
   for (std::thread& worker : pool) worker.join();
   for (const std::exception_ptr& e : errors)
