@@ -429,6 +429,8 @@ PathTrace simulate(const SimConfig& cfg, std::uint64_t path_index, bool record) 
       rec.liquidation_cost_cumulative = reserve.liquidation_cost();
       rec.intensity_multiplier = multiplier;
       rec.market_price = market_price;
+      rec.overdue = overdue;
+      rec.demand_cumulative = result.total_demand;
       trace.steps.push_back(rec);
     }
   }

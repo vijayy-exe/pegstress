@@ -240,6 +240,8 @@ struct StepRecord {
   double liquidation_cost_cumulative = 0.0;
   double intensity_multiplier = 1.0;  // feedback times depletion, as applied over this step
   double market_price = 1.0;          // secondary market price at the end of the step
+  double overdue = 0.0;               // unpaid and past its deadline at the end of the step
+  double demand_cumulative = 0.0;     // everything asked for so far, after the cap
 };
 
 struct PathTrace {

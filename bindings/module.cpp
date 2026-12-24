@@ -256,7 +256,9 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("liquidation_cost_cumulative",
                     &StepRecord::liquidation_cost_cumulative)
       .def_readonly("intensity_multiplier", &StepRecord::intensity_multiplier)
-      .def_readonly("market_price", &StepRecord::market_price);
+      .def_readonly("market_price", &StepRecord::market_price)
+      .def_readonly("overdue", &StepRecord::overdue)
+      .def_readonly("demand_cumulative", &StepRecord::demand_cumulative);
 
   py::class_<PathTrace>(m, "PathTrace")
       .def_readonly("result", &PathTrace::result)
