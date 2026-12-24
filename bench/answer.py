@@ -710,7 +710,7 @@ def write(out, seconds):
 
 
 def readme(rows, by, frozen1, frozen3, cap, out):
-    """The answer block at the top of the README, between its markers."""
+    """The answer block in docs/research.md, between its markers."""
     liquid = [by[(n, k)] for n in ("bills_and_deposits", "busd_dec2022") for k in SCALES]
     worst_liquid = max(max(r["p95"], r["averaged"]) for r in liquid)
     assert worst_liquid < 0.005
@@ -769,9 +769,9 @@ def readme(rows, by, frozen1, frozen3, cap, out):
     B += ["", "Buffer above par: calibrated inputs / averaged over the uncertain inputs. The "
           "USDC row treats the Silicon Valley Bank deposit as frozen for the whole run, which "
           "is harsher than what happened (it was released on 13 Mar 2023). Neither the USDC "
-          "nor the BUSD row is an assessment of Circle or Paxos. From [docs/answer.md](docs/answer.md), written by "
+          "nor the BUSD row is an assessment of Circle or Paxos. From [docs/answer.md](answer.md), written by "
           "`bench/answer.py`."]
-    path = ROOT / "README.md"
+    path = ROOT / "docs/research.md"
     text = path.read_text()
     start, end = "<!-- answer -->", "<!-- /answer -->"
     if start in text and end in text:

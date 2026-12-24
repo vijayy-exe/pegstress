@@ -268,3 +268,15 @@ def test_a_fix_keeps_the_reserve_total_or_adds_to_it(mix, x, fix):
     added = x * s.coins if fix == "add_cash" else 0.0
     assert math.isclose(c.total, s.total + added, rel_tol=1e-12)
     assert all(h.amount > 0 for h in c.holdings)
+
+
+def test_the_readme_example_is_what_check_prints(both):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rx", ROOT / "bench" / "readme_example.py")
+    rx = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rx)
+    setups, ours, _ = both
+    i = CASES.index(rx.CASE)
+    text = (ROOT / "README.md").read_text()
+    assert "<!-- example -->\n" + rx.block(setups[i], ours[i]) + "\n<!-- /example -->" in text
+    assert len(text.splitlines()) <= 120

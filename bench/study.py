@@ -1,5 +1,5 @@
 """Run every experiment and write docs/findings.md, docs/results.json and
-the table in the README.
+the table in docs/research.md.
 
     python bench/study.py
 
@@ -296,10 +296,10 @@ hollow: the model reached its low on day twelve and the market on day one.
 | Cash raised from 0% to 80% of the reserve | the chance of any miss barely moves, {pct(c["0%"]["any_miss"])} to {pct(c["80%"]["any_miss"])}, but its size falls from {pct(c["0%"]["miss_size"])} to {pct(c["80%"]["miss_size"])} of all coins |
 | Reserve raised from 100% to 105% of par | a serious miss goes from {pct(b["0%"]["material_miss"])} to {pct(b["5%"]["material_miss"])} |
 | USDC on 11 March 2023, average price {d1["mean"]:.3f} | the market was pricing a loss of about {pct(d1["implied_loss"], 0)} on the Silicon Valley Bank deposit |"""
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "docs/research.md").read_text()
     start, end = "<!-- study -->\n", "<!-- /study -->"
     head, rest = readme.split(start)
-    (ROOT / "README.md").write_text(head + start + block + "\n" + end + rest.split(end)[1])
+    (ROOT / "docs/research.md").write_text(head + start + block + "\n" + end + rest.split(end)[1])
     (ROOT / "docs/results.json").write_text(json.dumps(R, indent=1))
     print(text)
 
