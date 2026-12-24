@@ -425,18 +425,25 @@ def CLAIMS(clus, hr):
                    f"{first:.2f} to {last:.2f}.")
     w, st = hr["whole"], hr["stress"]
     assert not supported(st) and w["n"] < 0.3 and st["hi"] - st["lo"] > 0.5
-    out.append(f"- At the scale of hours the clustering mostly goes. Over all 18 months the "
-               f"branching ratio of hourly events is {w['n']:.2f}, interval {w['lo']:.2f} to "
-               f"{w['hi']:.2f}. In March 2023 there are only {st['events']} hourly events and the "
-               f"interval runs from {st['lo']:.2f} to {st['hi']:.2f}: the data cannot say.")
-    assert w["ks_hawkes"] >= w["ks_poisson"]
-    out.append(f"- On the hourly events the time rescaling test does not favour the Hawkes "
-               f"model ({w['ks_hawkes']:.3f} against {w['ks_poisson']:.3f} for Poisson over all "
-               f"18 months).")
+    out.append(f"- Merged into hourly events, the fitted branching ratio over all 18 months "
+               f"is {w['n']:.2f}, interval {w['lo']:.2f} to {w['hi']:.2f}. In March 2023 there "
+               f"are only {st['events']} hourly events and the interval runs from "
+               f"{st['lo']:.2f} to {st['hi']:.2f} or more, the top of the grid. These low fits "
+               f"do not show weak clustering: on simulated data of this size the estimator "
+               f"reads a true 0.5 well below it (`docs/estimator_check.md`), and merging is a "
+               f"kind of batching, which hides clustering.")
+    crit = 1.36 / w["events"] ** 0.5
+    assert min(w["ks_hawkes"], w["ks_poisson"]) > 2 * crit
+    out.append(f"- On the hourly events both models fail the time rescaling test over all 18 "
+               f"months (distance {w['ks_poisson']:.3f} for Poisson, {w['ks_hawkes']:.3f} for "
+               f"Hawkes, on {w['events']:,} events, against a 5% critical value near "
+               f"{crit:.3f}). Merging leaves no gap under an hour, which neither model "
+               f"produces, so the test cannot choose between them.")
     out.append("- The headline changes accordingly. Burn timing is strongly clustered within "
                "the hour, in calm months as much as in March 2023, which points at how burns "
-               "are processed rather than at holders running. At the scale of days, which "
-               "is what a five day deadline turns on, clustering is weak or not identified.")
+               "are processed rather than at holders running. At the scale of hours "
+               "clustering is not identified from these data, and at the scale of days it "
+               "was not measured.")
     return out
 
 

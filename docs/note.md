@@ -10,18 +10,24 @@ For a given reserve, how much buffer above par keeps a serious missed deadline b
 1% likely? A serious miss is more than 1% of all coins unpaid when the deadline
 passes. The deadline is five business days, from the MAS framework of 15 Aug 2023.
 
+Each answer comes two ways: at the calibrated inputs, and averaged over the inputs that
+could not be pinned down, treating their ranges as what is believed. The averaged one
+is the answer to the question if those ranges are right.
+
 For reserves of cash, overnight repo and short Treasury bills the answer is no
-buffer, at up to three times the pace of USDC redemptions in March 2023; across the
-uncertain inputs the 95th percentile stays below 0.5%. For the USDC reserve of 31
-Jan 2023 with its 7.8% deposit at Silicon Valley Bank treated as frozen, it is
-0.00% at that pace (95th percentile 7.74%),
-7.48% at twice and 7.50% at three times. It cannot go much
-past 7.37%: there the reserve that can be reached covers 99% of coins, so no run
-leaves more than 1% unpaid. With 40% in two year notes at an assumed 2% loss on sale,
-the 95th percentile is at most 1.42%.
+buffer both ways, at up to three times the pace of USDC redemptions in March 2023. For
+the USDC reserve of 31 Jan 2023 with its 7.8% deposit at Silicon Valley Bank treated as
+frozen, the calibrated answer at that pace is 0.00%, but averaged it is
+7.45%: 27% of input draws need the full amount.
+At twice and three times the pace it is 7.45% and 7.47%.
+It cannot go much past 7.37%: there the reserve that can be reached covers 99% of
+coins, so no run leaves more than 1% unpaid. With 40% in two year notes at an assumed
+2% loss on sale, the calibrated answer is no buffer, but averaged it is
+0.00%, 1.35%, 1.60% at one, two and three times the pace.
 
 So for these reserves the buffer is set by what can be lost or locked past the
-deadline, and by how much of the float runs. How requests cluster matters little.
+deadline and by how much of the float runs. Whether clustering matters could not be
+settled from the data.
 
 ![Buffer by reserve and run size](answer.png)
 
@@ -36,7 +42,7 @@ is moved one day earlier, and 0.28 date for date; the published
 series is stamped a day late, which version 1 did not know. A burn is not a holder's
 request: it is the issuer's settlement of one, and one payout can be many burns.
 
-## Clustering: a negative result
+## Clustering: not identified
 
 Each request can set off others in a Hawkes process; the branching ratio is the share
 of requests set off by earlier ones. The fit uses a weekly, hour of day and day of week
@@ -48,24 +54,28 @@ Fitting a flat background to that drifting series gives 0.83: the version
 
 On raw burns the ratio is between 0.80 and 0.89 in all six periods
 fitted. Most of that reflects how payouts are executed rather than how holders behave:
-the ratio falls as burns close in time are merged. March 2023 stays above the calm
-period at every level of merging, a hint of real clustering under stress that the
-merged fit cannot pin down.
+the ratio falls as burns close in time are merged, in calm and stressed months alike.
 
 ![Clustering against merging](note_merge.png)
 
 Merged into events within 60 minutes, March 2023 has 104 events and a ratio of
-0.15, with a 95% interval of 0.00 to 0.95: not identified. Over
-the whole period the Hawkes fit describes the timing no better than Poisson by the
-time rescaling test (distance 0.113 against 0.101). The
-scenario keeps the fitted 0.15 and the uncertainty study varies it from 0 to 0.95.
-Clustering over days, which a five day deadline would care about, could not be
-measured. The estimator check also shows a limit that cuts against the merged fit.
-On simulated data with a true ratio of 0.5, batching requests hourly makes the fit read
-0.25 (coverage 60%), and batching every six hours reads
-0.00. Merging burns within 60 minutes is a kind of batching, so the merged
-ratio of 0.15 may understate real clustering. That is why the range for it runs to
-0.95 and why the answer is shown across that range.
+0.15, with a 95% interval of 0.00 to 0.95 or more; the
+interval is cut at the top of the grid. That fit cannot be read as weak clustering. On
+simulated data of the same size, with the background shape fitted to March 2023 and a
+true ratio of 0.5, the same estimator reads 0.25 on average, and its
+interval holds the truth in 45% of runs; with no clustering it reads
+0.013. Given the true background it reads 0.41, so the
+flexible background soaks up much of the clustering in so few events. Batching makes it
+worse: on larger simulated samples with a true ratio of 0.5, hourly batching reads
+0.25 and six hourly 0.00, and merging burns is a kind of
+batching. The time rescaling test does not help choose: over the whole period both
+Poisson and Hawkes fail it badly (distances 0.101 and
+0.113 on 1,703 events, against a 5% critical value near
+0.033). Merging leaves no gap under an hour, which neither model can produce.
+
+So the scenario keeps the fitted 0.15 only as a central value and the answer is
+averaged over 0 to 0.95. Clustering over days, which a five day deadline would care
+about, was not measured.
 
 ## The model
 
@@ -81,26 +91,33 @@ the same paths and reading off where the chance of a serious miss crosses 1%.
 
 ## How sure
 
-Two kinds of uncertainty are kept apart. Simulation error comes from resampling the
-paths, and is small: for the frozen deposit at twice the pace the buffer is
-7.48% with a 95% interval of 7.47% to 7.48%.
-Inputs that could not be pinned down are drawn from stated ranges, forty times, which
-gives the range quoted above. A Sobol analysis of the buffer ranks them: for the frozen
-deposit sizes has the largest total effect, and for the notes impact. The first
-order indices are not resolved at this sample size, and the note says so rather than
-reading them.
+Two kinds of uncertainty are kept apart. Simulation error is small, but for the frozen
+deposit the chance jumps from about 10% to zero within a fraction of a point, so the
+real precision is the search step, 0.03% or less, not the bootstrap
+interval. Inputs that could not be pinned down are drawn from stated ranges,
+100 times; the averaged answers above come from those draws. For the frozen deposit
+they split: draws need either almost nothing or about 7.4%. A Sobol analysis of the
+buffer ranks the inputs: for the frozen deposit sizes has the largest total effect, and
+for the notes impact. With 48 rows of a jumping output the indices are a ranking, not
+shares.
 
-**One business day defeats any buffer held in the same mix.** A request made at the
-weekend falls due on Monday, but a sale starts Monday and bills settle Tuesday. On the
-cash and bills reserve 99.9% of runs then miss seriously, against
-0.0% with no weekends. Hong Kong's one day guideline is therefore a
-question about weekend cash, which this note does not answer.
+**The run length decides the frozen answer.** Every result uses a 30 day run, a choice
+no data fixes. At the March 2023 pace for 60 days instead of 30, the frozen deposit
+needs 7.43%. For a reserve with locked assets the answer is a sum, total
+demand against what can be reached, more than a matter of timing.
+
+**One business day defeats any buffer held in the same mix**, under a rule that sells
+only to meet requests already made. A request made at the weekend falls due on Monday,
+but a sale starts Monday and bills settle Tuesday. On the cash and bills reserve
+99.9% of runs then miss seriously, against 0.0% with no
+weekends. An issuer that sold on Friday to hold weekend cash would do better; that is
+not modelled.
 
 Importance sampling, which raises every intensity and reweights each path by its exact
-likelihood ratio, was unbiased wherever its weights passed checks, but its best gain in
-precision per unit of computing time was 0.90. A thirty day
-path has around a hundred requests, so tilting all of them spreads the weights fast.
-Plain simulation is kept.
+likelihood ratio, was unbiased wherever its weights passed checks. It cut the variance
+per path by at most 1.7 times, while each path cost 2.5 to
+3.4 times as much, mostly from a second pass to compute the weights. Sizes,
+which drive the misses, were not tilted. Plain simulation is kept.
 
 ## Replays, and a simpler answer that did as well
 
@@ -127,11 +144,12 @@ drives misses, is withdrawn as a claim about real runs.
 
 ## Limits
 
-One month of one coin's redemptions, scaled; selling costs under stress assumed; no
-clustering over days; cheapest first sales that ignore deadlines; one issuer, no
+One month of one coin's redemptions, scaled; a 30 day run and a 60 minute merge of
+burns, both choices; selling costs under stress assumed; clustering not identified;
+cheapest first sales that ignore deadlines and never sell ahead; one issuer, no
 contagion, no new issuance and no borrowing. Prior work covers much of this ground:
 mlassst/stablecoin-depeg-risk models Hawkes redemptions and USDC in 2023, and PegGuard
 models panic feedback under MAS rules and already replays the same four events from
-the last public report before each. This note adds the fit to individual burns, the
-negative clustering result, the buffer with its range, and replays scored by a rule
-fixed in advance against simpler answers.
+the last public report before each. This note adds the fit to individual burns, a test
+showing that clustering is not identified at this sample size, the buffer with its
+range, and replays scored by a rule fixed in advance against simpler answers.

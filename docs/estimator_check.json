@@ -86,5 +86,56 @@
   "excludes_zero": 1.0,
   "median_beta": 0.4715665280440835,
   "events": 4030.85
+ },
+ {
+  "case": "Poisson, real size",
+  "true_n": 0.0,
+  "mean_n": 0.013111729238740424,
+  "sd_n": 0.03761635057922713,
+  "bias": 0.013111729238740424,
+  "coverage": 0.9,
+  "excludes_zero": 0.1,
+  "at_grid_top": 0.65,
+  "median_beta": 17.405732230308406,
+  "events": 106.35
+ },
+ {
+  "case": "Hawkes n 0.5, real size",
+  "true_n": 0.5,
+  "mean_n": 0.2500416690477929,
+  "sd_n": 0.28903265004602474,
+  "bias": -0.2499583309522071,
+  "coverage": 0.45,
+  "excludes_zero": 0.6,
+  "at_grid_top": 0.25,
+  "median_beta": 0.1561387631980535,
+  "events": 100.1
+ },
+ {
+  "case": "Hawkes n 0.5, real size, true background known",
+  "true_n": 0.5,
+  "mean_n": 0.4068068708248044,
+  "sd_n": 0.1438375087607423,
+  "bias": -0.09319312917519562,
+  "coverage": 1.0,
+  "excludes_zero": 0.9,
+  "at_grid_top": 0.1,
+  "median_beta": 0.11541317075918883,
+  "events": 100.3
+ },
+ {
+  "case": "Hawkes n 0.5, real size, merged within 60 minutes",
+  "true_n": 0.5,
+  "mean_n": 0.11184520205527829,
+  "sd_n": 0.3052702504991452,
+  "bias": -0.38815479794472174,
+  "coverage": 0.85,
+  "excludes_zero": 0.1,
+  "at_grid_top": 0.8,
+  "median_beta": 4.123662362388314,
+  "events": 177.9
+ },
+ {
+  "seconds": 2837.0
  }
 ]

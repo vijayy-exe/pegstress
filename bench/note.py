@@ -49,6 +49,7 @@ def figure(cal):
 def main():
     cal, est, ans, rep = (load("calibration_v2.json"), load("estimator_check.json"),
                           load("answer.json"), load("replays.json"))
+    est = [e for e in est if "case" in e]   # the last entry is the run time
     data, clus, hourly = cal["data"], cal["clustering"], cal["hourly"]
     by = {(r["reserve"], r["scale"]): r for r in ans["main"]}
     est_by = {e["case"]: e for e in est}
@@ -57,19 +58,30 @@ def main():
 
     # Claims, each checked against the numbers it quotes.
     liquid = [by[(n, k)] for n in ("bills_and_deposits", "busd_dec2022") for k in (1, 2, 3)]
-    assert max(r["p95"] for r in liquid) < 0.005
+    assert max(max(r["p95"], r["averaged"]) for r in liquid) < 0.005
     f1, f2, f3 = (by[("usdc_jan2023", k)] for k in (1, 2, 3))
     cap = 0.99 / (1 - 0.077948) - 1
     assert f1["buffer"] < 0.005 < f3["buffer"] <= cap + 0.01
+    assert f1["averaged"] > 0.05 and f1["share_over_1pt"] > 0.1
     notes = [by[("with_two_year_notes", k)] for k in (1, 2, 3)]
-    assert max(r["p95"] for r in notes) < 0.02
+    assert max(r["buffer"] for r in notes) < 0.005 < max(r["averaged"] for r in notes)
+    draws = len(f1["draws"])
+    hz = {(r["reserve"], r["horizon"]): r for r in ans["horizon"]}
+    h_long = max(r["horizon"] for r in ans["horizon"])
+    fl = hz[("usdc_jan2023", h_long)]
+    assert fl["buffer"] > 0.05
     raw = [v["n"] for v in clus.values()]
     assert len(raw) == 6 and min(raw) > 0.75
-    assert all(clus["stress"]["merges"][k][1] >= clus["calm A"]["merges"][k][1] - 0.01
-               for k in clus["stress"]["merges"])
     hs, hw = hourly["stress"], hourly["whole"]
-    assert hs["lo"] < 0.05 and hs["hi"] > 0.5
-    assert hw["ks_hawkes"] > hw["ks_poisson"]
+    assert hs["lo"] < 0.05 and hs["hi"] >= 0.95 - 1e-9
+    # Both models fail the time rescaling test: the 5% critical value of the
+    # Kolmogorov distance is about 1.36 / sqrt(events).
+    crit = 1.36 / hw["events"] ** 0.5
+    assert hw["ks_hawkes"] > 2 * crit and hw["ks_poisson"] > 2 * crit
+    real5 = est_by["Hawkes n 0.5, real size"]
+    real0 = est_by["Poisson, real size"]
+    known = est_by["Hawkes n 0.5, real size, true background known"]
+    assert real5["mean_n"] < 0.35 and real5["coverage"] < 0.8
     flat = next(e for e in est if "flat" in e["case"].lower())
     bh = est_by["Hawkes n 0.5, drifting, batched hourly"]
     b6 = est_by["Hawkes n 0.5, drifting, batched 6 hourly"]
@@ -82,7 +94,9 @@ def main():
     contest = {k: sum(e[k] == "right" for e in rep["events"]) for k in ("model", "a", "b", "c")}
     assert contest["b"] >= contest["model"]
     rare = [r for c in ans["rare"]["cases"] for r in c["rows"] if r["usable"]]
-    assert max(r["gain"] for r in rare) < 1
+    best_ratio = max(r["variance_ratio"] for r in rare)
+    times = [r["time_ratio"] for c in ans["rare"]["cases"] for r in c["rows"]]
+    assert best_ratio < min(times) * 1.5   # the variance saved does not repay the cost
     ver = ans["verdicts"]
     tot = ans["sobol"]["usdc_jan2023"]["total"]
     names = ["clustering", "pace", "decay", "sizes", "haircut", "impact", "impact memory",
@@ -103,18 +117,24 @@ For a given reserve, how much buffer above par keeps a serious missed deadline b
 1% likely? A serious miss is more than 1% of all coins unpaid when the deadline
 passes. The deadline is five business days, from the MAS framework of 15 Aug 2023.
 
+Each answer comes two ways: at the calibrated inputs, and averaged over the inputs that
+could not be pinned down, treating their ranges as what is believed. The averaged one
+is the answer to the question if those ranges are right.
+
 For reserves of cash, overnight repo and short Treasury bills the answer is no
-buffer, at up to three times the pace of USDC redemptions in March 2023; across the
-uncertain inputs the 95th percentile stays below {p(0.005)}. For the USDC reserve of 31
-Jan 2023 with its 7.8% deposit at Silicon Valley Bank treated as frozen, it is
-{p(f1['buffer'], 2)} at that pace (95th percentile {p(f1['p95'], 2)}),
-{p(f2['buffer'], 2)} at twice and {p(f3['buffer'], 2)} at three times. It cannot go much
-past {p(cap, 2)}: there the reserve that can be reached covers 99% of coins, so no run
-leaves more than 1% unpaid. With 40% in two year notes at an assumed 2% loss on sale,
-the 95th percentile is at most {p(max(r['p95'] for r in notes), 2)}.
+buffer both ways, at up to three times the pace of USDC redemptions in March 2023. For
+the USDC reserve of 31 Jan 2023 with its 7.8% deposit at Silicon Valley Bank treated as
+frozen, the calibrated answer at that pace is {p(f1['buffer'], 2)}, but averaged it is
+{p(f1['averaged'], 2)}: {p(f1['share_over_1pt'], 0)} of input draws need the full amount.
+At twice and three times the pace it is {p(f2['buffer'], 2)} and {p(f3['buffer'], 2)}.
+It cannot go much past {p(cap, 2)}: there the reserve that can be reached covers 99% of
+coins, so no run leaves more than 1% unpaid. With 40% in two year notes at an assumed
+2% loss on sale, the calibrated answer is no buffer, but averaged it is
+{', '.join(p(r['averaged'], 2) for r in notes)} at one, two and three times the pace.
 
 So for these reserves the buffer is set by what can be lost or locked past the
-deadline, and by how much of the float runs. How requests cluster matters little.
+deadline and by how much of the float runs. Whether clustering matters could not be
+settled from the data.
 
 ![Buffer by reserve and run size](answer.png)
 
@@ -129,7 +149,7 @@ is moved one day earlier, and {data['corr_same_date']:.2f} date for date; the pu
 series is stamped a day late, which version 1 did not know. A burn is not a holder's
 request: it is the issuer's settlement of one, and one payout can be many burns.
 
-## Clustering: a negative result
+## Clustering: not identified
 
 Each request can set off others in a Hawkes process; the branching ratio is the share
 of requests set off by earlier ones. The fit uses a weekly, hour of day and day of week
@@ -141,24 +161,28 @@ Fitting a flat background to that drifting series gives {flat['mean_n']:.2f}: th
 
 On raw burns the ratio is between {min(raw):.2f} and {max(raw):.2f} in all six periods
 fitted. Most of that reflects how payouts are executed rather than how holders behave:
-the ratio falls as burns close in time are merged. March 2023 stays above the calm
-period at every level of merging, a hint of real clustering under stress that the
-merged fit cannot pin down.
+the ratio falls as burns close in time are merged, in calm and stressed months alike.
 
 ![Clustering against merging](note_merge.png)
 
 Merged into events within 60 minutes, March 2023 has {hs['events']} events and a ratio of
-{hs['n']:.2f}, with a 95% interval of {hs['lo']:.2f} to {hs['hi']:.2f}: not identified. Over
-the whole period the Hawkes fit describes the timing no better than Poisson by the
-time rescaling test (distance {hw['ks_hawkes']:.3f} against {hw['ks_poisson']:.3f}). The
-scenario keeps the fitted {hs['n']:.2f} and the uncertainty study varies it from 0 to 0.95.
-Clustering over days, which a five day deadline would care about, could not be
-measured. The estimator check also shows a limit that cuts against the merged fit.
-On simulated data with a true ratio of 0.5, batching requests hourly makes the fit read
-{bh['mean_n']:.2f} (coverage {p(bh['coverage'], 0)}), and batching every six hours reads
-{b6['mean_n']:.2f}. Merging burns within 60 minutes is a kind of batching, so the merged
-ratio of {hs['n']:.2f} may understate real clustering. That is why the range for it runs to
-0.95 and why the answer is shown across that range.
+{hs['n']:.2f}, with a 95% interval of {hs['lo']:.2f} to {hs['hi']:.2f} or more; the
+interval is cut at the top of the grid. That fit cannot be read as weak clustering. On
+simulated data of the same size, with the background shape fitted to March 2023 and a
+true ratio of 0.5, the same estimator reads {real5['mean_n']:.2f} on average, and its
+interval holds the truth in {p(real5['coverage'], 0)} of runs; with no clustering it reads
+{real0['mean_n']:.3f}. Given the true background it reads {known['mean_n']:.2f}, so the
+flexible background soaks up much of the clustering in so few events. Batching makes it
+worse: on larger simulated samples with a true ratio of 0.5, hourly batching reads
+{bh['mean_n']:.2f} and six hourly {b6['mean_n']:.2f}, and merging burns is a kind of
+batching. The time rescaling test does not help choose: over the whole period both
+Poisson and Hawkes fail it badly (distances {hw['ks_poisson']:.3f} and
+{hw['ks_hawkes']:.3f} on {hw['events']:,} events, against a 5% critical value near
+{crit:.3f}). Merging leaves no gap under an hour, which neither model can produce.
+
+So the scenario keeps the fitted {hs['n']:.2f} only as a central value and the answer is
+averaged over 0 to 0.95. Clustering over days, which a five day deadline would care
+about, was not measured.
 
 ## The model
 
@@ -174,26 +198,33 @@ the same paths and reading off where the chance of a serious miss crosses 1%.
 
 ## How sure
 
-Two kinds of uncertainty are kept apart. Simulation error comes from resampling the
-paths, and is small: for the frozen deposit at twice the pace the buffer is
-{p(f2['buffer'], 2)} with a 95% interval of {p(f2['sim_low'], 2)} to {p(f2['sim_high'], 2)}.
-Inputs that could not be pinned down are drawn from stated ranges, forty times, which
-gives the range quoted above. A Sobol analysis of the buffer ranks them: for the frozen
-deposit {top} has the largest total effect, and for the notes {top_n}. The first
-order indices are not resolved at this sample size, and the note says so rather than
-reading them.
+Two kinds of uncertainty are kept apart. Simulation error is small, but for the frozen
+deposit the chance jumps from about 10% to zero within a fraction of a point, so the
+real precision is the search step, {p(f2['resolution'], 2)} or less, not the bootstrap
+interval. Inputs that could not be pinned down are drawn from stated ranges,
+{draws} times; the averaged answers above come from those draws. For the frozen deposit
+they split: draws need either almost nothing or about {p(cap, 1)}. A Sobol analysis of the
+buffer ranks the inputs: for the frozen deposit {top} has the largest total effect, and
+for the notes {top_n}. With 48 rows of a jumping output the indices are a ranking, not
+shares.
 
-**One business day defeats any buffer held in the same mix.** A request made at the
-weekend falls due on Monday, but a sale starts Monday and bills settle Tuesday. On the
-cash and bills reserve {p(wk['base'])} of runs then miss seriously, against
-{p(wk['no_weekends'])} with no weekends. Hong Kong's one day guideline is therefore a
-question about weekend cash, which this note does not answer.
+**The run length decides the frozen answer.** Every result uses a 30 day run, a choice
+no data fixes. At the March 2023 pace for {h_long} days instead of 30, the frozen deposit
+needs {p(fl['buffer'], 2)}. For a reserve with locked assets the answer is a sum, total
+demand against what can be reached, more than a matter of timing.
+
+**One business day defeats any buffer held in the same mix**, under a rule that sells
+only to meet requests already made. A request made at the weekend falls due on Monday,
+but a sale starts Monday and bills settle Tuesday. On the cash and bills reserve
+{p(wk['base'])} of runs then miss seriously, against {p(wk['no_weekends'])} with no
+weekends. An issuer that sold on Friday to hold weekend cash would do better; that is
+not modelled.
 
 Importance sampling, which raises every intensity and reweights each path by its exact
-likelihood ratio, was unbiased wherever its weights passed checks, but its best gain in
-precision per unit of computing time was {max(r['gain'] for r in rare):.2f}. A thirty day
-path has around a hundred requests, so tilting all of them spreads the weights fast.
-Plain simulation is kept.
+likelihood ratio, was unbiased wherever its weights passed checks. It cut the variance
+per path by at most {best_ratio:.1f} times, while each path cost {min(times):.1f} to
+{max(times):.1f} times as much, mostly from a second pass to compute the weights. Sizes,
+which drive the misses, were not tilted. Plain simulation is kept.
 
 ## Replays, and a simpler answer that did as well
 
@@ -220,14 +251,15 @@ drives misses, is withdrawn as a claim about real runs.
 
 ## Limits
 
-One month of one coin's redemptions, scaled; selling costs under stress assumed; no
-clustering over days; cheapest first sales that ignore deadlines; one issuer, no
+One month of one coin's redemptions, scaled; a 30 day run and a 60 minute merge of
+burns, both choices; selling costs under stress assumed; clustering not identified;
+cheapest first sales that ignore deadlines and never sell ahead; one issuer, no
 contagion, no new issuance and no borrowing. Prior work covers much of this ground:
 mlassst/stablecoin-depeg-risk models Hawkes redemptions and USDC in 2023, and PegGuard
 models panic feedback under MAS rules and already replays the same four events from
-the last public report before each. This note adds the fit to individual burns, the
-negative clustering result, the buffer with its range, and replays scored by a rule
-fixed in advance against simpler answers.
+the last public report before each. This note adds the fit to individual burns, a test
+showing that clustering is not identified at this sample size, the buffer with its
+range, and replays scored by a rule fixed in advance against simpler answers.
 """
     (D / "note.md").write_text(L)
 

@@ -46,9 +46,9 @@ n/a: a held out event fell in an hour of the day with no training events, where 
 - Taking each burn as an event, clustering in March 2023 passes every test in the plan. The branching ratio is 0.86, with a 95% interval of 0.83 to 0.89.
 - Taking each burn as an event, it is supported in 2 of the 2 calm periods.
 - Merging burns within an hour cuts the March 2023 branching ratio from 0.86 to 0.15, so much of the clustering is at gaps under an hour, where batching by Circle could produce it.
-- At the scale of hours the clustering mostly goes. Over all 18 months the branching ratio of hourly events is 0.12, interval 0.06 to 0.19. In March 2023 there are only 104 hourly events and the interval runs from 0.00 to 0.95: the data cannot say.
-- On the hourly events the time rescaling test does not favour the Hawkes model (0.113 against 0.101 for Poisson over all 18 months).
-- The headline changes accordingly. Burn timing is strongly clustered within the hour, in calm months as much as in March 2023, which points at how burns are processed rather than at holders running. At the scale of days, which is what a five day deadline turns on, clustering is weak or not identified.
+- Merged into hourly events, the fitted branching ratio over all 18 months is 0.12, interval 0.06 to 0.19. In March 2023 there are only 104 hourly events and the interval runs from 0.00 to 0.95 or more, the top of the grid. These low fits do not show weak clustering: on simulated data of this size the estimator reads a true 0.5 well below it (`docs/estimator_check.md`), and merging is a kind of batching, which hides clustering.
+- On the hourly events both models fail the time rescaling test over all 18 months (distance 0.101 for Poisson, 0.113 for Hawkes, on 1,703 events, against a 5% critical value near 0.033). Merging leaves no gap under an hour, which neither model produces, so the test cannot choose between them.
+- The headline changes accordingly. Burn timing is strongly clustered within the hour, in calm months as much as in March 2023, which points at how burns are processed rather than at holders running. At the scale of hours clustering is not identified from these data, and at the scale of days it was not measured.
 
 ## Request sizes
 
@@ -60,4 +60,4 @@ Each burn as a share of all chain USDC supply that day. A lognormal against a lo
 | whole | 101,134 | 1012, 506, 102 | 610, 376, 178 | 873, 555, 287 | 0.44 | 0.49 | lognormal |
 | calm B | 29,228 | 293, 147, 30 | 64, 40, 22 | 237, 164, 105 | 1.18 | 0.56 | Pareto tail |
 
-Ran in 176 seconds on arm64, Darwin, Python 3.14.8.
+Ran in 170 seconds on arm64, Darwin, Python 3.14.8.
