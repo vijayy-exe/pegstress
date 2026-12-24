@@ -66,6 +66,7 @@ def main():
     notes = [by[("with_two_year_notes", k)] for k in (1, 2, 3)]
     assert max(r["buffer"] for r in notes) < 0.005 < max(r["averaged"] for r in notes)
     draws = len(f1["draws"])
+    full1 = sum(d >= cap - 0.005 for d in f1["draws"]) / draws
     hz = {(r["reserve"], r["horizon"]): r for r in ans["horizon"]}
     h_long = max(r["horizon"] for r in ans["horizon"])
     fl = hz[("usdc_jan2023", h_long)]
@@ -125,8 +126,10 @@ For reserves of cash, overnight repo and short Treasury bills the answer is no
 buffer both ways, at up to three times the pace of USDC redemptions in March 2023. For
 the USDC reserve of 31 Jan 2023 with its 7.8% deposit at Silicon Valley Bank treated as
 frozen, the calibrated answer at that pace is {p(f1['buffer'], 2)}, but averaged it is
-{p(f1['averaged'], 2)}: {p(f1['share_over_1pt'], 0)} of input draws need the full amount.
-At twice and three times the pace it is {p(f2['buffer'], 2)} and {p(f3['buffer'], 2)}.
+{p(f1['averaged'], 2)}: {p(f1['share_over_1pt'], 0)} of input draws need more than 1 point
+and {p(full1, 0)} the full amount. At twice and three times the pace the calibrated answer
+is {p(f2['buffer'], 2)} and {p(f3['buffer'], 2)}, and the averaged one {p(f2['averaged'], 2)}
+and {p(f3['averaged'], 2)}.
 It cannot go much past {p(cap, 2)}: there the reserve that can be reached covers 99% of
 coins, so no run leaves more than 1% unpaid. With 40% in two year notes at an assumed
 2% loss on sale, the calibrated answer is no buffer, but averaged it is
@@ -200,7 +203,7 @@ the same paths and reading off where the chance of a serious miss crosses 1%.
 
 Two kinds of uncertainty are kept apart. Simulation error is small, but for the frozen
 deposit the chance jumps from about 10% to zero within a fraction of a point, so the
-real precision is the search step, {p(f2['resolution'], 2)} or less, not the bootstrap
+real precision is the search step, {100 * f2['resolution']:.3f} percentage points, not the bootstrap
 interval. Inputs that could not be pinned down are drawn from stated ranges,
 {draws} times; the averaged answers above come from those draws. For the frozen deposit
 they split: draws need either almost nothing or about {p(cap, 1)}. A Sobol analysis of the
@@ -256,8 +259,8 @@ burns, both choices; selling costs under stress assumed; clustering not identifi
 cheapest first sales that ignore deadlines and never sell ahead; one issuer, no
 contagion, no new issuance and no borrowing. Prior work covers much of this ground:
 mlassst/stablecoin-depeg-risk models Hawkes redemptions and USDC in 2023, and PegGuard
-models panic feedback under MAS rules and already replays the same four events from
-the last public report before each. This note adds the fit to individual burns, a test
+models panic feedback and checks reserves against MAS and other rules, and already
+replays the same four events from public disclosures. This note adds the fit to individual burns, a test
 showing that clustering is not identified at this sample size, the buffer with its
 range, and replays scored by a rule fixed in advance against simpler answers.
 """

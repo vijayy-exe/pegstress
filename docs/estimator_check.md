@@ -24,10 +24,10 @@ The last four rows use the hourly background shape fitted to USDC burns in March
 - With no clustering and a constant rate, the interval wrongly excluded zero in 5% of runs.
 - With no clustering and a rate that drifts sixfold, a daily cycle and quiet weekends, modelling the background first kept the fitted branching ratio near zero (mean 0.009); zero was excluded in 0% of runs.
 - Fitting the same drifting data with a flat background, the version 1 mistake, gave a mean branching ratio of 0.83 where the truth is zero, and excluded zero in 100% of runs.
-- With about 4,000 events and real clustering the bias was under 0.1 in every case; the lowest coverage of the 95% interval was 85%, in 'Hawkes n 0.6, constant'.
+- With about 4,000 events, real clustering and no batching the bias was under 0.1 in every case; the lowest coverage of the 95% interval was 85%, in 'Hawkes n 0.6, constant'.
 - Batching hurts. Recording events only at the end of each hour gave a mean of 0.25 against a truth of 0.5, and every six hours 0.00. A batch is many requests at one instant, and events at one instant do not excite each other in this likelihood, so batching hides clustering shorter than the batch.
 - At the size of the real fit it fails. With about 100 events in a month, the background shape fitted to March 2023 and a decay of 0.1 an hour, a true branching ratio of 0.5 was read as 0.25 on average (sd 0.29); the interval held the truth in 45% of runs and excluded zero in 60%. Given the true background the same data gave 0.41, so the flexible background absorbs much of the clustering. With no clustering the mean was 0.013, and the upper end of the interval sat at the top of the grid, 0.95, in 65% of runs.
-- So the real March 2023 fit, n = 0.15, lies well inside what this estimator reports when the truth is 0.5 (mean 0.25, sd 0.29), and its interval also includes zero. It does not show that clustering is weak; at this sample size clustering is not identified. Merging 300 raw events within 60 minutes to about 178 gave a mean of 0.11 with sd 0.31, which says the same.
+- So the real March 2023 fit, n = 0.15, lies well inside what this estimator reports when the truth is 0.5 (mean 0.25, sd 0.29), and its interval also includes zero. It does not show that clustering is weak; at this sample size clustering is not identified. In the merged case, 300 raw events merged within 60 minutes left about 178, more than the real 104, and gave a mean of 0.11 with sd 0.31, which says the same.
 
 ## Where it fails
 

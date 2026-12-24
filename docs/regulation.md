@@ -8,9 +8,9 @@ summary for modelling, not legal advice, and nothing here is endorsed by any reg
 | --- | --- | --- | --- |
 | Singapore | MAS framework, media release and response paper, 15 Aug 2023 | five business days | cash, cash equivalents, debt securities of at most three months residual maturity |
 | Singapore, proposed | MAS consultation paper P015-2026, September 2026 | "within MAS-prescribed timeframes", no number in the paper | a minimum share in cash or deposits is under consideration, no figure |
-| EU | MiCA, Regulation (EU) 2023/1114, Art. 49(4) | "at any time and at par value", no number of days | e-money tokens: at least 30% in bank deposits (Art. 54); for significant tokens issued by electronic money institutions, a floor of 60% in deposits that the technical standards under Art. 45(7)(b) must respect, reached through Art. 58(1)(a) and Art. 45(4); the standards themselves are unconfirmed here |
+| EU | MiCA, Regulation (EU) 2023/1114, Art. 49(4) | "at any time and at par value", no number of days | e-money tokens: at least 30% in bank deposits (Art. 54); for significant tokens issued by electronic money institutions, a floor of 60% in deposits that the technical standards under Art. 45(7)(b) must respect, reached through Art. 58(1)(a) and Art. 45(3); the standards themselves are unconfirmed here |
 | US | GENIUS Act, Public Law 119-27, 18 Jul 2025, Sec. 4(a)(1)(B) | "timely redemption", no number of days in the Act | includes Treasury bills, notes or bonds of 93 days or less remaining maturity |
-| US, OCC issuers | OCC final rule, 91 FR 67000, 23 Oct 2026, effective 18 Jan 2027, 15.12(c)(1) | at most two business days | as the Act |
+| US, OCC issuers | OCC final rule, 91 FR 67000, 23 Oct 2026, effective 18 Jan 2027, 15.12(c)(1) | at most two business days; above 10% of issuance redeemed in 24 hours the issuer must notify the OCC and may ask it to extend the timeframe (15.12(d)) | as the Act |
 | Hong Kong | HKMA Guideline on Supervision of Licensed Stablecoin Issuers, Aug 2025, para 3.3.3 | should be processed within one business day | para 2.3.1: cash, deposits of up to three months, highly liquid government debt of up to one year |
 
 ## Sources
@@ -22,7 +22,7 @@ summary for modelling, not legal advice, and nothing here is endorsed by any reg
   <https://www.mas.gov.sg/-/media/mas-media-library/publications/consultations/pd/2023/response-to-consultation-on-stablecoins-regulation_15aug2023.pdf>.
   The five day rule applies to holders who redeem directly with the issuer.
 - MAS, Consultation Paper on Proposed Amendments to the Payment Services Act for
-  Stablecoins Regulation, P015-2026, September 2026, consultation 1 Sep to 16 Oct 2026:
+  Stablecoins Regulation, P015-2026, September 2026, consultation September to 16 Oct 2026 (para 1.6 gives the close date):
   <https://www.mas.gov.sg/-/media/mas-media-library/publications/consultations/pd/2026/sept-2026%5Fconsultation-paper-on-proposed-amendments-to-ps-act-for-stablecoins-regulation/consultation-paper-on-proposed-amendments-to-ps-act-for-stablecoins-regulation%5Fvfinal.pdf>.
   The paper was read in full in this work, except Annex C, the draft amendments, which
   is a separate attachment and was not read. Para 2.9 refers to MAS prescribed

@@ -165,8 +165,8 @@ def write(rows, n_events, n_fit, seconds):
         assert abs(r["bias"]) < 0.1, k
     worst = min((by[k] for k in ("Hawkes n 0.3, constant", "Hawkes n 0.6, constant",
                                  "Hawkes n 0.5, drifting")), key=lambda r: r["coverage"])
-    claims.append(f"With about 4,000 events and real clustering the bias was under 0.1 in "
-                  f"every case; the lowest "
+    claims.append(f"With about 4,000 events, real clustering and no batching the bias was "
+                  f"under 0.1 in every case; the lowest "
                   f"coverage of the 95% interval was {worst['coverage']:.0%}, in "
                   f"'{worst['case']}'.")
     r1, r6 = by["Hawkes n 0.5, drifting, batched hourly"], by["Hawkes n 0.5, drifting, batched 6 hourly"]
@@ -199,8 +199,8 @@ def write(rows, n_events, n_fit, seconds):
         f"So the real March 2023 fit, n = {n_fit:.2f}, lies well inside what this estimator "
         f"reports when the truth is 0.5 (mean {r5['mean_n']:.2f}, sd {r5['sd_n']:.2f}), and its "
         f"interval also includes zero. It does not show that clustering is weak; at this "
-        f"sample size clustering is not identified. Merging 300 raw events within 60 minutes "
-        f"to about {rm['events']:.0f} gave a mean of {rm['mean_n']:.2f} with sd "
+        f"sample size clustering is not identified. In the merged case, 300 raw events merged "
+        f"within 60 minutes left about {rm['events']:.0f}, more than the real 104, and gave a mean of {rm['mean_n']:.2f} with sd "
         f"{rm['sd_n']:.2f}, which says the same.")
 
     lines = [

@@ -25,7 +25,7 @@ Two answers are given. **Central** fixes every uncertain input at its calibrated
 | Illustrative: 20% deposits, 40% bills, 40% two year notes | twice | 0.00% | 1.35% | 0.00% to 1.30% | 14% | impact |
 | Illustrative: 20% deposits, 40% bills, 40% two year notes | three times | 0.00% | 1.60% | 0.00% to 1.56% | 18% | impact |
 
-The central buffer is searched on 20,000 paths to steps of at most 0.05 percentage points. Where the chance jumps, as it does for a frozen deposit, that step is the real precision, not the bootstrap interval. Each draw uses 4,000 paths. The averaged chance is linear between each draw's own grid points, so it is coarser.
+The central buffer is searched on 20,000 paths to steps of at most 0.05 percentage points. Where the chance jumps, as it does for a frozen deposit, that step is the real precision, not the bootstrap interval. Each draw uses 4,000 paths. The averaged chance is linear between each draw's own grid points, so it is coarser. The averaged buffer can sit above the 95th percentile of the draws' buffers: it averages chances, not buffers, and a few draws with a high chance near the cap pull the average above 1% there.
 
 ## What it says
 
@@ -67,7 +67,7 @@ The run lasts 30 days in every result above. No data fixes that; it is a choice.
 
 ## How burns are merged into requests
 
-Burns within 60 minutes of the previous one are merged into one request, a choice made after seeing the data. Merging less gives more, smaller requests; merging more gives fewer, larger ones. The expected total asked for is held the same, so only how much it varies between runs changes. Central inputs:
+Burns within 60 minutes of the previous one are merged into one request, a choice made after seeing the data. Merging less gives more, smaller requests; merging more gives fewer, larger ones. The expected total asked for, before the cap at every coin, is matched, so only how much it varies between runs changes. Central inputs:
 
 | reserve | run | merged within | events in March 2023 | spread of the total asked, sd as share of coins | chance at par | buffer |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -159,4 +159,4 @@ Version 1's study, rerun with calibrated arrivals, sizes and bill costs at its e
 
 **On clustering.** Survives as a property of the model at a branching ratio of 0.8. Whether real runs cluster that much is not settled. The burn data give 0.15, interval 0 to 0.95 or more (`docs/clustering.md`), but at that sample size the estimator reads a true 0.5 as about the same (`docs/estimator_check.md`), so the data neither support nor rule out 0.8. The mechanism stands and its size in real runs is unknown.
 
-Ran in 0 minutes on arm64, Darwin, 8 cores, 8 threads, Python 3.14.8.
+Ran in 28 minutes on arm64, Darwin, 8 cores, 8 threads, Python 3.14.8.

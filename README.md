@@ -11,7 +11,7 @@ the time to pay runs out? That event is called a serious miss below.
 Five business days to pay, as in the MAS framework of 15 Aug 2023. "No buffer" means the chance of a serious miss is already below 1 in 100 at par. A run "as in March 2023" asks for about 40% of coins over 30 days, so three times that asks for every coin. Each answer is given twice: at the calibrated inputs, and averaged over the inputs that could not be pinned down, which is the one to use if those ranges are believed.
 
 - **Cash, overnight repo and short bills: no buffer**, at every run size, both ways. Selling them costs basis points and they settle inside the deadline.
-- **7.8% of the reserve frozen at a failed bank: about 0, or 7.37% and up, little in between.** At the March 2023 pace the calibrated answer is 0.00%, but averaged over the inputs it is 7.45%, and 27% of draws need the full amount. Twice the pace or more, or the same pace for 60 days instead of 30, needs about 7.5% at the calibrated inputs and up to 8.18% averaged. Once the reachable reserve covers 99% of coins, 7.37% plus selling costs, no run can miss seriously. So this is a sum, total demand against what can be reached, more than a matter of timing. Held as cash the buffer would need about 6.79% by the same arithmetic, before selling costs (not simulated).
+- **7.8% of the reserve frozen at a failed bank: about 0, or 7.37% and up, little in between.** At the March 2023 pace the calibrated answer is 0.00%, but averaged over the inputs it is 7.45%: 27% of draws need more than 1 point and 23% the full amount. Twice the pace or more, or the same pace for 60 days instead of 30, needs about 7.5% at the calibrated inputs and up to 8.18% averaged. Once the reachable reserve covers 99% of coins, 7.37% plus selling costs, no run can miss seriously. So this is a sum, total demand against what can be reached, more than a matter of timing. Held as cash the buffer would need about 6.79% by the same arithmetic, before selling costs (not simulated).
 - **40% in two year notes: none at the calibrated inputs, 0.00%, 1.35%, 1.60% averaged** at one, two and three times the pace. The difference comes from price impact, the least known input.
 - **One business day to pay, as in Hong Kong: no buffer in the same mix is enough** under a rule that sells only to meet requests already made. A request made at the weekend falls due on Monday, and bills are assumed to settle the next business day. Holding cash over the weekend would change this and is not modelled.
 
@@ -24,7 +24,7 @@ Assumed throughout: assets are sold cheapest first, bills settle the next busine
 | USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | 0.00% / 7.45% | 7.45% / 8.08% | 7.47% / 8.18% |
 | Illustrative: 20% deposits, 40% bills, 40% two year notes | 0.00% / 0.00% | 0.00% / 1.35% | 0.00% / 1.60% |
 
-Buffer above par: calibrated inputs / averaged over the uncertain inputs. The USDC row treats the Silicon Valley Bank deposit as frozen for the whole run, which is harsher than what happened (it was released on 13 Mar 2023); it is not an assessment of Circle. From [docs/answer.md](docs/answer.md), written by `bench/answer.py`.
+Buffer above par: calibrated inputs / averaged over the uncertain inputs. The USDC row treats the Silicon Valley Bank deposit as frozen for the whole run, which is harsher than what happened (it was released on 13 Mar 2023). Neither the USDC nor the BUSD row is an assessment of Circle or Paxos. From [docs/answer.md](docs/answer.md), written by `bench/answer.py`.
 <!-- /answer -->
 
 ![Buffer by reserve and run size](docs/answer.png)
@@ -125,8 +125,9 @@ The mechanisms are known. These came before, and are worth reading:
 - [PegGuard](https://github.com/madhupolluru/IS4228-TeamBulge-PegGuard), a student
   project for the course IS4228. Panic feedback, MAS and other rules, and a survival
   frontier, with a wider view of holder behaviour than this has. It already replays
-  USDT May 2022, USDC March 2023, Silicon Valley Bank and BUSD February 2023 from the
-  last public report before each. It has no licence, so nothing here is copied from it.
+  USDT May 2022, USDC March 2023, Silicon Valley Bank and BUSD February 2023 from
+  public disclosures (for BUSD a June 2022 breakdown, for USDC a reconstruction around
+  the SVB figure). It has no licence, so nothing here is copied from it.
 - Hammerl, arXiv 2508.09429: redemptions as exciting processes, inside a control
   problem.
 - Ma, Zeng and Zhang, NBER 33882: few holders can redeem directly.
@@ -152,8 +153,8 @@ on calibrated inputs, as survived, weakened or failed, in
 ## Not a compliance tool
 
 Unofficial. It assesses no real issuer and is not advice. MAS has not approved,
-endorsed or certified it. MAS consulted on stablecoin law from 1 September to
-16 October 2026 (consultation paper P015-2026, read in full except Annex C); it
+endorsed or certified it. MAS consulted on stablecoin law in September and
+October 2026, closing on 16 October (consultation paper P015-2026, read in full except Annex C); it
 refers to timeframes MAS will prescribe and sets no number of days. Data from MAS and
 other public sources is attributed where it is used.
 

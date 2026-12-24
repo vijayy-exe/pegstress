@@ -18,8 +18,10 @@ For reserves of cash, overnight repo and short Treasury bills the answer is no
 buffer both ways, at up to three times the pace of USDC redemptions in March 2023. For
 the USDC reserve of 31 Jan 2023 with its 7.8% deposit at Silicon Valley Bank treated as
 frozen, the calibrated answer at that pace is 0.00%, but averaged it is
-7.45%: 27% of input draws need the full amount.
-At twice and three times the pace it is 7.45% and 7.47%.
+7.45%: 27% of input draws need more than 1 point
+and 23% the full amount. At twice and three times the pace the calibrated answer
+is 7.45% and 7.47%, and the averaged one 8.08%
+and 8.18%.
 It cannot go much past 7.37%: there the reserve that can be reached covers 99% of
 coins, so no run leaves more than 1% unpaid. With 40% in two year notes at an assumed
 2% loss on sale, the calibrated answer is no buffer, but averaged it is
@@ -93,7 +95,7 @@ the same paths and reading off where the chance of a serious miss crosses 1%.
 
 Two kinds of uncertainty are kept apart. Simulation error is small, but for the frozen
 deposit the chance jumps from about 10% to zero within a fraction of a point, so the
-real precision is the search step, 0.03% or less, not the bootstrap
+real precision is the search step, 0.031 percentage points, not the bootstrap
 interval. Inputs that could not be pinned down are drawn from stated ranges,
 100 times; the averaged answers above come from those draws. For the frozen deposit
 they split: draws need either almost nothing or about 7.4%. A Sobol analysis of the
@@ -149,7 +151,7 @@ burns, both choices; selling costs under stress assumed; clustering not identifi
 cheapest first sales that ignore deadlines and never sell ahead; one issuer, no
 contagion, no new issuance and no borrowing. Prior work covers much of this ground:
 mlassst/stablecoin-depeg-risk models Hawkes redemptions and USDC in 2023, and PegGuard
-models panic feedback under MAS rules and already replays the same four events from
-the last public report before each. This note adds the fit to individual burns, a test
+models panic feedback and checks reserves against MAS and other rules, and already
+replays the same four events from public disclosures. This note adds the fit to individual burns, a test
 showing that clustering is not identified at this sample size, the buffer with its
 range, and replays scored by a rule fixed in advance against simpler answers.

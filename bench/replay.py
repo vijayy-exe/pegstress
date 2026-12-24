@@ -172,7 +172,8 @@ def main():
          "**Prior work replays the same events.** PegGuard "
          "(<https://github.com/madhupolluru/IS4228-TeamBulge-PegGuard>, `pegguard/backtest.py`) "
          "replays USDT May 2022, USDC March 2023, Silicon Valley Bank and BUSD February 2023 "
-         "from the last public report before each, using the same SVB sources, and scores "
+         "from public disclosures (for BUSD a June 2022 breakdown, for USDC a "
+         "reconstruction around the SVB figure), using the same SVB sources, and scores "
          "agreement with what happened. Nothing here is copied from it; it has no licence. "
          "What this file adds is a failure rule and inputs fixed in advance, and the contest "
          "with simpler answers.",

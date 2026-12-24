@@ -3,7 +3,7 @@
 Where the rates come from, and why not from MAS directly: the MAS API Gateway
 served a maintenance page on every attempt on 20 and 21 Dec 2026, so the
 fallback named in docs/history/PREBUILD_CHECKS.md is used instead. The dataset below is
-published on data.gov.sg by the Singapore Department of Statistics, which
+managed on data.gov.sg by the Singapore Department of Statistics, which
 names the Monetary Authority of Singapore as its source and SingStat table
 M700071 as the table it was adapted from.
 
@@ -56,7 +56,7 @@ def attribution(retrieved: str) -> str:
     the source, with a link to the licence."""
     return (
         f"Contains information from {DATASET_NAME} accessed on {retrieved} from "
-        f"data.gov.sg ({DATASET_PAGE}), published by the Singapore Department of "
+        f"data.gov.sg ({DATASET_PAGE}), managed by the Singapore Department of "
         f"Statistics with the Monetary Authority of Singapore named as its source, "
         f"made available under the terms of the {LICENCE} ({LICENCE_URL}). "
         "This tool is not endorsed by, affiliated with or certified by either body."

@@ -383,7 +383,9 @@ def write(out, seconds):
           f"{B.RESOLUTION * 100:.2f} percentage points. Where the chance jumps, as it does for "
           f"a frozen deposit, that step is the real precision, not the bootstrap interval. "
           f"Each draw uses 4,000 paths. The averaged chance is linear between each draw's "
-          f"own grid points, so it is coarser."]
+          f"own grid points, so it is coarser. The averaged buffer can sit above the 95th "
+          f"percentile of the draws' buffers: it averages chances, not buffers, and a few "
+          f"draws with a high chance near the cap pull the average above 1% there."]
     by = {(r["reserve"], r["scale"]): r for r in rows}
     liquid = [by[("bills_and_deposits", k)] for k in SCALES] + [by[("busd_dec2022", k)] for k in SCALES]
     assert all(r["p95"] < 0.005 and r["averaged"] < 0.005 for r in liquid)
@@ -488,7 +490,7 @@ def write(out, seconds):
     L += ["", "## How burns are merged into requests", "",
           "Burns within 60 minutes of the previous one are merged into one request, a choice "
           "made after seeing the data. Merging less gives more, smaller requests; merging "
-          "more gives fewer, larger ones. The expected total asked for is held the same, so "
+          "more gives fewer, larger ones. The expected total asked for, before the cap at every coin, is matched, so "
           "only how much it varies between runs changes. Central inputs:", "",
           "| reserve | run | merged within | events in March 2023 | spread of the total asked, "
           "sd as share of coins | chance at par | buffer |",
@@ -656,8 +658,9 @@ def readme(rows, by, frozen1, frozen3, cap, out):
          f"- **7.8% of the reserve frozen at a failed bank: about 0, or {pct(cap)} and up, "
          f"little in between.** At the March 2023 pace the calibrated answer is "
          f"{pct(frozen1['buffer'])}, but averaged over the inputs it is "
-         f"{pct(frozen1['averaged'])}, and {frozen1['share_over_1pt']:.0%} of draws need the "
-         f"full amount. Twice the pace or more, or the same pace for {HORIZONS[-1]} days "
+         f"{pct(frozen1['averaged'])}: {frozen1['share_over_1pt']:.0%} of draws need more than "
+         f"1 point and {np.mean([d >= cap - 0.005 for d in frozen1['draws']]):.0%} the full "
+         f"amount. Twice the pace or more, or the same pace for {HORIZONS[-1]} days "
          f"instead of 30, needs about 7.5% at the calibrated inputs and up to "
          f"{pct(max(by[('usdc_jan2023', k)]['averaged'] for k in SCALES))} averaged. Once the "
          f"reachable reserve covers 99% of coins, {pct(cap)} plus selling costs, no run can "
@@ -681,8 +684,8 @@ def readme(rows, by, frozen1, frozen3, cap, out):
         B.append(f"| {rr[0]['title']} | " + " | ".join(cell(r) for r in rr) + " |")
     B += ["", "Buffer above par: calibrated inputs / averaged over the uncertain inputs. The "
           "USDC row treats the Silicon Valley Bank deposit as frozen for the whole run, which "
-          "is harsher than what happened (it was released on 13 Mar 2023); it is not an "
-          "assessment of Circle. From [docs/answer.md](docs/answer.md), written by "
+          "is harsher than what happened (it was released on 13 Mar 2023). Neither the USDC "
+          "nor the BUSD row is an assessment of Circle or Paxos. From [docs/answer.md](docs/answer.md), written by "
           "`bench/answer.py`."]
     path = ROOT / "README.md"
     text = path.read_text()

@@ -1,7 +1,7 @@
 # BUSD reserve from the last examination public before February 2023. Not an
 # assessment of Paxos or of BUSD.
 name: "BUSD reserve, 30 Dec 2022"
-source: "Withum, examination of Paxos BUSD as of 30 Dec 2022, dated 25 Jan 2023, captured 9 Feb 2023, http://web.archive.org/web/20230209233119id_/https://paxos.com/wp-content/uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf"
+source: "Withum (auditor name not confirmed from the archived text), examination of Paxos BUSD as of 30 Dec 2022, dated 25 Jan 2023, captured 9 Feb 2023, http://web.archive.org/web/20230209233119id_/https://paxos.com/wp-content/uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf"
 as_of: "2022-12-30"
 reserve:
   # Treasury bills 3,888,435,500; reverse repo 12,576,600,064; cash 582,836,893.

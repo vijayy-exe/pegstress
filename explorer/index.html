@@ -48,6 +48,7 @@ header p{margin-top:8px}
 <section aria-live="polite" aria-busy="false" id="out">
 <div id="answer2"><b class="n" id="need">…</b><small id="needsay">extra reserve needed, as a share of all coins</small></div>
 <p id="needtext"></p>
+<p id="avg"></p>
 <svg id="curve" role="img" aria-label="Chance of a serious miss against extra reserve"></svg>
 <small id="curvekey">Each dot: the share of simulated runs with a serious miss, for that much extra reserve. The dashed line is 1 in 100.</small>
 <div class="chips"><button id="sure">How sure is this?</button></div>
@@ -106,7 +107,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <style>#about{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}#about p{margin-top:6px}a{color:var(--main)}</style>
 <section class="band" id="about">
 <div><h2>What it does</h2><p>Requests arrive at random and each one can set off others. Cash pays first, oldest request first. The rest is sold cheapest first, loses a little to price impact, and settles some business days later. Weekends do not count.</p></div>
-<div><h2>What to trust</h2><p>The mechanics, not the levels. Reserve mix, price impact and request sizes are assumptions, not any issuer's figures. This page runs the same random draws as the project's C++ core, and a test checks that the two agree run by run. <a href="https://github.com/vijayy-exe/pegstress">Code and findings</a>.</p></div>
+<div><h2>What to trust</h2><p>The mechanics and the data, less the exact levels. The example reserves come from the issuers' published reports, and the pace and sizes of requests from USDC redemptions in March 2023. What selling in a hurry costs is assumed, and the section on one run below uses made up inputs. This page runs the same random draws as the project's C++ core, and a test checks that the two agree run by run. <a href="https://github.com/vijayy-exe/pegstress">Code and findings</a>.</p></div>
 <div><h2>What it is not</h2><p>Unofficial. Not a compliance tool, not advice, and not endorsed by MAS or anyone else. The five business day default follows the <a href="https://www.mas.gov.sg/news/media-releases/2023/mas-finalises-stablecoin-regulatory-framework">MAS framework of August 2023</a>.</p></div>
 </section>
 
@@ -335,7 +336,7 @@ const PATHS = 2000, DRAWS = 20;
 // Dated public reserves, and illustrative ones labelled as such. Shares of the reserve.
 const EX = [
   ["USDC, 31 Jan 2023", { bills: 79.5125, cash: 12.6927, frozen: 7.7948 }, "Circle, reserve report for January 2023, examined by Deloitte, 2 Mar 2023. The 3.3 billion at Silicon Valley Bank is shown as frozen, which is harsher than what happened. Not an assessment of Circle.", "https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/USDCAttestationReports/2023%20USDC_Circle%20Examination%20Report%20January%202023.pdf"],
-  ["BUSD, 30 Dec 2022", { bills: 22.8089, repo: 73.7723, cash: 3.4188 }, "Withum, examination of Paxos BUSD as of 30 Dec 2022. Overnight repo is assumed to return cash the next business day. Not an assessment of Paxos.", "http://web.archive.org/web/20230209233119id_/https://paxos.com/wp-content/uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf"],
+  ["BUSD, 30 Dec 2022", { bills: 22.8089, repo: 73.7723, cash: 3.4188 }, "Withum (auditor name not confirmed from the archived text), examination of Paxos BUSD as of 30 Dec 2022. Overnight repo is assumed to return cash the next business day. Not an assessment of Paxos.", "http://web.archive.org/web/20230209233119id_/https://paxos.com/wp-content/uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf"],
   ["Cash and bills", { bills: 80, cash: 20 }, "Made up: 20% cash at banks, 80% Treasury bills.", ""],
   ["With two year notes", { bills: 40, notes: 40, cash: 20 }, "Made up. A two year note is assumed to lose 2% when sold in a hurry.", ""],
 ];
@@ -412,13 +413,18 @@ function got(e) {
       : r.above ? "Even half again as much reserve leaves more than 1 in 100 runs with a serious miss." + (st.days === 1 ? " With one day to pay, a request made at the weekend falls due on Monday, before a sale made on Monday has settled. Extra reserve held in the same mix does not fix that, because this model sells only for requests already made; cash held over the weekend would." : "") : `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss. With ${say(b)} more, it falls to 1 in 100.`;
     const done = m.paths >= PATHS;
     $("needtext").textContent += done ? ` From ${PATHS.toLocaleString("en")} simulated runs.` : ` A first look from ${m.paths} runs; refining…`;
-    $("out").setAttribute("aria-busy", String(!done)); curve(r); return;
+    $("out").setAttribute("aria-busy", String(!done)); curve(r);
+    // Once the calibrated answer is final, work out the averaged one too, as the
+    // README gives both.
+    if (done) { $("avg").textContent = "Averaged over settings of what could not be measured well: working…"; startRange(); }
+    return;
   }
   const v = m.r.slice().sort((a, b) => a - b), lo = v[1], hi = v[v.length - 2];
+  $("avg").textContent = `Averaged over ${DRAWS} settings of what could not be measured well: ${m.avg === 0 ? "none" : say(m.avg)}. This is the safer figure if those ranges are right. The README uses 100 settings and more runs, so its figures differ a little.`;
   $("surep").textContent = `Some things could not be measured well: how much one request sets off others, how fast requests come, how long a burst lasts, which sizes turn up, what selling in a hurry costs, and how long a big sale keeps prices down. Over ${DRAWS} settings of those, the extra reserve needed was between ${say(lo)} and ${say(hi)} in ${DRAWS - 2} of ${DRAWS}.${lo < 0.005 && hi > 0.03 ? " The answer jumps rather than spreads: depending on those inputs it is close to zero or close to the higher figure, little in between." : ""} Averaged over those settings, ${pc(m.atPar, 1)} of runs miss seriously with no extra reserve, and the extra reserve that brings that to 1 in 100 is ${m.avg === 0 ? "none" : say(m.avg)}. If you believe those ranges, that averaged figure is the safer answer. Each figure here comes from ${PATHS.toLocaleString("en")} simulated runs, or 500 when trying settings, so it carries some chance error too.`;
 }
 function go() {
-  show(); job++; if (worker) { worker.terminate(); worker = null; } $("out").setAttribute("aria-busy", "true"); $("need").textContent = "…"; $("needtext").textContent = "Simulating…"; $("surep").textContent = "";
+  show(); job++; if (worker) { worker.terminate(); worker = null; } $("out").setAttribute("aria-busy", "true"); $("need").textContent = "…"; $("needtext").textContent = "Simulating…"; $("surep").textContent = ""; $("avg").textContent = "";
   engine().postMessage({ id: job, kind: "central", mix: mixShares(), run: st.run, days: st.days, paths: [500, PATHS] });
 }
 function curve(r) {
@@ -461,7 +467,8 @@ $("mix").addEventListener("change", e => {
 $("mix").addEventListener("input", e => { const k = e.target.id.slice(2); $("mo-" + k).textContent = e.target.value + "%"; });
 $("runc").addEventListener("change", e => { st[e.target.id.slice(2)] = +e.target.value; go(); });
 $("runc").addEventListener("input", e => { const k = e.target.id.slice(2); $("ro-" + k).textContent = e.target.value + (k === "run" ? " times" : ""); });
-$("sure").addEventListener("click", () => { $("surep").textContent = "Starting…"; engine().postMessage({ id: job, kind: "range", mix: mixShares(), run: st.run, days: st.days, paths: 500, draws: DRAWS }); });
+function startRange() { $("surep").textContent = "Starting…"; engine().postMessage({ id: job, kind: "range", mix: mixShares(), run: st.run, days: st.days, paths: 500, draws: DRAWS }); }
+$("sure").addEventListener("click", () => { $("surep").scrollIntoView({ block: "nearest" }); if (!$("surep").textContent) startRange(); });
 $("share").addEventListener("click", async () => { history.replaceState(null, "", link()); try { await navigator.clipboard.writeText(location.href); $("shared").textContent = "Link copied."; } catch { $("shared").textContent = "Link is in the address bar."; } });
 $("evs").addEventListener("click", e => { const i = e.target.dataset.i; if (i) replay(+i); });
 addEventListener("hashchange", () => { if (read(location.hash)) go(); });
