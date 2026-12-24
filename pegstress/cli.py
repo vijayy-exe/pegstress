@@ -128,13 +128,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pegstress",
         description=(
-            "Unofficial simulator of stablecoin reserve adequacy under clustered "
-            "redemption runs. Models a MAS consultation draft that is not law. "
-            "Not endorsed by MAS. Not a compliance tool."
+            "Test a stablecoin reserve against a bad run. Start with "
+            "`pegstress init reserve.yaml`, then `pegstress check reserve.yaml`. "
+            "A test under stated assumptions; not advice, not an assessment of an issuer, "
+            "not endorsed by MAS or any regulator."
         ),
     )
     parser.add_argument("--version", action="version", version=f"pegstress {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
+    from pegstress import product_cli
+    product_cli.add_parsers(subparsers)
     _add_run(subparsers)
     _add_summary(subparsers)
     _add_sweep(subparsers)
@@ -174,9 +177,16 @@ def main(argv: list[str] | None = None) -> int:
     from pegstress.answer import ReserveError
     from pegstress.config import ConfigError
 
+    from pegstress.product import InputError
+
     args = build_parser().parse_args(argv)
 
     try:
+        if args.command in ("check", "report", "init"):
+            from pegstress import product_cli
+
+            return product_cli.run(args)
+
         if args.command == "fetch-data":
             from pegstress import data
 
@@ -250,8 +260,14 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as exc:
         print(f"Scenario error. {exc}", file=sys.stderr)
         return 2
+    except InputError as exc:
+        print(f"Reserve error. {exc}", file=sys.stderr)
+        return 2
     except ValueError as exc:
         print(f"Invalid configuration. {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"File error. {exc.strerror or exc}: {exc.filename or ''}".rstrip(": "), file=sys.stderr)
         return 2
 
     raise SystemExit(f"unknown command {args.command}")

@@ -1,6 +1,7 @@
-"""Print the data block embedded in explorer/index.html, from the files it comes from.
+"""Print the data blocks embedded in explorer/index.html, from the files they come from.
 
-    python scripts/explorer_data.py
+    python scripts/explorer_data.py            # the DATA block
+    python scripts/explorer_data.py --rules    # the RULES block, from pegstress/product.py
 
 tests/test_explorer.py checks that the page carries exactly this block, so the page
 cannot drift from the calibrated sizes or the replay inputs.
@@ -38,5 +39,23 @@ def block() -> str:
     return "const DATA = " + json.dumps(data(), separators=(",", ":")) + ";"
 
 
+def rules() -> dict:
+    """The product rules, kinds, choices and yields, from pegstress/product.py, which
+    is the one place they are defined."""
+    from pegstress import __version__
+    from pegstress import product as P
+    return dict(RULES=P.RULES, KINDS=P.KINDS, ORDER=P.ORDER, RUNS=P.RUNS,
+                DEADLINES={str(k): v for k, v in P.DEADLINES.items()}, INPUTS=P.INPUTS,
+                VERDICTS=P.VERDICTS, CAUSES=P.CAUSES, LADDER=P.LADDER, FIXES=P.FIXES,
+                YIELD_OF=P.YIELD_OF, YIELDS=P.yields(), EXAMPLES=P.EXAMPLES,
+                ASSUMPTIONS=P.ASSUMPTIONS, DISCLAIMER=P.DISCLAIMER, DEFAULT=P.DEFAULT,
+                VERSION=__version__)
+
+
+def rules_block() -> str:
+    return "const RULES = " + json.dumps(rules(), separators=(",", ":")) + ";"
+
+
 if __name__ == "__main__":
-    print(block())
+    import sys
+    print(rules_block() if "--rules" in sys.argv else block())
