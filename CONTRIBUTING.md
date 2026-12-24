@@ -26,7 +26,13 @@ A few rules keep the results believable.
   | `bench/usdc_calibration.py` | `docs/data.md`, `docs/clustering.md`, `docs/calibration_v2.json` |
   | `bench/estimator_check.py` | `docs/estimator_check.md`, `docs/estimator_check.json` |
   | `bench/study.py` | `docs/findings.md`, `docs/benchmarks.md`, `docs/calibration.md` (version 1) |
-  | `scripts/explorer_data.py` | the `DATA` block in `explorer/index.html` |
+  | `scripts/explorer_data.py` | the `DATA` block in `explorer/v1.html` and `explorer/index.html` |
+  | `scripts/explorer_data.py --rules` | the `rules` block in `explorer/index.html`, from `pegstress/product.py` |
+  | `bench/readme_example.py` | the example in `README.md`, from `pegstress check` |
+
+  `bench/answer.py` and `bench/study.py` also write their tables into `docs/research.md`.
+  The product rules live only in `pegstress/product.py`. The page mirrors that logic in
+  its `product` script, and `tests/test_product.py` compares them number for number.
 
 - **Predictions are fixed before results.** `docs/predictions.md` and
   `docs/analysis_plan.md` are not edited after the runs they govern; changes made

@@ -2,6 +2,27 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 24 Dec 2026: product defaults, costs and old links
+
+- **Opening example.** The page opens on the USDC reserve of 31 Jan 2023 with its
+  Silicon Valley Bank deposit locked, a run like March 2023 and five business days.
+  It is dated and public, and its verdict turns on an unmeasured input, which shows
+  the "Depends on assumptions" case. A made up mix that passes was the other option;
+  it shows less.
+- **Fix ladder extended to 80% of coins.** At 50% a one business day deadline found
+  no fix at all, though moving every bill to cash passes. The ladder was fixed before
+  results otherwise; this was found while checking the command line, and is a change
+  of search range only. The rule for showing a fix is unchanged.
+- **Costs.** A fix's yearly cost is the amount moved times the yield given up: bills
+  at the 3 month bill rate, notes at the 2 year rate, overnight loans at SOFR. Cash
+  and a frozen deposit are assumed to earn nothing. Added cash is costed at the bill
+  rate, as money that could have been in bills. Rates are for 22 Dec 2026. This is a
+  rough guide, not a funding cost.
+- **Old links.** Version 2 links (`#mix=...&run=...&days=...`) open as the matching
+  reserve in the new page. `#v1` opens `v1.html`. New links carry the reserve itself.
+- **Wrong earlier, fixed here.** The page first guessed weekdays from the pattern of
+  open days. Both engines now carry the weekday of each day.
+
 ## 24 Dec 2026: product verdict rules, fixed before any result
 
 Written before the product test was run on any reserve. The rules live in one place,

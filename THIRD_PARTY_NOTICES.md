@@ -41,3 +41,11 @@ from data.gov.sg, managed by the Singapore Department of Statistics with the Mon
 Authority of Singapore named as its source, under the
 [Singapore Open Data Licence](https://data.gov.sg/open-data-licence) version 1.0. The
 data is not included here, and no agency endorses this tool.
+
+## United States interest rates
+
+The yearly cost of a suggested change uses three rates for 22 Dec 2026, read from
+FRED, Federal Reserve Bank of St. Louis, on 24 Dec 2026: DTB3 and DGS2 from the Board
+of Governors H.15 release, and SOFR from the Federal Reserve Bank of New York. The
+values and links are in `data/external/yields_2026-12-22.json`, and the page names
+the date where it shows a cost. No agency endorses this tool.
