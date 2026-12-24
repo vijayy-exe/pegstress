@@ -2,6 +2,37 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 24 Dec 2026: product verdict rules, fixed before any result
+
+Written before the product test was run on any reserve. The rules live in one place,
+`pegstress/product.py`, and are copied into the page by a script, with a test that the
+copies match.
+
+- A serious miss is more than 1% of coins unpaid past the deadline, as in version 2.
+- The test runs 4,000 paths at the calibrated inputs, and 24 draws of the uncertain
+  inputs at 500 paths each. Fixed seeds throughout.
+- The chance of a serious miss is read at the reserve as entered, not as a buffer.
+- Pays on time: chance at or below 0.5%. Close to the limit: above 0.5% and at most 1%.
+  Misses the deadline: above 1%. The 1% line is the target from version 2. The 0.5%
+  line gives a margin of about three standard errors of 4,000 paths at 0.5%.
+- The verdict uses the calibrated chance. If the chance averaged over the 24 draws falls
+  in a different band, the verdict is "Depends on assumptions", and the page names the
+  input whose draws move the chance most (largest correlation in absolute value).
+- A fix is shown only if both its calibrated and its averaged chance are at or below
+  0.5%, so a shown fix never reads "Close" or "Depends".
+- The draws use a small portable generator (mulberry32), written the same way in the page
+  and in Python, so the page, the command line and the report give the same numbers.
+
+Options not taken: a single band at 1%, which gives no warning near the line; and using
+the averaged chance for the verdict, which would hide what the best estimates say.
+
+A 24 hour deadline is not offered. The engine counts deadlines and settlement on one
+calendar, either business days or every day. A 24 hour clock that runs through a weekend
+while sales cannot settle needs both at once, and the engine does not model that.
+
+Holdings of the same kind are merged before the test: two rows of bills are one market,
+and selling from either moves the same price.
+
 ## 24 Dec 2026: third review round
 
 A third reviewer checked the second round's fixes. It found no critical issue and
