@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "pegstress"
-version = "0.2.0"
+version = "0.3.0"
 description = "Simulates whether a stablecoin issuer can redeem in time during a run"
 readme = "README.md"
 license = "MIT"
