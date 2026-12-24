@@ -261,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Scenario error. {exc}", file=sys.stderr)
         return 2
     except InputError as exc:
-        print(f"Reserve error. {exc}", file=sys.stderr)
+        print(f"Input error. {exc}", file=sys.stderr)
         return 2
     except ValueError as exc:
         print(f"Invalid configuration. {exc}", file=sys.stderr)

@@ -2,6 +2,34 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 24 Dec 2026: changes after the first simulated users
+
+Three simulated users, fresh agents given only the page or README, tried the page.
+These are simulated, not user research. What changed, and why:
+
+- **Opening setup.** The page now opens on USDC with a run twice as bad and two
+  business days, the US OCC rule. The earlier opening, March 2023 pace and five days,
+  gave "Depends on assumptions", which read as vague to the first screen. The new one
+  misses for a stated cause and has two fixes. The answer is written into the page,
+  so it shows at once, and a test checks it against pegstress/product.py.
+- **Run labels.** They now say "on average", and how often every coin is asked for:
+  1 run in 10 at twice, most runs at three times. The old labels read as the size of
+  every run.
+- **No serious miss.** A run can pay a little late and still be under the 1% bar. The
+  page said "No test run missed" beside a "first missed deadline" mark. Now it says
+  no run missed by more than 1% of coins, states what was late, and marks the first
+  late payment.
+- **Matters most.** When every one of the 24 settings gives the same verdict, no
+  input is named. Naming one was true of the numbers but misleading.
+- **Fix text.** "Try a bigger reserve" was dropped: it was wrong for a reserve already
+  at 200%. Kinds of change that never passed are now named. Added cash is costed as
+  what it would earn in bills, and says so.
+- **Inputs.** A bad amount now marks the verdict out of date and stops the test,
+  instead of leaving the old verdict up. An unreadable link says so. A coins row
+  given twice is refused. The report names the data source.
+
+No modelling assumption changed. No threshold changed.
+
 ## 24 Dec 2026: product defaults, costs and old links
 
 - **Opening example.** The page opens on the USDC reserve of 31 Jan 2023 with its

@@ -54,10 +54,13 @@ KINDS = {
 ORDER = ["bills", "cash", "repo", "notes", "frozen"]  # bucket order, as the page
 
 RUNS = {
+    # The shares are the mean total asked for over 4,000 runs at the calibrated inputs;
+    # tests/test_product.py checks them.
     "march2023": (1.0, "Like USDC in March 2023",
-                  "about 40% of coins asked back over 30 days"),
-    "twice": (2.0, "Twice as bad", "about 80% of coins asked back over 30 days"),
-    "three": (3.0, "Three times as bad", "every coin asked back within 30 days"),
+                  "on average about 40% of coins asked back over 30 days"),
+    "twice": (2.0, "Twice as bad",
+              "on average about 80% of coins asked back over 30 days, every coin in 1 run in 10"),
+    "three": (3.0, "Three times as bad", "every coin asked back within 30 days in most runs"),
 }
 DEADLINES = {
     5: "MAS stablecoin framework, 15 Aug 2023",
@@ -102,9 +105,7 @@ YIELD_OF = {"cash": None, "repo": "SOFR", "bills": "DTB3", "notes": "DGS2", "fro
 EXAMPLES = [
     {"id": "usdc2023", "name": "USDC, 31 Jan 2023, with the Silicon Valley Bank deposit frozen",
      "short": "USDC, 31 Jan 2023", "as_of": "2023-01-31", "made_up": False,
-     "source": 'Circle, USDC reserve report for January 2023, examined by Deloitte & Touche LLP, dated 2 Mar 2023, https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/USDCAttestationReports/2023%20USDC_Circle%20Examination%20Report%20January%202023.pdf ; 3.3 billion at SVB per Circle, 12 Mar 2023, https://www.circle.com/pressroom/3-3-billion-of-usdc-reserve-risk-removed-dollar-de-peg-closes' + " The 3.3 billion at Silicon Valley Bank is from Circle, 12 and 13 Mar "
-               "2023: https://www.circle.com/pressroom/3-3-billion-of-usdc-reserve-risk-removed-"
-               "dollar-de-peg-closes. Treated as frozen, which is harsher than what happened.",
+     "source": 'Circle, USDC reserve report for January 2023, examined by Deloitte & Touche LLP, dated 2 Mar 2023, https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/USDCAttestationReports/2023%20USDC_Circle%20Examination%20Report%20January%202023.pdf ; 3.3 billion at SVB per Circle, 12 Mar 2023, https://www.circle.com/pressroom/3-3-billion-of-usdc-reserve-risk-removed-dollar-de-peg-closes .' + " Treated as frozen for the whole run, which is harsher than what happened: it was released on 13 Mar 2023.",
      "coins": 42_288_053_870,
      "holdings": [["Circle Reserve Fund", "bills", 33_662_183_796],
                   ["Cash at other banks", "cash", 5_373_550_278],
@@ -127,7 +128,30 @@ EXAMPLES = [
      "holdings": [["Cash at banks", "cash", 200_000_000], ["Treasury bills", "bills", 400_000_000],
                   ["Two year notes", "notes", 400_000_000]]},
 ]
-DEFAULT = {"example": "usdc2023", "run": "march2023", "deadline": 5}
+DEFAULT = {"example": "usdc2023", "run": "twice", "deadline": 2}
+
+# Fix kinds as named when none of a kind passes.
+FIX_NAMES = {"bills_to_cash": "cash instead of bills", "add_cash": "more cash",
+             "notes_to_bills": "bills instead of notes",
+             "frozen_to_cash": "less with the failing bank",
+             "bills_to_repo": "overnight loans instead of bills"}
+
+# Sentences the page, `pegstress check` and the report share.
+WORDS = {
+    "no_miss": "No test run missed by more than 1% of coins. Shown is the hardest of {n} runs.",
+    "no_miss_late": ("No test run missed by more than 1% of coins. In the hardest of {n} runs, "
+                     "shown here, {late} of coins was paid late."),
+    "depends_tail": " At some settings of {decides}, runs do miss.",
+    "settle_one_day": " With one business day, only cash on hand can pay a request made at a weekend.",
+    "nothing": "Nothing to fix in this test.",
+    "no_fix": "No change we tried passes, up to {most} moved or added.",
+    "tried": "Tried with no pass, up to {most}: {names}.",
+    "cost_none": "No interest given up, if the banks pay the same.",
+    "cost_move": "About {x} a year in lost interest, at yields of {date}.",
+    "cost_add": "About {x} a year: what that cash would earn in bills, at yields of {date}.",
+    "matters_none": "none of the uncertain inputs changes the verdict",
+    "source_none": "Entered by you.",
+}
 
 
 def example(eid: str, run: str | None = None, deadline: int | None = None) -> "Setup":
@@ -278,8 +302,8 @@ def setup_from_dict(raw, where: str = "reserve file") -> Setup:
         hs.append(Holding(str(r.get("name", r["kind"])), kind_of(r["kind"]),
                           _num(r["amount"], f"holding {i} amount")))
     s = Setup(coins=_num(raw["coins_issued"], "coins_issued"), holdings=hs,
-              run=str(raw.get("run", "twice")),
-              deadline=_num(raw.get("deadline_business_days", 2), "deadline_business_days"),
+              run=str(raw.get("run", DEFAULT["run"])),
+              deadline=_num(raw.get("deadline_business_days", DEFAULT["deadline"]), "deadline_business_days"),
               scale=None if raw.get("run_size") is None else _num(raw["run_size"], "run_size"),
               name=str(raw.get("name", "My reserve")), as_of=str(raw.get("as_of", "")),
               source=str(raw.get("source", "")))
@@ -290,7 +314,7 @@ def rows_from_text(text: str) -> tuple:
     """Rows pasted from a spreadsheet or read from a CSV: name, kind, amount, with an
     optional row whose kind is 'coins' giving the coins issued. Commas or tabs."""
     delim = "\t" if "\t" in text else ","
-    holdings, coins = [], None
+    holdings, coins, coins_line = [], None, None
     for n, cells in enumerate(csv.reader(io.StringIO(text), delimiter=delim), 1):
         cells = [c.strip() for c in cells]
         if not any(cells) or cells[0].startswith("#"):
@@ -301,7 +325,10 @@ def rows_from_text(text: str) -> tuple:
         if n == 1 and cells[2].lower() in ("amount", "value"):
             continue  # a header row
         if cells[1].lower() in ("coins", "coins issued", "coins_issued"):
-            coins = _num(cells[2], f"line {n} coins issued")
+            if coins is not None:
+                raise InputError(f"Line {n}: coins issued is given twice, on lines {coins_line} "
+                                 f"and {n}. Keep one.")
+            coins, coins_line = _num(cells[2], f"line {n} coins issued"), n
             continue
         holdings.append(Holding(cells[0] or cells[1], kind_of(cells[1]),
                                 _num(cells[2], f"line {n} amount")))
@@ -563,7 +590,7 @@ def test(s: Setup, threads: int = 0, fixes: bool = True) -> Result:
     first = np.asarray(out["time_to_first_breach"])
     bad = peak > RULES["serious"]
     path = _pick(out, circ)
-    matters = _decides(us, ps, stat)
+    matters = _decides(us, ps, stat) if any(band(p) != bc for p in ps) else None
     r = Result(verdict=verdict, central=central, averaged=averaged, draws=ps,
                decides=matters if verdict == "depends" else None, matters=matters,
                shortfall=float(np.median(peak[bad])) if bad.any() else None,
@@ -621,8 +648,43 @@ def fix_line(s: Setup, f: dict) -> str:
 
 def cost_line(f: dict, y: dict) -> str:
     if abs(f["cost"]) < 0.5:
-        return "No interest given up, if the banks pay the same."
-    return f"About {money(f['cost'])} a year in lost interest, at yields of {y['date']}."
+        return WORDS["cost_none"]
+    w = WORDS["cost_add" if f["fix"] == "add_cash" else "cost_move"]
+    return w.format(x=money(f["cost"]), date=y["date"])
+
+
+def cause_line(s: Setup, r: Result) -> str:
+    if r.cause:
+        out = CAUSES[r.cause]
+        if r.cause == "settle" and s.deadline == 1:
+            out += WORDS["settle_one_day"]
+        return out
+    late = max(d["late"] for d in r.days) if r.days else 0.0
+    n = f"{RULES['central_paths']:,}"
+    out = (WORDS["no_miss_late"].format(n=n, late=pct(late)) if late > 0.0005
+           else WORDS["no_miss"].format(n=n))
+    if r.verdict == "depends":
+        out += WORDS["depends_tail"].format(decides=r.decides)
+    return out
+
+
+def tried_line(s: Setup, r: Result) -> str:
+    """The fix kinds tried where no size passed, named, or empty."""
+    kinds = []
+    for key, *_ in FIXES:
+        rows = [c for c in r.checked if c["fix"] == key]
+        if rows and not any(band(c["central"]) == "pays" and c.get("averaged") is not None
+                            and band(c["averaged"]) == "pays" for c in rows):
+            kinds.append(FIX_NAMES[key])
+    if not kinds:
+        return ""
+    return WORDS["tried"].format(most=money(LADDER[-1] * s.coins), names=", ".join(kinds))
+
+
+def source_line(s: Setup) -> str:
+    if not s.source:
+        return WORDS["source_none"]
+    return (f"As of {s.as_of}. " if s.as_of else "") + s.source
 
 
 ASSUMPTIONS = [
@@ -657,16 +719,17 @@ def report(s: Setup, r: Result) -> dict:
     rows = [[h.name, KINDS[h.kind][0], money(h.amount), pct(h.amount / s.coins)]
             for h in s.holdings]
     if r.verdict == "pays":
-        fixes, note = [], "Nothing to fix in this test."
+        fixes, note = [], WORDS["nothing"]
     elif r.fixes:
         fixes, note = [[fix_line(s, f), cost_line(f, y)] for f in r.fixes], ""
     else:
-        fixes, note = [], "No change we tried passes. Try a bigger reserve or a later deadline."
+        fixes, note = [], WORDS["no_fix"].format(most=money(LADDER[-1] * s.coins))
     return {
         "title": s.name,
         "verdict": VERDICTS[r.verdict],
         "sentence": sentence(s, r),
-        "cause": CAUSES[r.cause] if r.cause else "No test run missed. This is the hardest run we drew.",
+        "cause": cause_line(s, r),
+        "source": source_line(s),
         "coins": money(s.coins),
         "holdings": rows,
         "total": f"Reserve {money(s.total)}, which is {pct(s.ratio)} of coins issued.",
@@ -674,7 +737,8 @@ def report(s: Setup, r: Result) -> dict:
         "deadline": deadline_line(s),
         "fixes": fixes,
         "fix_note": note,
-        "matters": r.matters or "none of the uncertain inputs",
+        "tried": tried_line(s, r) if r.verdict != "pays" else "",
+        "matters": r.matters or WORDS["matters_none"],
         "averaged": (f"Averaged over {RULES['draws']} settings of the uncertain inputs, "
                      f"{pct(r.averaged)} of runs miss. At our best estimates, {pct(r.central)}."),
         "assumptions": [a.format(date=y["date"]) for a in ASSUMPTIONS],

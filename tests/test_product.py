@@ -26,7 +26,7 @@ needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is no
 
 # Every example at its opening test, and two harder tests.
 CASES = [(e["id"], P.DEFAULT["run"], P.DEFAULT["deadline"]) for e in P.EXAMPLES] + [
-    ("usdc2023", "twice", 2), ("bills80", "three", 1)]
+    ("usdc2023", "march2023", 5), ("bills80", "three", 1), ("notes40", "twice", 2)]
 
 
 def _scripts(page=PAGE):
@@ -37,7 +37,8 @@ def _scripts(page=PAGE):
 
 def _as_js(s: P.Setup) -> dict:
     return {"coins": s.coins, "holdings": [h.__dict__ for h in s.holdings], "run": s.run,
-            "deadline": s.deadline, "scale": s.scale, "name": s.name}
+            "deadline": s.deadline, "scale": s.scale, "name": s.name, "as_of": s.as_of,
+            "source": s.source}
 
 
 def in_page(setups):
@@ -280,3 +281,57 @@ def test_the_readme_example_is_what_check_prints(both):
     text = (ROOT / "README.md").read_text()
     assert "<!-- example -->\n" + rx.block(setups[i], ours[i]) + "\n<!-- /example -->" in text
     assert len(text.splitlines()) <= 120
+
+
+def test_the_page_opens_on_the_answer_python_gives(both):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ed", ROOT / "scripts" / "explorer_data.py")
+    ed = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ed)
+    setups, ours, _ = both
+    d = P.DEFAULT
+    i = CASES.index((d["example"], d["run"], d["deadline"]))
+    page = PAGE.read_text()
+    got = re.search(r'<script id="opening" type="application/json">(.*?)</script>', page, re.S).group(1)
+    assert json.loads(got) == json.loads(ed.opening_block(ours[i].as_dict()))
+
+
+def test_run_labels_say_what_the_runs_ask_for():
+    """The run lines on the page state averages; check them against the engine."""
+    import numpy as np
+    want = {"march2023": (0.35, 0.45, None), "twice": (0.75, 0.85, (0.05, 0.15)),
+            "three": (0.95, 1.0, (0.5, 1.0))}
+    for run, (lo, hi, every) in want.items():
+        s = P.example("bills80", run, 5)
+        _, _, out, _ = P.assess(s, threads=2, with_draws=False)
+        asked = np.asarray(out["total_demand"]) / s.coins
+        assert lo <= asked.mean() <= hi, (run, asked.mean())
+        if every:
+            assert every[0] <= (asked > 0.999).mean() <= every[1], run
+
+
+def test_a_verdict_with_no_serious_miss_never_says_a_deadline_was_missed(both):
+    setups, ours, _ = both
+    for s, o in zip(setups, ours):
+        line = P.report(s, o)["cause"]
+        if o.cause is None:
+            assert line.startswith("No test run missed by more than 1% of coins.")
+            if o.verdict == "depends":
+                assert o.decides in line
+
+
+def test_tried_lists_only_kinds_that_never_passed(both):
+    setups, ours, _ = both
+    for s, o in zip(setups, ours):
+        line = P.report(s, o)["tried"]
+        for f in o.fixes:
+            assert P.FIX_NAMES[f["fix"]] not in line.split(": ", 1)[-1].split(", ")
+
+
+def test_a_coins_row_given_twice_is_refused(tmp_path, capsys):
+    p = tmp_path / "two.csv"
+    p.write_text("x,cash,5\nCoins issued,coins,10\nCoins issued,coins,20\n")
+    assert cli.main(["check", str(p)]) == 2
+    assert "given twice" in capsys.readouterr().err
+    code = _scripts() + "console.log('ok')"
+    assert "given twice" in PAGE.read_text()

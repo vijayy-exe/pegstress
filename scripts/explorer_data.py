@@ -49,7 +49,19 @@ def rules() -> dict:
                 VERDICTS=P.VERDICTS, CAUSES=P.CAUSES, LADDER=P.LADDER, FIXES=P.FIXES,
                 YIELD_OF=P.YIELD_OF, YIELDS=P.yields(), EXAMPLES=P.EXAMPLES,
                 ASSUMPTIONS=P.ASSUMPTIONS, DISCLAIMER=P.DISCLAIMER, DEFAULT=P.DEFAULT,
+                FIX_NAMES=P.FIX_NAMES, WORDS=P.WORDS,
                 VERSION=__version__)
+
+
+def opening() -> dict:
+    """The answer to the example the page opens on, so the page opens answered."""
+    from pegstress import product as P
+    d = P.DEFAULT
+    return P.test(P.example(d["example"], d["run"], d["deadline"])).as_dict()
+
+
+def opening_block(r: dict | None = None) -> str:
+    return json.dumps(opening() if r is None else r, separators=(",", ":"))
 
 
 def rules_block() -> str:
@@ -58,4 +70,9 @@ def rules_block() -> str:
 
 if __name__ == "__main__":
     import sys
-    print(rules_block() if "--rules" in sys.argv else block())
+    if "--rules" in sys.argv:
+        print(rules_block())
+    elif "--opening" in sys.argv:
+        print(opening_block())
+    else:
+        print(block())

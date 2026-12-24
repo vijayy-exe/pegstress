@@ -58,9 +58,13 @@ Under the rows: "Reserve {total}, which is {r} of coins issued."
 
 ## Step 2. The run
 
-- Like USDC in March 2023: about 40% of coins asked back over 30 days.
-- Twice as bad: about 80% of coins asked back over 30 days.
-- Three times as bad: every coin asked back within 30 days.
+- Like USDC in March 2023: on average about 40% of coins asked back over 30 days.
+- Twice as bad: on average about 80% of coins asked back over 30 days, every coin in
+  1 run in 10.
+- Three times as bad: every coin asked back within 30 days in most runs.
+
+Changed on 24 Dec 2026 after simulated users read the old lines as the size of every
+run. The shares are averages over 4,000 runs, checked in tests/test_product.py.
 
 Folded away: "Other size", from half to five times March 2023.
 
@@ -88,7 +92,13 @@ The cause, one of:
 - "Selling in a hurry lost enough to leave coins unpaid."
 - "More was asked for than the reserve could raise in time."
 
-When no test run missed: "No test run missed. This is the hardest run we drew."
+When no test run missed: the title becomes "The hardest run", and the line is "No test
+run missed by more than 1% of coins. Shown is the hardest of 4,000 runs." If some of
+that run was paid late, under the bar, the line says how much. If the verdict depends
+on assumptions, it adds "At some settings of {input}, runs do miss."
+
+With one business day and the cause "settle", the line adds: "With one business day,
+only cash on hand can pay a request made at a weekend."
 
 ## How to fix it
 
@@ -102,10 +112,11 @@ Each fix is one line, smallest first, with its yearly cost and an Apply button:
 - Move {x} from the failing bank to other banks.
 - Move {x} from bills to overnight loans.
 
-Cost line: "About {y} a year in lost interest, at yields of {date}."
+Cost line: "About {y} a year in lost interest, at yields of {date}." For added cash:
+"About {y} a year: what that cash would earn in bills, at yields of {date}."
 
-When nothing passes: "No change we tried passes. Try a bigger reserve or a later
-deadline."
+When nothing passes: "No change we tried passes, up to {most} moved or added." Kinds
+of change that never passed are named: "Tried with no pass, up to {most}: {kinds}."
 
 When the reserve already passes: "Nothing to fix in this test."
 

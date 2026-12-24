@@ -28,7 +28,7 @@ Take the USDC reserve of 31 Jan 2023, with its Silicon Valley Bank deposit treat
 ```
 $ pegstress init usdc.yaml --example usdc2023
 $ pegstress check usdc.yaml --run twice --deadline 2
-Run: Twice as bad: about 80% of coins asked back over 30 days
+Run: Twice as bad: on average about 80% of coins asked back over 30 days, every coin in 1 run in 10
 Deadline: 2 business days: US OCC rule, 23 Oct 2026
 Verdict: Misses the deadline in this test
   18.6% of test runs left over 1% of coins unpaid. Typical shortfall 7.7% of coins, first on day 30.

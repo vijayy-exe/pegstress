@@ -86,6 +86,7 @@ def check(args) -> int:
     w = print
     w(rep["title"])
     w(f"  {rep['total']}")
+    w(f"  Source: {rep['source']}")
     w(f"  Run: {rep['run']}.")
     w(f"  Deadline: {rep['deadline']}.")
     w("")
@@ -102,6 +103,8 @@ def check(args) -> int:
             w(f"     In the test, {P.pct(f['central'])} of runs miss, {P.pct(f['averaged'])} on average.")
     else:
         w(f"  {rep['fix_note']}")
+    if rep["tried"]:
+        w(f"  {rep['tried']}")
     w("")
     w(f"How sure: {rep['averaged']} Matters most here: {rep['matters']}.")
     w("")
@@ -109,7 +112,7 @@ def check(args) -> int:
     return 0
 
 
-def _svg(days: list, width: int = 640, height: int = 220) -> str:
+def _svg(days: list, missed: bool = True, width: int = 640, height: int = 220) -> str:
     """The day by day picture the page draws, as an SVG with explicit colours."""
     L, R, T, B, n = 44, 10, 22, 28, len(days)
     top = max([0.05] + [d["asked"] for d in days])
@@ -149,13 +152,14 @@ def _svg(days: list, width: int = 640, height: int = 220) -> str:
                  f'stroke="#b42323" stroke-width="2" stroke-dasharray="5 3"/>'
                  f'<text x="{x(first + 1) + (-6 if right else 6):.1f}" y="{height - B - 10}" '
                  f'text-anchor="{"end" if right else "start"}" fill="#b42323" paint-order="stroke" '
-                 f'stroke="#fff" stroke-width="4">first missed deadline</text>')
+                 f'stroke="#fff" stroke-width="4">'
+                 f'{"first missed deadline" if missed else "first late payment"}</text>')
     return (f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="One run, day by day" '
             f'style="width:100%;height:auto;font:12px system-ui,sans-serif;fill:#4f5768">'
             + "".join(g) + "</svg>")
 
 
-def render(rep: dict, days: list, made: str) -> str:
+def render(rep: dict, days: list, made: str, missed: bool = True) -> str:
     e = html.escape
     rows = "".join(f"<tr><td>{e(h[0])}</td><td>{e(h[1])}</td><td class=n>{e(h[2])}</td>"
                    f"<td class=n>{e(h[3])}</td></tr>" for h in rep["holdings"])
@@ -170,11 +174,11 @@ table{{border-collapse:collapse;width:100%}}td,th{{text-align:left;padding:4px 6
 .n{{text-align:right}}ul{{margin:4px 0;padding-left:18px}}@page{{margin:14mm}}</style></head><body>
 <h1>{e(rep['title'])}</h1><p>{e(rep['disclaimer'])}</p>
 <h2>{e(rep['verdict'])}</h2><p>{e(rep['sentence'])}</p><p>{e(rep['cause'])}</p>
-{_svg(days)}
-<h2>Reserve</h2><p>Coins issued {e(rep['coins'])}. {e(rep['total'])}</p>
+{_svg(days, missed)}
+<h2>Reserve</h2><p>Coins issued {e(rep['coins'])}. {e(rep['total'])}</p><p>Source: {e(rep['source'])}</p>
 <table><thead><tr><th>Holding</th><th>Kind</th><th class=n>Amount</th><th class=n>Share of coins</th></tr></thead><tbody>{rows}</tbody></table>
 <p>Run: {e(rep['run'])}. Deadline: {e(rep['deadline'])}.</p>
-<h2>Changes that pass</h2>{fixes}
+<h2>Changes that pass</h2>{fixes}{f"<p>{e(rep['tried'])}</p>" if rep['tried'] else ""}
 <h2>How sure</h2><p>{e(rep['averaged'])} Matters most here: {e(rep['matters'])}.</p>
 <h2>Assumptions</h2><ul>{items}</ul>
 <p>pegstress {e(rep['version'])}, command line, {e(made)}. https://vijayy-exe.github.io/pegstress/</p>
@@ -185,7 +189,7 @@ table{{border-collapse:collapse;width:100%}}td,th{{text-align:left;padding:4px 6
 def report(args) -> int:
     s, r = _result(args)
     out = Path(args.out or (Path(args.reserve).with_suffix("").name + "_report.html"))
-    out.write_text(render(P.report(s, r), r.days, date.today().isoformat()))
+    out.write_text(render(P.report(s, r), r.days, date.today().isoformat(), r.cause is not None))
     print(f"Wrote {out}. Open it in a browser and print, or save as PDF.")
     return 0
 

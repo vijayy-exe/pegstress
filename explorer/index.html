@@ -35,6 +35,8 @@ header{padding:28px 0 18px}
 .busy{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--soft);min-height:24px}
 progress{width:160px;height:8px;accent-color:var(--main)}
 #verdict[aria-busy=true] #vtext,#verdict[aria-busy=true] #vsay{opacity:.45}
+#verdict[data-stale=true] #vtext,#verdict[data-stale=true] #vsay,#verdict[data-stale=true] #vicon,#breaks[data-stale=true]>:not(h2),#fixes[data-stale=true]>:not(h2){opacity:.35}
+#linkmsg{margin:0 0 12px}
 .grid{display:grid;grid-template-columns:400px minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .stack{display:grid;gap:20px}
@@ -116,7 +118,7 @@ footer{margin:28px 0 40px;color:var(--soft);font-size:14px;display:grid;gap:6px}
 <p class="hint">Start from an example, or type your own.</p>
 <div class="chips" id="examples" role="group" aria-label="Examples"></div>
 <p class="hint" id="exsource"></p>
-<label class="f"><span>Coins issued</span><input id="coins" inputmode="decimal" autocomplete="off" aria-describedby="coinshint"><small id="coinshint" class="hint">Type 1500000000 or 1.5b.</small></label>
+<label class="f"><span>Coins issued</span><input id="coins" aria-label="Coins issued" inputmode="decimal" autocomplete="off" aria-describedby="coinshint"><small id="coinshint" class="hint">Type 1500000000 or 1.5b.</small></label>
 <div class="unit" role="group" aria-label="Amounts in"><span>Amounts in</span><button type="button" id="u-money" aria-pressed="true">money</button><button type="button" id="u-pct" aria-pressed="false">% of coins</button></div>
 <div class="rows" id="rows"></div>
 <div class="chips"><button type="button" id="addrow">Add a holding</button></div>
@@ -386,8 +388,9 @@ if (typeof module !== "undefined") module.exports = { model, DATA };
 </script>
 <script id="rules">
 // Written by scripts/explorer_data.py --rules from pegstress/product.py. Do not edit.
-const RULES = {"RULES":{"serious":0.01,"pays_max":0.005,"close_max":0.01,"central_paths":4000,"draws":24,"draw_paths":500,"draw_seed":20261224,"horizon_days":30},"KINDS":{"cash":["Cash at banks","paid out the same day",0.0,0,0.0,"bank_deposit"],"repo":["Overnight loans","back the next business day",0.0,1,0.0,"cash"],"bills":["Treasury bills","sold at almost no loss, cash the next business day",0.0001,1,0.0016,"mas_bill"],"notes":["Two year notes","may sell at about a 2% loss",0.02,1,0.0048,"sgs"],"frozen":["Deposit at a bank that fails","locked for 60 days in this test",0.99,60,0.0,"bank_deposit"]},"ORDER":["bills","cash","repo","notes","frozen"],"RUNS":{"march2023":[1.0,"Like USDC in March 2023","about 40% of coins asked back over 30 days"],"twice":[2.0,"Twice as bad","about 80% of coins asked back over 30 days"],"three":[3.0,"Three times as bad","every coin asked back within 30 days"]},"DEADLINES":{"5":"MAS stablecoin framework, 15 Aug 2023","2":"US OCC rule, 23 Oct 2026","1":"HKMA guideline, Aug 2025"},"INPUTS":["how much one request sets off others","how fast requests come","how long a burst lasts","which sizes of request turn up","what selling bills costs","how much a big sale moves the price","how long a sale keeps prices down","which day the run starts"],"VERDICTS":{"pays":"Pays on time in this test","close":"Close to the limit","misses":"Misses the deadline in this test","depends":"Depends on assumptions"},"CAUSES":{"locked":"Money is locked in the failed bank deposit past the deadline.","settle":"Bills were sold in time, but the cash arrived after the deadline.","loss":"Selling in a hurry lost enough to leave coins unpaid.","few":"More was asked for than the reserve could raise in time."},"LADDER":[0.01,0.02,0.03,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5,0.6,0.7,0.8],"FIXES":[["bills_to_cash","bills","cash","Move {x} from bills to cash."],["add_cash",null,"cash","Add {x} of cash to the reserve."],["notes_to_bills","notes","bills","Move {x} from two year notes to bills."],["frozen_to_cash","frozen","cash","Move {x} from the failing bank to other banks."],["bills_to_repo","bills","repo","Move {x} from bills to overnight loans."]],"YIELD_OF":{"cash":null,"repo":"SOFR","bills":"DTB3","notes":"DGS2","frozen":null},"YIELDS":{"accessed":"2026-12-24","date":"2026-12-22","series":{"DTB3":{"what":"3 month Treasury bill, secondary market rate, discount basis","percent":4.34,"source":"Board of Governors of the Federal Reserve System, H.15","via":"FRED, Federal Reserve Bank of St. Louis, https://fred.stlouisfed.org/series/DTB3","csv":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3&cosd=2026-12-15&coed=2026-12-22"},"DGS2":{"what":"2 year Treasury, constant maturity","percent":4.85,"source":"Board of Governors of the Federal Reserve System, H.15","via":"FRED, Federal Reserve Bank of St. Louis, https://fred.stlouisfed.org/series/DGS2","csv":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2&cosd=2026-12-15&coed=2026-12-22"},"SOFR":{"what":"Secured Overnight Financing Rate","percent":4.17,"source":"Federal Reserve Bank of New York","via":"FRED, Federal Reserve Bank of St. Louis, https://fred.stlouisfed.org/series/SOFR","csv":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR&cosd=2026-12-15&coed=2026-12-22"}}},"EXAMPLES":[{"id":"usdc2023","name":"USDC, 31 Jan 2023, with the Silicon Valley Bank deposit frozen","short":"USDC, 31 Jan 2023","as_of":"2023-01-31","made_up":false,"source":"Circle, USDC reserve report for January 2023, examined by Deloitte & Touche LLP, dated 2 Mar 2023, https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/USDCAttestationReports/2023%20USDC_Circle%20Examination%20Report%20January%202023.pdf ; 3.3 billion at SVB per Circle, 12 Mar 2023, https://www.circle.com/pressroom/3-3-billion-of-usdc-reserve-risk-removed-dollar-de-peg-closes The 3.3 billion at Silicon Valley Bank is from Circle, 12 and 13 Mar 2023: https://www.circle.com/pressroom/3-3-billion-of-usdc-reserve-risk-removed-dollar-de-peg-closes. Treated as frozen, which is harsher than what happened.","coins":42288053870,"holdings":[["Circle Reserve Fund","bills",33662183796],["Cash at other banks","cash",5373550278],["Cash at Silicon Valley Bank","frozen",3300000000]]},{"id":"busd2022","name":"BUSD, 30 Dec 2022","short":"BUSD, 30 Dec 2022","as_of":"2022-12-30","made_up":false,"source":"Withum (auditor name not confirmed from the archived text), examination of Paxos BUSD as of 30 Dec 2022, dated 25 Jan 2023, captured 9 Feb 2023, http://web.archive.org/web/20230209233119id_/https://paxos.com/wp-content/uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf Reverse repos are treated as overnight loans.","coins":16715680443.7,"holdings":[["US Treasury bills","bills",3888435500],["Reverse repurchase agreements","repo",12576600064],["Cash","cash",582836893]]},{"id":"bills80","name":"80% bills, 20% cash (made up)","short":"80% bills, 20% cash","as_of":"","made_up":true,"source":"Made up, to try a plain mix.","coins":1000000000,"holdings":[["Treasury bills","bills",800000000],["Cash at banks","cash",200000000]]},{"id":"notes40","name":"40% two year notes (made up)","short":"40% two year notes","as_of":"","made_up":true,"source":"Made up. The 2% loss on a quick sale of two year notes is an assumption.","coins":1000000000,"holdings":[["Cash at banks","cash",200000000],["Treasury bills","bills",400000000],["Two year notes","notes",400000000]]}],"ASSUMPTIONS":["Requests follow the pace and sizes of USDC redemptions in March 2023, times the run size.","The run lasts 30 days. Weekends are closed. There are no holidays.","Cash pays the same day. Bills, overnight loans and notes pay the next business day.","Selling costs are assumed: bills lose about 0.01% plus a little for size, notes about 2%.","A deposit at a bank that fails is locked for 60 days and loses 99% if sold.","The reserve sells only to pay requests already made, never ahead of a weekend.","Yields are from FRED for {date}. Cash at banks is assumed to earn nothing."],"DISCLAIMER":"A test under stated assumptions. Not advice, not an assessment of an issuer.","DEFAULT":{"example":"usdc2023","run":"march2023","deadline":5},"VERSION":"0.2.0"};
+const RULES = {"RULES":{"serious":0.01,"pays_max":0.005,"close_max":0.01,"central_paths":4000,"draws":24,"draw_paths":500,"draw_seed":20261224,"horizon_days":30},"KINDS":{"cash":["Cash at banks","paid out the same day",0.0,0,0.0,"bank_deposit"],"repo":["Overnight loans","back the next business day",0.0,1,0.0,"cash"],"bills":["Treasury bills","sold at almost no loss, cash the next business day",0.0001,1,0.0016,"mas_bill"],"notes":["Two year notes","may sell at about a 2% loss",0.02,1,0.0048,"sgs"],"frozen":["Deposit at a bank that fails","locked for 60 days in this test",0.99,60,0.0,"bank_deposit"]},"ORDER":["bills","cash","repo","notes","frozen"],"RUNS":{"march2023":[1.0,"Like USDC in March 2023","on average about 40% of coins asked back over 30 days"],"twice":[2.0,"Twice as bad","on average about 80% of coins asked back over 30 days, every coin in 1 run in 10"],"three":[3.0,"Three times as bad","every coin asked back within 30 days in most runs"]},"DEADLINES":{"5":"MAS stablecoin framework, 15 Aug 2023","2":"US OCC rule, 23 Oct 2026","1":"HKMA guideline, Aug 2025"},"INPUTS":["how much one request sets off others","how fast requests come","how long a burst lasts","which sizes of request turn up","what selling bills costs","how much a big sale moves the price","how long a sale keeps prices down","which day the run starts"],"VERDICTS":{"pays":"Pays on time in this test","close":"Close to the limit","misses":"Misses the deadline in this test","depends":"Depends on assumptions"},"CAUSES":{"locked":"Money is locked in the failed bank deposit past the deadline.","settle":"Bills were sold in time, but the cash arrived after the deadline.","loss":"Selling in a hurry lost enough to leave coins unpaid.","few":"More was asked for than the reserve could raise in time."},"LADDER":[0.01,0.02,0.03,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5,0.6,0.7,0.8],"FIXES":[["bills_to_cash","bills","cash","Move {x} from bills to cash."],["add_cash",null,"cash","Add {x} of cash to the reserve."],["notes_to_bills","notes","bills","Move {x} from two year notes to bills."],["frozen_to_cash","frozen","cash","Move {x} from the failing bank to other banks."],["bills_to_repo","bills","repo","Move {x} from bills to overnight loans."]],"YIELD_OF":{"cash":null,"repo":"SOFR","bills":"DTB3","notes":"DGS2","frozen":null},"YIELDS":{"accessed":"2026-12-24","date":"2026-12-22","series":{"DTB3":{"what":"3 month Treasury bill, secondary market rate, discount basis","percent":4.34,"source":"Board of Governors of the Federal Reserve System, H.15","via":"FRED, Federal Reserve Bank of St. Louis, https://fred.stlouisfed.org/series/DTB3","csv":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3&cosd=2026-12-15&coed=2026-12-22"},"DGS2":{"what":"2 year Treasury, constant maturity","percent":4.85,"source":"Board of Governors of the Federal Reserve System, H.15","via":"FRED, Federal Reserve Bank of St. Louis, https://fred.stlouisfed.org/series/DGS2","csv":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2&cosd=2026-12-15&coed=2026-12-22"},"SOFR":{"what":"Secured Overnight Financing Rate","percent":4.17,"source":"Federal Reserve Bank of New York","via":"FRED, Federal Reserve Bank of St. Louis, https://fred.stlouisfed.org/series/SOFR","csv":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR&cosd=2026-12-15&coed=2026-12-22"}}},"EXAMPLES":[{"id":"usdc2023","name":"USDC, 31 Jan 2023, with the Silicon Valley Bank deposit frozen","short":"USDC, 31 Jan 2023","as_of":"2023-01-31","made_up":false,"source":"Circle, USDC reserve report for January 2023, examined by Deloitte & Touche LLP, dated 2 Mar 2023, https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/USDCAttestationReports/2023%20USDC_Circle%20Examination%20Report%20January%202023.pdf ; 3.3 billion at SVB per Circle, 12 Mar 2023, https://www.circle.com/pressroom/3-3-billion-of-usdc-reserve-risk-removed-dollar-de-peg-closes . Treated as frozen for the whole run, which is harsher than what happened: it was released on 13 Mar 2023.","coins":42288053870,"holdings":[["Circle Reserve Fund","bills",33662183796],["Cash at other banks","cash",5373550278],["Cash at Silicon Valley Bank","frozen",3300000000]]},{"id":"busd2022","name":"BUSD, 30 Dec 2022","short":"BUSD, 30 Dec 2022","as_of":"2022-12-30","made_up":false,"source":"Withum (auditor name not confirmed from the archived text), examination of Paxos BUSD as of 30 Dec 2022, dated 25 Jan 2023, captured 9 Feb 2023, http://web.archive.org/web/20230209233119id_/https://paxos.com/wp-content/uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf Reverse repos are treated as overnight loans.","coins":16715680443.7,"holdings":[["US Treasury bills","bills",3888435500],["Reverse repurchase agreements","repo",12576600064],["Cash","cash",582836893]]},{"id":"bills80","name":"80% bills, 20% cash (made up)","short":"80% bills, 20% cash","as_of":"","made_up":true,"source":"Made up, to try a plain mix.","coins":1000000000,"holdings":[["Treasury bills","bills",800000000],["Cash at banks","cash",200000000]]},{"id":"notes40","name":"40% two year notes (made up)","short":"40% two year notes","as_of":"","made_up":true,"source":"Made up. The 2% loss on a quick sale of two year notes is an assumption.","coins":1000000000,"holdings":[["Cash at banks","cash",200000000],["Treasury bills","bills",400000000],["Two year notes","notes",400000000]]}],"ASSUMPTIONS":["Requests follow the pace and sizes of USDC redemptions in March 2023, times the run size.","The run lasts 30 days. Weekends are closed. There are no holidays.","Cash pays the same day. Bills, overnight loans and notes pay the next business day.","Selling costs are assumed: bills lose about 0.01% plus a little for size, notes about 2%.","A deposit at a bank that fails is locked for 60 days and loses 99% if sold.","The reserve sells only to pay requests already made, never ahead of a weekend.","Yields are from FRED for {date}. Cash at banks is assumed to earn nothing."],"DISCLAIMER":"A test under stated assumptions. Not advice, not an assessment of an issuer.","DEFAULT":{"example":"usdc2023","run":"twice","deadline":2},"FIX_NAMES":{"bills_to_cash":"cash instead of bills","add_cash":"more cash","notes_to_bills":"bills instead of notes","frozen_to_cash":"less with the failing bank","bills_to_repo":"overnight loans instead of bills"},"WORDS":{"no_miss":"No test run missed by more than 1% of coins. Shown is the hardest of {n} runs.","no_miss_late":"No test run missed by more than 1% of coins. In the hardest of {n} runs, shown here, {late} of coins was paid late.","depends_tail":" At some settings of {decides}, runs do miss.","settle_one_day":" With one business day, only cash on hand can pay a request made at a weekend.","nothing":"Nothing to fix in this test.","no_fix":"No change we tried passes, up to {most} moved or added.","tried":"Tried with no pass, up to {most}: {names}.","cost_none":"No interest given up, if the banks pay the same.","cost_move":"About {x} a year in lost interest, at yields of {date}.","cost_add":"About {x} a year: what that cash would earn in bills, at yields of {date}.","matters_none":"none of the uncertain inputs changes the verdict","source_none":"Entered by you."},"VERSION":"0.2.0"};
 </script>
+<script id="opening" type="application/json">{"verdict":"misses","central":0.186,"averaged":0.21550000000000002,"draws":[0.338,0.766,0.062,0.176,0.0,0.176,0.064,0.02,0.328,0.454,0.148,0.528,0.218,0.044,0.006,0.342,0.0,0.256,0.038,0.218,0.112,0.558,0.23,0.09],"decides":null,"matters":"which sizes of request turn up","shortfall":0.07742665665429314,"first_day":30.0,"path":741,"cause":"locked","days":[{"day":1,"weekday":0,"open":true,"asked":0.053868425899999996,"paid":0.053868425899999996,"late":0.0},{"day":2,"weekday":1,"open":true,"asked":0.15610151192999996,"paid":0.12707017198093631,"late":0.0},{"day":3,"weekday":2,"open":true,"asked":0.16043584910999997,"paid":0.15610151193000002,"late":0.0},{"day":4,"weekday":3,"open":true,"asked":0.16845788385,"paid":0.16043584911,"late":0.0},{"day":5,"weekday":4,"open":true,"asked":0.24164186285000003,"paid":0.16845788385,"late":0.0},{"day":6,"weekday":5,"open":false,"asked":0.26012484111,"paid":0.16845788385,"late":0.0},{"day":7,"weekday":6,"open":false,"asked":0.31280990449,"paid":0.16845788385,"late":0.0},{"day":8,"weekday":0,"open":true,"asked":0.3554493365899999,"paid":0.24164186285000003,"late":0.0},{"day":9,"weekday":1,"open":true,"asked":0.3701317804899999,"paid":0.35544933659000005,"late":0.0},{"day":10,"weekday":2,"open":true,"asked":0.3709577496399999,"paid":0.37013178049000006,"late":0.0},{"day":11,"weekday":3,"open":true,"asked":0.4508493669299999,"paid":0.37095774964000006,"late":0.0},{"day":12,"weekday":4,"open":true,"asked":0.4696871696699999,"paid":0.45084936693000005,"late":0.0},{"day":13,"weekday":5,"open":false,"asked":0.5007031027899999,"paid":0.45084936693000005,"late":0.0},{"day":14,"weekday":6,"open":false,"asked":0.5411760326999998,"paid":0.45084936693000005,"late":0.0},{"day":15,"weekday":0,"open":true,"asked":0.5580809999599998,"paid":0.46968716967,"late":0.0},{"day":16,"weekday":1,"open":true,"asked":0.5816067820099997,"paid":0.55808099996,"late":0.0},{"day":17,"weekday":2,"open":true,"asked":0.6006968013399998,"paid":0.58160678201,"late":0.0},{"day":18,"weekday":3,"open":true,"asked":0.61473558284,"paid":0.60069680134,"late":0.0},{"day":19,"weekday":4,"open":true,"asked":0.7003254469199999,"paid":0.6147355828400001,"late":0.0},{"day":20,"weekday":5,"open":false,"asked":0.7232028716899999,"paid":0.6147355828400001,"late":0.0},{"day":21,"weekday":6,"open":false,"asked":0.7245960670099998,"paid":0.6147355828400001,"late":0.0},{"day":22,"weekday":0,"open":true,"asked":0.8310345580499998,"paid":0.7003254469200001,"late":0.0},{"day":23,"weekday":1,"open":true,"asked":0.83613770405,"paid":0.8310345580499999,"late":0.0},{"day":24,"weekday":2,"open":true,"asked":0.88471659192,"paid":0.8361377040500001,"late":0.0},{"day":25,"weekday":3,"open":true,"asked":0.9065160932300002,"paid":0.8847165919200001,"late":0.0},{"day":26,"weekday":4,"open":true,"asked":0.91300911445,"paid":0.9065160932300002,"late":0.0},{"day":27,"weekday":5,"open":false,"asked":1.0,"paid":0.9065160932300002,"late":0.0},{"day":28,"weekday":6,"open":false,"asked":1.0,"paid":0.9065160932300002,"late":0.0},{"day":29,"weekday":0,"open":true,"asked":1.0,"paid":0.91300911445,"late":0.0},{"day":30,"weekday":1,"open":true,"asked":1.0,"paid":0.9225728540910508,"late":0.0774271459089492},{"day":31,"weekday":2,"open":true,"asked":1.0,"paid":0.9225728540910508,"late":0.0774271459089492},{"day":32,"weekday":3,"open":true,"asked":1.0,"paid":0.9225728540910508,"late":0.0774271459089492}],"fixes":[{"fix":"add_cash","x":0.075,"text":"Add {x} of cash to the reserve.","central":0.0,"averaged":8.333333333333333e-05,"cost":137647615.34685},{"fix":"frozen_to_cash","x":0.075,"text":"Move {x} from the failing bank to other banks.","central":0.0,"averaged":8.333333333333333e-05,"cost":0.0}],"checked":[{"fix":"bills_to_cash","x":0.01,"central":0.186},{"fix":"bills_to_cash","x":0.02,"central":0.186},{"fix":"bills_to_cash","x":0.03,"central":0.186},{"fix":"bills_to_cash","x":0.05,"central":0.186},{"fix":"bills_to_cash","x":0.075,"central":0.186},{"fix":"bills_to_cash","x":0.1,"central":0.186},{"fix":"bills_to_cash","x":0.15,"central":0.18575},{"fix":"bills_to_cash","x":0.2,"central":0.18575},{"fix":"bills_to_cash","x":0.3,"central":0.18575},{"fix":"bills_to_cash","x":0.4,"central":0.1855},{"fix":"bills_to_cash","x":0.5,"central":0.1855},{"fix":"bills_to_cash","x":0.6,"central":0.1855},{"fix":"bills_to_cash","x":0.7,"central":0.1855},{"fix":"add_cash","x":0.01,"central":0.17225},{"fix":"add_cash","x":0.02,"central":0.15975},{"fix":"add_cash","x":0.03,"central":0.146},{"fix":"add_cash","x":0.05,"central":0.1205},{"fix":"add_cash","x":0.075,"central":0.0,"averaged":8.333333333333333e-05},{"fix":"frozen_to_cash","x":0.01,"central":0.17225},{"fix":"frozen_to_cash","x":0.02,"central":0.15975},{"fix":"frozen_to_cash","x":0.03,"central":0.146},{"fix":"frozen_to_cash","x":0.05,"central":0.1205},{"fix":"frozen_to_cash","x":0.075,"central":0.0,"averaged":8.333333333333333e-05},{"fix":"bills_to_repo","x":0.01,"central":0.186},{"fix":"bills_to_repo","x":0.02,"central":0.186},{"fix":"bills_to_repo","x":0.03,"central":0.186},{"fix":"bills_to_repo","x":0.05,"central":0.186},{"fix":"bills_to_repo","x":0.075,"central":0.186},{"fix":"bills_to_repo","x":0.1,"central":0.186},{"fix":"bills_to_repo","x":0.15,"central":0.18575},{"fix":"bills_to_repo","x":0.2,"central":0.18575},{"fix":"bills_to_repo","x":0.3,"central":0.18575},{"fix":"bills_to_repo","x":0.4,"central":0.1855},{"fix":"bills_to_repo","x":0.5,"central":0.1855},{"fix":"bills_to_repo","x":0.6,"central":0.1855},{"fix":"bills_to_repo","x":0.7,"central":0.1855}]}</script>
 <script id="product">
 // The product test, step for step as pegstress/product.py. RULES comes from that file
 // through scripts/explorer_data.py. tests/test_product.py runs both on the examples
@@ -493,7 +496,7 @@ const product = (() => {
     const a = assess(s, true, tick), bc = band(a.central), ba = band(a.averaged);
     const verdict = bc === ba ? bc : "depends", circ = 1e9;
     const peaks = a.out.map(r => r.peak / circ), badRuns = a.out.filter((r, i) => peaks[i] > R.serious);
-    const path = pick(a.out, circ), matters = decides(a.us, a.ps, a.stat);
+    const path = pick(a.out, circ), matters = a.ps.some(p => band(p) !== bc) ? decides(a.us, a.ps, a.stat) : null;
     return { verdict, central: a.central, averaged: a.averaged, draws: a.ps, decides: verdict === "depends" ? matters : null, matters,
       shortfall: badRuns.length ? median(badRuns.map(r => r.peak / circ)) : null,
       first_day: badRuns.length ? median(badRuns.map(r => r.first)) : null,
@@ -517,23 +520,38 @@ const product = (() => {
     return `${pct(r.central)} of test runs left over 1% of coins unpaid. Typical shortfall ${pct(r.shortfall)} of coins, first on day ${fixed(r.first_day, 0)}.`;
   }
   const fixLine = (s, f) => f.text.replace("{x}", money(f.x * s.coins));
-  const costLine = f => Math.abs(f.cost) < 0.5 ? "No interest given up, if the banks pay the same." : `About ${money(f.cost)} a year in lost interest, at yields of ${RULES.YIELDS.date}.`;
+  const W = RULES.WORDS, fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+  const costLine = f => Math.abs(f.cost) < 0.5 ? W.cost_none : fill(W[f.fix === "add_cash" ? "cost_add" : "cost_move"], { x: money(f.cost), date: RULES.YIELDS.date });
+  function causeLine(s, r) {
+    if (r.cause) return RULES.CAUSES[r.cause] + (r.cause === "settle" && s.deadline === 1 ? W.settle_one_day : "");
+    const late = r.days.length ? Math.max(...r.days.map(d => d.late)) : 0, n = R.central_paths.toLocaleString("en-US");
+    return (late > 0.0005 ? fill(W.no_miss_late, { n, late: pct(late) }) : fill(W.no_miss, { n })) + (r.verdict === "depends" ? fill(W.depends_tail, { decides: r.decides }) : "");
+  }
+  function triedLine(s, r) {
+    const kinds = [];
+    for (const [key] of RULES.FIXES) {
+      const rows = r.checked.filter(c => c.fix === key);
+      if (rows.length && !rows.some(c => band(c.central) === "pays" && c.averaged != null && band(c.averaged) === "pays")) kinds.push(RULES.FIX_NAMES[key]);
+    }
+    return kinds.length ? fill(W.tried, { most: money(RULES.LADDER[RULES.LADDER.length - 1] * s.coins), names: kinds.join(", ") }) : "";
+  }
+  const sourceLine = s => !s.source ? W.source_none : (s.as_of ? `As of ${s.as_of}. ` : "") + s.source;
   function runLine(s) { if (s.scale != null) return `${fixed(s.scale, 1)} times the pace of USDC in March 2023`; const [, label, what] = RULES.RUNS[s.run]; return `${label}: ${what}`; }
   function deadlineLine(s) { const rule = RULES.DEADLINES[String(s.deadline)], d = `${s.deadline} business day${s.deadline === 1 ? "" : "s"}`; return rule ? `${d}: ${rule}` : d; }
   function report(s, r) {
     const rows = s.holdings.map(h => [h.name, K[h.kind][0], money(h.amount), pct(h.amount / s.coins)]);
     let fixes = [], note = "";
-    if (r.verdict === "pays") note = "Nothing to fix in this test.";
+    if (r.verdict === "pays") note = W.nothing;
     else if (r.fixes.length) fixes = r.fixes.map(f => [fixLine(s, f), costLine(f)]);
-    else note = "No change we tried passes. Try a bigger reserve or a later deadline.";
+    else note = fill(W.no_fix, { most: money(RULES.LADDER[RULES.LADDER.length - 1] * s.coins) });
     return { title: s.name, verdict: RULES.VERDICTS[r.verdict], sentence: sentence(s, r),
-      cause: r.cause ? RULES.CAUSES[r.cause] : "No test run missed. This is the hardest run we drew.",
+      cause: causeLine(s, r), source: sourceLine(s),
       coins: money(s.coins), holdings: rows, total: `Reserve ${money(total(s))}, which is ${pct(ratio(s))} of coins issued.`,
-      run: runLine(s), deadline: deadlineLine(s), fixes, fix_note: note, matters: r.matters || "none of the uncertain inputs",
+      run: runLine(s), deadline: deadlineLine(s), fixes, fix_note: note, tried: r.verdict !== "pays" ? triedLine(s, r) : "", matters: r.matters || W.matters_none,
       averaged: `Averaged over ${R.draws} settings of the uncertain inputs, ${pct(r.averaged)} of runs miss. At our best estimates, ${pct(r.central)}.`,
       assumptions: RULES.ASSUMPTIONS.map(a => a.replace("{date}", RULES.YIELDS.date)), disclaimer: RULES.DISCLAIMER, version: RULES.VERSION };
   }
-  return { test, findFixes, changed, band, sentence, fixLine, costLine, report, money, pct, fixed, total, ratio, mix, mulberry, runLine, deadlineLine };
+  return { test, findFixes, changed, band, sentence, causeLine, fixLine, costLine, report, money, pct, fixed, total, ratio, mix, mulberry, runLine, deadlineLine };
 })();
 if (typeof module !== "undefined") module.exports = { product };
 </script>
@@ -553,7 +571,7 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 let st, units = "money", A = null, last = null, worker = null, job = 0, timer = 0;
 function fromExample(id, run = RULES.DEFAULT.run, deadline = RULES.DEFAULT.deadline) {
   const e = RULES.EXAMPLES.find(x => x.id === id);
-  return { coins: e.coins, holdings: e.holdings.map(([name, kind, amount]) => ({ name, kind, amount })), run, deadline, scale: null, name: e.name, ex: id };
+  return { coins: e.coins, holdings: e.holdings.map(([name, kind, amount]) => ({ name, kind, amount })), run, deadline, scale: null, name: e.name, ex: id, as_of: e.as_of, source: e.source };
 }
 function num(t) {
   let s = String(t).trim().replace(/[,_\s$]/g, ""), m = 1;
@@ -597,8 +615,25 @@ function drawChoices() {
   $("exsource").textContent = e ? (e.made_up ? e.source : `From ${e.as_of ? "the report as of " + e.as_of : "a public report"}. Source in the report.`) : "Your own reserve.";
   $("scalev").textContent = P.fixed(+$("scale").value, 1);
 }
-function drawInputs() { $("coins").value = plain(st.coins); drawRows(); drawChoices(); }
-function edited() { st.ex = null; st.name = st.name && !RULES.EXAMPLES.some(e => e.name === st.name) ? st.name : "My reserve"; drawChoices(); }
+function drawInputs() { wrong.clear(); $("coins").value = plain(st.coins); $("coins").setAttribute("aria-invalid", "false"); drawRows(); drawChoices(); }
+function edited() {
+  const e = RULES.EXAMPLES.find(x => x.id === st.ex);
+  if (e) st.name = e.short + ", changed";
+  st.ex = null; st.as_of = ""; st.source = ""; drawChoices();
+}
+// Fields that hold something the test cannot use. While any does, the verdict on screen
+// is marked as out of date and no test runs, so it never rests on a hidden value.
+const wrong = new Map();
+function mark(key, msg) {
+  if (msg) wrong.set(key, msg); else wrong.delete(key);
+  if (wrong.size) stale([...wrong.values()][0]);
+}
+function stale(msg) {
+  clearTimeout(timer); job++; if (worker) { worker.terminate(); worker = null; }
+  $("total").textContent = msg; $("total").className = "warn";
+  $("verdict").dataset.stale = "true"; $("breaks").dataset.stale = "true"; $("fixes").dataset.stale = "true";
+  $("busy").hidden = false; $("prog").value = 0; $("busyt").textContent = "Out of date. " + msg;
+}
 
 $("rows").addEventListener("input", e => {
   const row = e.target.closest(".row"); if (!row) return;
@@ -608,15 +643,15 @@ $("rows").addEventListener("input", e => {
   if (f === "amount") {
     const v = num(e.target.value), ok = Number.isFinite(v) && v >= 0;
     e.target.setAttribute("aria-invalid", String(!ok));
-    if (!ok) { $("total").textContent = `Holding ${i + 1}: write the amount as a number, like 250000000 or 250m.`; $("total").className = "warn"; return; }
-    h.amount = units === "money" ? v : v / 100 * st.coins; edited(); drawTotal(); later();
+    if (!ok) { mark("a" + i, Number.isFinite(v) ? `Holding ${i + 1}: an amount cannot be below zero.` : `Holding ${i + 1}: write the amount as a number, like 250000000 or 250m.`); return; }
+    mark("a" + i, ""); h.amount = units === "money" ? v : v / 100 * st.coins; edited(); drawTotal(); later();
   }
 });
 $("rows").addEventListener("change", e => { if (e.target.dataset.f === "kind") { st.holdings[+e.target.closest(".row").dataset.i].kind = e.target.value; edited(); later(); } });
 $("rows").addEventListener("click", e => {
   if (e.target.dataset.f !== "del") return;
   if (st.holdings.length === 1) { $("total").textContent = "Keep at least one holding."; return; }
-  st.holdings.splice(+e.target.closest(".row").dataset.i, 1); edited(); drawRows(); later();
+  st.holdings.splice(+e.target.closest(".row").dataset.i, 1); edited(); wrong.clear(); drawRows(); later();
 });
 $("addrow").addEventListener("click", () => {
   st.holdings.push({ name: "Cash at banks", kind: "cash", amount: 0 }); edited(); drawRows();
@@ -625,12 +660,13 @@ $("addrow").addEventListener("click", () => {
 $("coins").addEventListener("input", e => {
   const v = num(e.target.value), ok = Number.isFinite(v) && v > 0;
   e.target.setAttribute("aria-invalid", String(!ok));
-  if (!ok) { $("total").textContent = "Coins issued: write a number above zero, like 1000000000 or 1b."; $("total").className = "warn"; return; }
+  if (!ok) { mark("coins", "Coins issued: write a number above zero, like 1000000000 or 1b."); return; }
+  mark("coins", "");
   if (units === "pct") st.holdings.forEach(h => { h.amount = h.amount / st.coins * v; });
   st.coins = v; edited(); drawTotal(); later();
 });
 for (const [id, u] of [["u-money", "money"], ["u-pct", "pct"]]) $(id).addEventListener("click", () => {
-  units = u; $("u-money").setAttribute("aria-pressed", String(u === "money")); $("u-pct").setAttribute("aria-pressed", String(u === "pct")); drawRows();
+  units = u; $("u-money").setAttribute("aria-pressed", String(u === "money")); $("u-pct").setAttribute("aria-pressed", String(u === "pct")); drawInputs(); if (!$("busy").hidden && $("verdict").dataset.stale === "true") go();
 });
 $("examples").addEventListener("click", e => {
   const b = e.target.closest("[data-ex]"); if (!b) return;
@@ -653,7 +689,7 @@ function kindFrom(t) {
   return w[s] || null;
 }
 $("usepaste").addEventListener("click", () => {
-  const text = $("paste").value, delim = text.includes("\t") ? "\t" : ",", hs = []; let coins = null, err = "";
+  const text = $("paste").value, delim = text.includes("\t") ? "\t" : ",", hs = []; let coins = null, coinsLine = 0, err = "";
   text.split(/\r?\n/).forEach((line, n) => {
     if (err) return;
     const c = line.split(delim).map(x => x.trim().replace(/^"|"$/g, ""));
@@ -662,7 +698,7 @@ $("usepaste").addEventListener("click", () => {
     if (n === 0 && /^(amount|value)$/i.test(c[2])) return;
     const v = num(c[2]);
     if (!Number.isFinite(v) || v < 0) { err = `Line ${n + 1}: "${c[2]}" is not an amount. Write it like 250000000 or 250m.`; return; }
-    if (/^coins( issued)?$|^coins_issued$/i.test(c[1])) { coins = v; return; }
+    if (/^coins( issued)?$|^coins_issued$/i.test(c[1])) { if (coins !== null) { err = `Line ${n + 1}: coins issued is given twice, on lines ${coinsLine} and ${n + 1}. Keep one.`; return; } coins = v; coinsLine = n + 1; return; }
     const k = kindFrom(c[1]);
     if (!k) { err = `Line ${n + 1}: "${c[1]}" is not a kind. Use cash, repo, bills, notes or frozen.`; return; }
     hs.push({ name: c[0] || K[k][0], kind: k, amount: v });
@@ -695,8 +731,10 @@ function source() {
 let src = null;
 function go() {
   clearTimeout(timer);
+  if (wrong.size) { stale([...wrong.values()][0]); return; }
   const bad = valid();
-  if (bad) { $("total").textContent = bad; $("total").className = "warn"; return; }
+  if (bad) { stale(bad); return; }
+  drawTotal(); for (const id of ["verdict", "breaks", "fixes"]) delete $(id).dataset.stale;
   if (worker) worker.terminate();
   src = src || URL.createObjectURL(new Blob([source()], { type: "text/javascript" }));
   worker = new Worker(src); const me = ++job, s = JSON.parse(JSON.stringify(st));
@@ -708,9 +746,9 @@ function go() {
     if (me !== job) return; const m = e.data;
     if (m.kind === "tick") { $("prog").value = m.d / m.n; $("busyt").textContent = `Testing ${Math.round(100 * m.d / m.n)}%`; }
     else if (m.kind === "verdict") { last = { s, r: m.r }; verdict(s, m.r); breaks(s, m.r); sure(s, m.r);
-      $("busy").hidden = true; $("verdict").setAttribute("aria-busy", "false"); fixesWait(s, m.r); report(); }
-    else if (m.kind === "ftick") { $("fixnote").textContent = `Trying changes: ${m.i + 1} of ${m.n} kinds, up to ${P.money(m.x * s.coins)}…`; }
-    else if (m.kind === "fixes") { last.r.fixes = m.fixes; last.r.checked = m.checked; fixes(s, last.r); report(); compare(); worker.terminate(); worker = null; }
+      $("busy").hidden = true; $("verdict").setAttribute("aria-busy", "false"); last.searching = m.r.verdict !== "pays"; fixesWait(s, m.r); report(); }
+    else if (m.kind === "ftick") { $("fixnote").textContent = `Trying changes, each through the same test: kind ${m.i + 1} of ${m.n}…`; }
+    else if (m.kind === "fixes") { last.r.fixes = m.fixes; last.r.checked = m.checked; last.searching = false; fixes(s, last.r); report(); compare(); worker.terminate(); worker = null; }
   };
   worker.onerror = e => { $("vtext").textContent = "The test could not run"; $("vsay").textContent = e.message || "Reload the page and try again."; };
   worker.postMessage(s);
@@ -727,11 +765,13 @@ function verdict(s, r) {
   $("vtext").textContent = RULES.VERDICTS[r.verdict];
   $("vsay").textContent = P.sentence(s, r);
 }
+const DAYNAME = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 function breaks(s, r) {
-  $("cause").textContent = r.cause ? RULES.CAUSES[r.cause] : "No test run missed. This is the hardest run we drew.";
+  $("bh").textContent = r.cause ? "What breaks first" : "The hardest run";
+  $("cause").textContent = P.causeLine(s, r);
   const d = r.days, first = d.find(x => x.late > 1e-9);
-  $("chartsay").textContent = `One ${r.cause ? "bad" : "hard"} run, day by day, as a share of coins issued. By day ${d.length}, ${P.pct(d.at(-1).asked, 0)} had been asked for` +
-    (first ? `. The first missed deadline was on day ${first.day}, a ${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][first.weekday]}.` : ", and every deadline was met.");
+  $("chartsay").textContent = `One ${r.cause ? "bad" : "hard"} run, day by day, as a share of coins issued. It asked for ${P.pct(d.at(-1).asked, 0)} in all. Requests stop on day ${RULES.RULES.horizon_days}; the days after let the last deadlines pass.` +
+    (!first ? " Every deadline was met." : r.cause ? ` The first missed deadline was on day ${first.day}, a ${DAYNAME[first.weekday]}.` : ` A little was paid late from day ${first.day}, under the 1% bar.`);
   chart(r, s); table(r);
 }
 function chart(r, s) {
@@ -749,7 +789,7 @@ function chart(r, s) {
   for (let k = 0; k <= 4; k++) { const v = ymax * k / 4; g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${P.pct(v, 0)}</text>`; }
   for (let k = 0; k <= n; k += 5) g += `<text x="${x(k)}" y="${H - 8}" text-anchor="middle">${k === 0 ? "day 0" : k}</text>`;
   const first = d.findIndex(q => q.late > 1e-9);
-  if (first >= 0) g += `<line x1="${x(first + 1)}" x2="${x(first + 1)}" y1="${T}" y2="${H - B}" stroke="var(--late)" stroke-width="2" stroke-dasharray="5 3"/><text x="${x(first + 1) > W * 0.6 ? x(first + 1) - 6 : x(first + 1) + 6}" y="${H - B - 10}" text-anchor="${x(first + 1) > W * 0.6 ? "end" : "start"}" fill="var(--late)" paint-order="stroke" stroke="var(--card)" stroke-width="4" style="fill:var(--late);font-weight:600">first missed deadline</text>`;
+  if (first >= 0) g += `<line x1="${x(first + 1)}" x2="${x(first + 1)}" y1="${T}" y2="${H - B}" stroke="var(--late)" stroke-width="2" stroke-dasharray="5 3"/><text x="${x(first + 1) > W * 0.6 ? x(first + 1) - 6 : x(first + 1) + 6}" y="${H - B - 10}" text-anchor="${x(first + 1) > W * 0.6 ? "end" : "start"}" fill="var(--late)" paint-order="stroke" stroke="var(--card)" stroke-width="4" style="fill:var(--late);font-weight:600">${r.cause ? "first missed deadline" : "first late payment"}</text>`;
   g += `<text x="${x(n) - 4}" y="${Math.max(14, y(d[n - 1].asked) - 6)}" text-anchor="end" paint-order="stroke" stroke="var(--card)" stroke-width="4" style="fill:var(--ink)">asked for</text>`;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
 }
@@ -759,25 +799,26 @@ function table(r) {
 }
 function fixesWait(s, r) {
   $("fixlist").innerHTML = "";
-  $("fixnote").textContent = r.verdict === "pays" ? "Nothing to fix in this test." : "Trying changes, each through the same test…";
+  $("fixnote").textContent = r.verdict === "pays" ? RULES.WORDS.nothing : "Trying changes, each through the same test…";
 }
 function fixes(s, r) {
   $("fixes").setAttribute("aria-busy", "false");
-  if (r.verdict === "pays") { $("fixnote").textContent = "Nothing to fix in this test."; $("fixlist").innerHTML = ""; return; }
-  if (!r.fixes.length) { $("fixnote").textContent = "No change we tried passes. Try a bigger reserve or a later deadline."; $("fixlist").innerHTML = ""; return; }
-  $("fixnote").textContent = `Smallest change first. Each one passed the same test: at most ${P.pct(RULES.RULES.pays_max)} of runs miss, at best estimates and on average.`;
+  const p = P.report(s, r);
+  if (r.verdict === "pays") { $("fixnote").textContent = p.fix_note; $("fixlist").innerHTML = ""; return; }
+  if (!r.fixes.length) { $("fixnote").textContent = [p.fix_note, p.tried].filter(Boolean).join(" "); $("fixlist").innerHTML = ""; return; }
+  $("fixnote").textContent = `Smallest change first. Each passed the same test: at most 1 run in 200 left over 1% of coins unpaid, at best estimates and on average.` + (p.tried ? " " + p.tried : "");
   $("fixlist").innerHTML = r.fixes.map((f, i) => `<li><b>${esc(P.fixLine(s, f))}</b><small>${esc(P.costLine(f))} In the test, ${P.pct(f.central)} of runs miss, ${P.pct(f.averaged)} on average.</small><button type="button" data-fix="${i}">Apply</button></li>`).join("");
 }
 $("fixlist").addEventListener("click", e => {
   const b = e.target.closest("[data-fix]"); if (!b || !last) return;
   const f = last.r.fixes[+b.dataset.fix], t = P.changed(last.s, f.fix, f.x);
-  st = { ...t, ex: null, name: last.s.name }; drawInputs(); go(); $("verdict").scrollIntoView({ block: "nearest" });
+  st = { ...t }; edited(); drawInputs(); go(); $("verdict").scrollIntoView({ block: "nearest" });
 });
 function sure(s, r) {
   const items = [
     `<b>Measured:</b> the pace and sizes of USDC redemptions in March 2023, from ${(101656).toLocaleString("en-US")} burns on Ethereum.`,
     "<b>Assumed:</b> what selling costs, how long a failed deposit stays locked, a 30 day run, and selling only to pay requests already made.",
-    `<b>Matters most here:</b> ${esc(r.matters || "none of the uncertain inputs moved the result")}.`,
+    `<b>Matters most here:</b> ${esc(P.report(s, r).matters)}.`,
     `<b>Averaged:</b> ${esc(P.report(s, r).averaged)}`,
     `<b>Evidence:</b> <a href="${LINK}docs/note.md">the method in five pages</a>, <a href="${LINK}docs/answer.md">the full results</a>, and <a href="${LINK}docs/decisions.md">every choice made</a>.`,
   ];
@@ -805,14 +846,15 @@ $("cleara").addEventListener("click", () => { A = null; $("cleara").hidden = tru
 function report() {
   if (!last) return;
   const s = last.s, r = last.r, p = P.report(s, r), today = new Date().toISOString().slice(0, 10);
+  if (last.searching) p.fix_note = "Still looking for changes that pass. Print again in a moment for the full list.";
   const li = a => a.map(t => `<li>${esc(t)}</li>`).join("");
   $("report").innerHTML = `<h1>${esc(p.title)}</h1><p>${esc(p.disclaimer)}</p>
   <h2>${esc(p.verdict)}</h2><p>${esc(p.sentence)}</p><p>${esc(p.cause)}</p>
   ${$("chart").outerHTML.replace('id="chart"', 'id="rchart"')}
-  <h2>Reserve</h2><p>Coins issued ${esc(p.coins)}. ${esc(p.total)}</p>
+  <h2>Reserve</h2><p>Coins issued ${esc(p.coins)}. ${esc(p.total)}</p><p>Source: ${esc(p.source)}</p>
   <table><thead><tr><th>Holding</th><th>Kind</th><th class=n>Amount</th><th class=n>Share of coins</th></tr></thead><tbody>${p.holdings.map(h => `<tr><td>${esc(h[0])}</td><td>${esc(h[1])}</td><td class=n>${esc(h[2])}</td><td class=n>${esc(h[3])}</td></tr>`).join("")}</tbody></table>
   <p>Run: ${esc(p.run)}. Deadline: ${esc(p.deadline)}.</p>
-  <h2>Changes that pass</h2>${p.fixes.length ? `<ul>${p.fixes.map(f => `<li>${esc(f[0])} ${esc(f[1])}</li>`).join("")}</ul>` : `<p>${esc(p.fix_note)}</p>`}
+  <h2>Changes that pass</h2>${p.fixes.length ? `<ul>${p.fixes.map(f => `<li>${esc(f[0])} ${esc(f[1])}</li>`).join("")}</ul>` : `<p>${esc(p.fix_note)}</p>`}${p.tried && !last.searching ? `<p>${esc(p.tried)}</p>` : ""}
   <h2>How sure</h2><p>${esc(p.averaged)} Matters most here: ${esc(p.matters)}.</p>
   <h2>Assumptions</h2><ul>${li(p.assumptions)}</ul>
   <p>pegstress ${esc(p.version)}, page, ${today}. https://vijayy-exe.github.io/pegstress/</p>`;
@@ -835,7 +877,8 @@ function read(hash) {
     if (!(coins > 0) || !hs.length || hs.some(h => !K[h.kind] || !(h.amount >= 0)) || !(d >= 1 && d <= 10 && d % 1 === 0)) return null;
     if (run === "custom" ? !(x >= 0.5 && x <= 5) : !RULES.RUNS[run]) return null;
     const ex = RULES.EXAMPLES.find(e => e.id === q.get("e"));
-    return { coins, holdings: hs, run: run === "custom" ? "twice" : run, scale: run === "custom" ? x : null, deadline: d, ex: ex ? ex.id : null, name: ex ? ex.name : (q.get("n") || "My reserve") };
+    const same = ex && ex.coins === coins && ex.holdings.length === hs.length && ex.holdings.every(([n, k, a], i) => hs[i].name === n && hs[i].kind === k && hs[i].amount === a);
+    return { coins, holdings: hs, run: run === "custom" ? "twice" : run, scale: run === "custom" ? x : null, deadline: d, ex: same ? ex.id : null, name: same ? ex.name : (q.get("n") || "My reserve"), as_of: same ? ex.as_of : "", source: same ? ex.source : "" };
   }
   if (q.has("mix")) { // links from version 2: shares in percent, cash the rest, at par
     const share = {}; let sum = 0;
@@ -845,7 +888,7 @@ function read(hash) {
     const F = 1e9, hs = Object.entries(share).filter(([, v]) => v > 0).map(([k, v]) => ({ name: K[k][0], kind: k, amount: v / 100 * F }));
     if (sum < 100) hs.unshift({ name: K.cash[0], kind: "cash", amount: (100 - sum) / 100 * F });
     const preset = Object.entries(RULES.RUNS).find(([, r]) => r[0] === run);
-    return { coins: F, holdings: hs, run: preset ? preset[0] : "twice", scale: preset ? null : run, deadline: d, ex: null, name: "From a version 2 link" };
+    return { coins: F, holdings: hs, run: preset ? preset[0] : "twice", scale: preset ? null : run, deadline: d, ex: null, name: "From a version 2 link", as_of: "", source: "" };
   }
   return null;
 }
@@ -858,8 +901,19 @@ function foot() {
 
 // ------------------------------------------------------------------ start
 if (location.hash === "#v1") location.replace("v1.html");
-st = read(location.hash) || fromExample(RULES.DEFAULT.example);
-foot(); drawInputs(); go();
+const asked = location.hash.length > 1, fromLink = asked ? read(location.hash) : null;
+st = fromLink || fromExample(RULES.DEFAULT.example);
+foot(); drawInputs();
+if (asked && !fromLink) $("setup").insertAdjacentHTML("afterbegin", '<p class="warn" role="status" id="linkmsg">That link could not be read, so an example is shown instead. Check it was copied whole.</p>');
+// The opening example is answered in the page itself, so the page opens with its
+// verdict. tests/test_product.py checks this answer against pegstress/product.py.
+const OPEN = JSON.parse($("opening").textContent), o = RULES.DEFAULT;
+if (st.ex === o.example && st.run === o.run && st.deadline === o.deadline && st.scale == null) {
+  const s = JSON.parse(JSON.stringify(st)); last = { s, r: OPEN };
+  history.replaceState(null, "", link(s)); $("vmeta").textContent = meta(s);
+  verdict(s, OPEN); breaks(s, OPEN); sure(s, OPEN); fixes(s, OPEN); report();
+  $("busy").hidden = true; $("verdict").setAttribute("aria-busy", "false");
+} else go();
 }
 </script>
 </body></html>
