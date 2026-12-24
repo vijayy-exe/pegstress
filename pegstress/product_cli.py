@@ -112,7 +112,7 @@ def check(args) -> int:
     return 0
 
 
-def _svg(days: list, missed: bool = True, width: int = 640, height: int = 220) -> str:
+def _svg(days: list, missed: bool = True, width: int = 640, height: int = 190) -> str:
     """The day by day picture the page draws, as an SVG with explicit colours."""
     L, R, T, B, n = 44, 10, 22, 28, len(days)
     top = max([0.05] + [d["asked"] for d in days])
@@ -168,14 +168,15 @@ def render(rep: dict, days: list, made: str, missed: bool = True) -> str:
     items = "".join(f"<li>{e(a)}</li>" for a in rep["assumptions"])
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>{e(rep['title'])}: pegstress report</title>
-<style>body{{font:13px/1.45 system-ui,sans-serif;color:#121620;max-width:760px;margin:24px auto;padding:0 16px}}
-h1{{font-size:22px;margin:0 0 4px}}h2{{font-size:15px;margin:16px 0 4px}}p{{margin:4px 0}}
-table{{border-collapse:collapse;width:100%}}td,th{{text-align:left;padding:4px 6px;border-bottom:1px solid #dfe3ec}}
-.n{{text-align:right}}ul{{margin:4px 0;padding-left:18px}}@page{{margin:14mm}}</style></head><body>
+<style>body{{font:10.5px/1.35 system-ui,sans-serif;color:#121620;max-width:760px;margin:16px auto;padding:0 16px}}
+h1{{font-size:18px;margin:0 0 2px}}h2{{font-size:13px;margin:8px 0 2px}}p{{margin:2px 0}}
+table{{border-collapse:collapse;width:100%;font-size:10px}}td,th{{text-align:left;padding:2px 6px;border-bottom:1px solid #dfe3ec}}
+.n{{text-align:right}}ul{{margin:2px 0;padding-left:18px}}.src{{font-size:9px;overflow-wrap:anywhere;color:#333}}
+@page{{margin:12mm}}@media print{{body{{margin:0;padding:0}}}}</style></head><body>
 <h1>{e(rep['title'])}</h1><p>{e(rep['disclaimer'])}</p>
 <h2>{e(rep['verdict'])}</h2><p>{e(rep['sentence'])}</p><p>{e(rep['cause'])}</p>
 {_svg(days, missed)}
-<h2>Reserve</h2><p>Coins issued {e(rep['coins'])}. {e(rep['total'])}</p><p>Source: {e(rep['source'])}</p>
+<h2>Reserve</h2><p>Coins issued {e(rep['coins'])}. {e(rep['total'])}</p><p class="src">Source: {e(rep['source'])}</p>
 <table><thead><tr><th>Holding</th><th>Kind</th><th class=n>Amount</th><th class=n>Share of coins</th></tr></thead><tbody>{rows}</tbody></table>
 <p>Run: {e(rep['run'])}. Deadline: {e(rep['deadline'])}.</p>
 <h2>Changes that pass</h2>{fixes}{f"<p>{e(rep['tried'])}</p>" if rep['tried'] else ""}

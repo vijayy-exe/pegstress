@@ -56,6 +56,7 @@ label.f>span{color:var(--ink);font-weight:600}
 .rows{display:grid;gap:8px}
 .row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 44px;gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px solid var(--rule)}
 .row .nm{grid-column:1/-1}
+@media(max-width:560px){.row{grid-template-columns:minmax(0,1fr) 44px}.row select{grid-column:1/-1}}
 .row button{padding:0;width:44px}
 .unit{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--soft);flex-wrap:wrap}
 .unit button{min-height:36px}
@@ -89,12 +90,15 @@ footer{margin:28px 0 40px;color:var(--soft);font-size:14px;display:grid;gap:6px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #report{display:none}
 @media print{
-  body{background:#fff;color:#000;font-size:12px}
+  @page{margin:12mm}
+  body{background:#fff;color:#000;font-size:10.5px;line-height:1.35}
   body>*:not(#report){display:none!important}
   #report{display:block;max-width:none;padding:0}
-  #report h1{font-size:22px}#report h2{font-size:15px;margin:14px 0 4px}
-  #report svg{height:200px;width:100%}
-  #report table{font-size:11px}
+  #report h1{font-size:18px;margin:0 0 2px}#report h2{font-size:13px;margin:8px 0 2px}#report p{margin:2px 0}
+  #report ul{margin:2px 0}#report li{margin:0}
+  #report svg{height:170px;width:100%}
+  #report table{font-size:10px}#report td,#report th{padding:2px 6px}
+  #report .src{font-size:9px;overflow-wrap:anywhere;color:#333}
   @page{margin:14mm}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -854,7 +858,7 @@ function report() {
   $("report").innerHTML = `<h1>${esc(p.title)}</h1><p>${esc(p.disclaimer)}</p>
   <h2>${esc(p.verdict)}</h2><p>${esc(p.sentence)}</p><p>${esc(p.cause)}</p>
   ${$("chart").outerHTML.replace('id="chart"', 'id="rchart"')}
-  <h2>Reserve</h2><p>Coins issued ${esc(p.coins)}. ${esc(p.total)}</p><p>Source: ${esc(p.source)}</p>
+  <h2>Reserve</h2><p>Coins issued ${esc(p.coins)}. ${esc(p.total)}</p><p class="src">Source: ${esc(p.source)}</p>
   <table><thead><tr><th>Holding</th><th>Kind</th><th class=n>Amount</th><th class=n>Share of coins</th></tr></thead><tbody>${p.holdings.map(h => `<tr><td>${esc(h[0])}</td><td>${esc(h[1])}</td><td class=n>${esc(h[2])}</td><td class=n>${esc(h[3])}</td></tr>`).join("")}</tbody></table>
   <p>Run: ${esc(p.run)}. Deadline: ${esc(p.deadline)}.</p>
   <h2>Changes that pass</h2>${p.fixes.length ? `<ul>${p.fixes.map(f => `<li>${esc(f[0])} ${esc(f[1])}</li>`).join("")}</ul>` : `<p>${esc(p.fix_note)}</p>`}${p.tried && !last.searching ? `<p>${esc(p.tried)}</p>` : ""}
