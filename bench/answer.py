@@ -360,6 +360,22 @@ def chart(rows):
     fig.savefig(ROOT / "docs" / "answer.png")
 
 
+def _avg(curves, target=0.01):
+    """The averaged buffer from saved draw curves, as Answer.averaged computes it."""
+    grid = np.unique(np.concatenate([g for g, _ in curves]))
+    mean = np.mean([np.interp(grid, g, c) for g, c in curves], axis=0)
+    b = B._crossing(grid, mean, target)
+    return float(b) if np.isfinite(b) else float("inf")
+
+
+def _subset_boot(row, keep, n=1000):
+    """95% range of the averaged buffer over the draws kept, resampled with replacement."""
+    cs = [c for u, c in zip(row["us"], row["curves"]) if keep(np.asarray(u))]
+    rng = np.random.default_rng(SEED)
+    v = np.sort([_avg([cs[i] for i in rng.integers(0, len(cs), len(cs))]) for _ in range(n)])
+    return float(v[int(0.025 * (n - 1))]), float(v[int(np.ceil(0.975 * (n - 1)))])
+
+
 def write(out, seconds):
     rows, w, sob, rare, v1 = out["main"], out["windows"], out["sobol"], out["rare"], out["v1"]
     ver = verdicts(v1)
@@ -428,20 +444,30 @@ def write(out, seconds):
     assert f1["averaged"] > 0.05 and f1["averaged_n08"] < 0.005
     assert abs(f2["averaged_n08"] - f2["averaged"]) < 0.005
     assert n2["averaged_imp5"] < n2["averaged"]
-    assert whole["hi"] < 0.2
+    assert whole["hi"] < 0.2 and abs(whole["n"] - 0.12) < 0.005
+    lo08, hi08 = _subset_boot(f1, lambda u: 0.95 * u[0] <= 0.8)
+    full08 = sum(d >= cap - 0.005 for u, d in zip(f1["us"], f1["draws"]) if 0.95 * u[0] <= 0.8)
+    assert f1["n08_at_par"] < 0.01 and full08 > 0
+    caps = {m: _avg([c for u, c in zip(n2["us"], n2["curves"])
+                     if 0.19 * (10 / 0.19) ** u[5] <= m + 1e-12]) for m in (3, 5, 7)}
+    assert caps[3] < caps[5] < caps[7] < n2["averaged"]
     rests = [
         f"- **What the averaged answers rest on.** Averaging uses the ranges and shapes "
         f"listed above, and two answers depend on where a range ends. At the March 2023 pace "
-        f"the frozen reserve's averaged {pct(f1['averaged'])} comes from draws whose "
-        f"branching ratio is above 0.8: keeping only the {f1['n08_count']} draws at or below "
-        f"0.8 gives {pct(f1['averaged_n08'])} (chance at par {f1['n08_at_par']:.2%}). The "
+        f"the frozen reserve's averaged {pct(f1['averaged'])} is close to the edge. Keeping "
+        f"only the {f1['n08_count']} draws with a branching ratio at or below 0.8, a cut "
+        f"chosen after looking, gives {pct(f1['averaged_n08'])}: {full08} of them still need "
+        f"the full amount, but averaged with the many that need nothing the chance at par is "
+        f"{f1['n08_at_par']:.2%}, just under 1%. Resampling those draws gives "
+        f"{pct(lo08)} to {pct(hi08)}. The "
         f"fit to {whole['events']:,} hourly burns over the whole period put the ratio at "
         f"{whole['n']:.2f} (interval {whole['lo']:.3f} to {whole['hi']:.2f}); the March 2023 "
         f"events alone cannot tell, so the range runs to 0.95. At twice the pace the same cut "
         f"gives {pct(f2['averaged_n08'])}, so that answer does not rest on it. For two year "
-        f"notes at twice the pace the averaged {pct(n2['averaged'])} rests on price impact "
-        f"above five times its calibrated value, a range end no source fixes; with impact "
-        f"capped there ({n2['imp5_count']} draws) it is {pct(n2['averaged_imp5'])}.",
+        f"notes at twice the pace the averaged {pct(n2['averaged'])} grows with the top of "
+        f"the price impact range, which no source fixes: capping impact at three, five and "
+        f"seven times its calibrated value gives {pct(caps[3])}, {pct(caps[5])} and "
+        f"{pct(caps[7])}.",
         "- **The averaged answers carry their own error.** Resampling the 100 draws gives "
         "these 95% ranges: " + "; ".join(
             f"{name} {pct(r['averaged_boot'][0])} to {pct(r['averaged_boot'][1])}"
@@ -704,8 +730,8 @@ def readme(rows, by, frozen1, frozen3, cap, out):
          f"means the chance of a serious miss is already below 1 in 100 at par. A run \"as "
          f"in March 2023\" asks for about {one:.0%} of coins over 30 days, so three times "
          f"that asks for every coin. Each answer is given twice: at the calibrated inputs, "
-         f"and averaged over the inputs that could not be pinned down, which is the one to "
-         f"use if those ranges are believed.", "",
+         f"and averaged over the inputs that could not be pinned down, which keeps the "
+         f"chance at or below 1% if those ranges and their shapes are believed.", "",
          f"- **Cash, overnight repo and short bills: no buffer**, at every run size, both "
          f"ways. Selling them costs basis points and they settle inside the deadline.",
          f"- **7.8% of the reserve frozen at a failed bank: about 0, or {pct(cap)} and up, "
@@ -713,8 +739,9 @@ def readme(rows, by, frozen1, frozen3, cap, out):
          f"{pct(frozen1['buffer'])}, but averaged over the inputs it is "
          f"{pct(frozen1['averaged'])}: {frozen1['share_over_1pt']:.0%} of draws need more than "
          f"1 point and {np.mean([d >= cap - 0.005 for d in frozen1['draws']]):.0%} the full "
-         f"amount. That average comes from branching ratios above 0.8; at or below 0.8 it is "
-         f"{pct(frozen1['averaged_n08'])}. Twice the pace or more, or the same pace for {HORIZONS[-1]} days "
+         f"amount. That average is near the edge: keeping only draws with a branching "
+         f"ratio at or below 0.8 gives {pct(frozen1['averaged_n08'])}, with a chance at par of "
+         f"{frozen1['n08_at_par']:.2%}. Twice the pace or more, or the same pace for {HORIZONS[-1]} days "
          f"instead of 30, needs about 7.5% at the calibrated inputs and up to "
          f"{pct(max(by[('usdc_jan2023', k)]['averaged'] for k in SCALES))} averaged. Once the "
          f"reachable reserve covers 99% of coins, {pct(cap)} plus selling costs, no run can "
@@ -724,9 +751,10 @@ def readme(rows, by, frozen1, frozen3, cap, out):
          f"before selling costs (not simulated).",
          f"- **40% in two year notes: none at the calibrated inputs, "
          f"{', '.join(pct(r['averaged']) for r in notes)} averaged** at one, two and three "
-         f"times the pace. The difference comes from price impact above five times its "
-         f"calibrated value, the least known input; capped there the twice pace answer is "
-         f"{pct(notes[1]['averaged_imp5'])}.",
+         f"times the pace. The difference comes from price impact, the least known input: "
+         f"the higher the top of its range, the larger the averaged answer (capped at five "
+         f"times its calibrated value, the twice pace answer is "
+         f"{pct(notes[1]['averaged_imp5'])}).",
          "- **One business day to pay, as in Hong Kong: no buffer in the same mix is enough** "
          "under a rule that sells only to meet requests already made. A request made at the "
          "weekend falls due on Monday, and bills are assumed to settle the next business "

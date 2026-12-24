@@ -235,7 +235,7 @@ def main():
              "unchanged.")
     L.append("")
     L.append(f"Sources for every input are in `docs/predictions.md`. Ran in "
-             f"{time.time() - started:.0f} seconds.")
+             f"{time.time() - started:.1f} seconds.")
     (ROOT / "docs" / "replays.md").write_text("\n".join(L) + "\n")
     (ROOT / "docs" / "replays.json").write_text(
         json.dumps(dict(events=out, dates_corrected=sf), indent=1, default=float) + "\n")

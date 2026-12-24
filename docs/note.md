@@ -28,12 +28,13 @@ Selling costs take draws up to 8.45%. With 40% in two year notes at an assumed
 2% loss on sale, the calibrated answer is no buffer, but averaged it is
 0.00%, 1.35%, 1.60% at one, two and three times the pace.
 
-Two of these averages rest on the end of a range. At the March 2023 pace the frozen
-reserve's 7.45% comes from draws with a branching ratio above 0.8; at or
-below 0.8 it is 0.00%. The whole period hourly fit put the ratio
-near 0.12, but the March events alone cannot tell. For two year notes at twice the pace
-the 1.35% comes from price impact above five times its calibrated
-value; capped there it is 0.45%. Resampling the 100 draws, the
+Two of these averages depend on where a range ends. At the March 2023 pace the frozen
+reserve's 7.45% is near the edge: keeping only draws with a branching
+ratio at or below 0.8, a cut chosen after looking, gives 0.00%, with
+a chance at par of 0.75%. The whole period hourly fit put the ratio
+at 0.12, but the March events alone cannot tell. For two year notes at twice
+the pace the 1.35% grows with the top of the price impact range; capped
+at five times its calibrated value it is 0.45%. Resampling the 100 draws, the
 frozen reserve's averaged answer at that pace could be anywhere from
 1.76% to 7.57%.
 

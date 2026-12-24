@@ -63,6 +63,7 @@ def main():
     cap = ans["frozen_cap"]
     top_draw = max(d for k in (1, 2, 3) for d in by[("usdc_jan2023", k)]["draws"] if d < 1)
     n2 = by[("with_two_year_notes", 2)]
+    calib = load("calibration_v2.json")["hourly"]["whole"]
     assert f1["averaged_n08"] < 0.005 and n2["averaged_imp5"] < n2["averaged"]
     assert f1["buffer"] < 0.005 < f3["buffer"] <= cap + 0.01
     assert f1["averaged"] > 0.05 and f1["share_over_1pt"] > 0.1
@@ -141,12 +142,13 @@ Selling costs take draws up to {p(top_draw, 2)}. With 40% in two year notes at a
 2% loss on sale, the calibrated answer is no buffer, but averaged it is
 {', '.join(p(r['averaged'], 2) for r in notes)} at one, two and three times the pace.
 
-Two of these averages rest on the end of a range. At the March 2023 pace the frozen
-reserve's {p(f1['averaged'], 2)} comes from draws with a branching ratio above 0.8; at or
-below 0.8 it is {p(f1['averaged_n08'], 2)}. The whole period hourly fit put the ratio
-near 0.12, but the March events alone cannot tell. For two year notes at twice the pace
-the {p(n2['averaged'], 2)} comes from price impact above five times its calibrated
-value; capped there it is {p(n2['averaged_imp5'], 2)}. Resampling the 100 draws, the
+Two of these averages depend on where a range ends. At the March 2023 pace the frozen
+reserve's {p(f1['averaged'], 2)} is near the edge: keeping only draws with a branching
+ratio at or below 0.8, a cut chosen after looking, gives {p(f1['averaged_n08'], 2)}, with
+a chance at par of {p(f1['n08_at_par'], 2)}. The whole period hourly fit put the ratio
+at {calib['n']:.2f}, but the March events alone cannot tell. For two year notes at twice
+the pace the {p(n2['averaged'], 2)} grows with the top of the price impact range; capped
+at five times its calibrated value it is {p(n2['averaged_imp5'], 2)}. Resampling the 100 draws, the
 frozen reserve's averaged answer at that pace could be anywhere from
 {p(f1['averaged_boot'][0], 2)} to {p(f1['averaged_boot'][1], 2)}.
 

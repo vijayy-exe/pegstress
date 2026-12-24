@@ -107,7 +107,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <style>#about{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}#about p{margin-top:6px}a{color:var(--main)}</style>
 <section class="band" id="about">
 <div><h2>What it does</h2><p>Requests arrive at random and each one can set off others. Cash pays first, oldest request first. The rest is sold cheapest first, loses a little to price impact, and settles some business days later. Weekends do not count.</p></div>
-<div><h2>What to trust</h2><p>The mechanics and the data, less the exact levels. The example reserves come from the issuers' published reports, and the pace and sizes of requests from USDC redemptions in March 2023. What selling in a hurry costs is assumed, and the section on one run below uses made up inputs. This page runs the same random draws as the project's C++ core, and a test checks that the two agree run by run. <a href="https://github.com/vijayy-exe/pegstress">Code and findings</a>.</p></div>
+<div><h2>What to trust</h2><p>The mechanics and the data, less the exact levels. The USDC and BUSD examples come from published reports, the other two are made up, and the pace and sizes of requests come from USDC redemptions in March 2023. What selling in a hurry costs is assumed, as is the 99% loss on the frozen deposit. This page runs the same random draws as the project's C++ core, and a test checks that the two agree run by run. <a href="https://github.com/vijayy-exe/pegstress">Code and findings</a>.</p></div>
 <div><h2>What it is not</h2><p>Unofficial. Not a compliance tool, not advice, and not endorsed by MAS or anyone else. The five business day default follows the <a href="https://www.mas.gov.sg/news/media-releases/2023/mas-finalises-stablecoin-regulatory-framework">MAS framework of August 2023</a>.</p></div>
 </section>
 
@@ -420,7 +420,7 @@ function got(e) {
     return;
   }
   const v = m.r.slice().sort((a, b) => a - b), lo = v[1], hi = v[v.length - 2];
-  $("avg").textContent = `Averaged over ${DRAWS} settings of what could not be measured well: ${m.avg === 0 ? "none" : say(m.avg)}. This is the safer figure if those ranges are right. The README uses 100 settings and more runs, so its figures differ a little.`;
+  $("avg").textContent = `Averaged over ${DRAWS} settings of what could not be measured well: ${m.avg === 0 ? "none" : say(m.avg)}. It keeps the chance at or below 1% if those ranges are right. The README uses 100 settings and more runs, so its figures differ a little.`;
   $("surep").textContent = `Some things could not be measured well: how much one request sets off others, how fast requests come, how long a burst lasts, which sizes turn up, what selling in a hurry costs, and how long a big sale keeps prices down. Over ${DRAWS} settings of those, the extra reserve needed was between ${say(lo)} and ${say(hi)} in ${DRAWS - 2} of ${DRAWS}.${lo < 0.005 && hi > 0.03 ? " The answer jumps rather than spreads: depending on those inputs it is close to zero or close to the higher figure, little in between." : ""} Averaged over those settings, ${pc(m.atPar, 1)} of runs miss seriously with no extra reserve, and the extra reserve that brings that to 1 in 100 is ${m.avg === 0 ? "none" : say(m.avg)}. If you believe those ranges, that averaged figure is the safer answer. Each figure here comes from ${PATHS.toLocaleString("en")} simulated runs, or 500 when trying settings, so it carries some chance error too.`;
 }
 function go() {

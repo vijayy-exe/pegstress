@@ -65,4 +65,4 @@ Unpaid past deadline 0.00%; simulated chance 0.00%; liquid cover 4.59. The repla
 
 One correction to a source line in `docs/predictions.md`, which is not edited: the BUSD December 2022 report is at <http://web.archive.org/web/20230209233119id_/https://paxos.com/wp-content/uploads/2023/01/BUSD-December-Report-Fully-Executed.pdf>, captured on 9 Feb 2023. The 13 Feb 2023 address given there redirects to it. The figures are unchanged.
 
-Sources for every input are in `docs/predictions.md`. Ran in 0 seconds.
+Sources for every input are in `docs/predictions.md`. Ran in 1.1 seconds.
