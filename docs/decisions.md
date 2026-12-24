@@ -2,6 +2,27 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 24 Dec 2026: third review round
+
+A third reviewer checked the second round's fixes. It found no critical issue and
+recomputed every main figure from docs/answer.json. Fixed: two sentences said an
+averaged answer "comes from" the top of a range, where the effect is graded or near an
+edge; they now give the subset's resampled range and the answer at three caps. The
+demo footer said every example reserve came from a published report, which is true
+of two of four.
+
+Not changed, with reasons:
+
+- The core's guard on expected requests ignores scheduled amounts and feedback.
+  Scheduled amounts are a fixed list, not a rate, and feedback strength is bounded by
+  its own check, so neither can make a path loop for ever.
+- "e-money tokens" is the term MiCA uses, so it stays as a quotation of the law.
+- A comment says the numpy reference bisects and another says it uses golden section
+  search. Both are right: it bisects for the size of a sale and uses golden section
+  for the largest useful sale.
+- The reviewer could not fetch the OCC rule from federalregister.gov. Its citation is
+  unchanged from the earlier fact check, which read it.
+
 ## 24 Dec 2026: second review round
 
 Fresh reviewers checked the fixes above. Fixed: finite but absurd inputs that still
