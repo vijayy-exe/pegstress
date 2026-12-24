@@ -80,7 +80,7 @@ VERDICTS = {"pays": "Pays on time in this test", "close": "Close to the limit",
 
 CAUSES = {
     "locked": "Money is locked in the failed bank deposit past the deadline.",
-    "settle": "Bills were sold in time, but the cash arrived after the deadline.",
+    "settle": "Assets were sold in time, but the cash arrived after the deadline.",
     "loss": "Selling in a hurry lost enough to leave coins unpaid.",
     "few": "More was asked for than the reserve could raise in time.",
 }

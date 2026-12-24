@@ -88,7 +88,7 @@ missed deadline is marked.
 The cause, one of:
 
 - "Money is locked in the failed bank deposit past the deadline."
-- "Bills were sold in time, but the cash arrived after the deadline."
+- "Assets were sold in time, but the cash arrived after the deadline."
 - "Selling in a hurry lost enough to leave coins unpaid."
 - "More was asked for than the reserve could raise in time."
 
