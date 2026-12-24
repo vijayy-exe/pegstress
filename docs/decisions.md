@@ -2,6 +2,76 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 24 Dec 2026: independent review, what was fixed and what was not
+
+Four reviewers worked separately before release: a statistician, a C++ and Python
+engineer who worked three cases by hand, a treasury reader using only the README and
+the demo, and a fact checker who opened every source. Each finding was checked here
+before it was acted on. The statistician's main simulation was rerun with new seeds
+and gave the same conclusion (a true 0.5 read as 0.21 on average, coverage 50%).
+
+**The clustering headline was wrong.** The entry below calls clustering at the hourly
+scale weak. At the size of the March 2023 fit, about 104 events, the estimator reads a
+true branching ratio of 0.5 as about 0.15 to 0.2, close to the real fit, so the data
+cannot tell weak clustering from moderate. The estimator check now includes that
+regime, and every document says not identified instead of weak. The time rescaling
+comparison was also dropped as evidence: both models fail the test outright.
+
+**The central answer hid the uncertainty.** For the frozen deposit, the calibrated
+inputs give no buffer at the March 2023 pace, but a large share of input draws need
+the full amount. Options: (a) report the calibrated answer with a percentile range,
+(b) add the chance of a serious miss averaged over the draws and the buffer that
+brings it to 1%. Chosen: (b), beside (a). It treats the input ranges as beliefs, which
+is stated. Draws went from 40 to 100, since the 95th percentile from 40 was unstable.
+
+**The 30 day run decides the frozen answer.** For locked assets the miss is set by
+total demand against what can be reached, so the deadline barely matters and run
+length does. Options: (a) a different fixed horizon, which would be as arbitrary, (b)
+keep 30 days and show 45 and 60. Chosen: (b), with the answer framed as a sum.
+
+**The merge window.** 60 minutes was chosen after seeing the data and sets how much
+the total asked for varies. It is kept, and the answer is shown at 10 minutes and 6
+hours too.
+
+**Clustering draws changed the run size.** The draws used baseline equals rate times
+one minus n, which holds only once the process has run a long time. Paths start
+empty, so high clustering gave a smaller run (73 requests against 101 at n of 0.95).
+Draws now hold the expected count over the run fixed, exactly. The central draw is
+unchanged.
+
+**The buffer search drew a line across a jump.** It now refines to steps of 0.05
+points and reports the step. A bootstrap resample whose curve never reaches the
+target counts as above the grid instead of being dropped.
+
+**Engine faults, fixed:** NaN and infinity passed validation and could hang or give a
+silent zero; an exception in a worker thread killed the process; one raise with no
+impact memory could sell the same asset in chunks, each priced as if alone. Pressure
+now builds within a raise in all three engines. Selling in chunks still raises more
+than one sale of the same size would, because each sale is priced at the pressure so
+far; that is the model's convention for any half life, and `assets_at_liquidation_value`
+is a one sale figure.
+
+**Not changed, with reasons:**
+
+- With the calendar off, a request with a fractional deadline is checked on the next
+  grid point, so a payment up to one step late counts as on time. Every published
+  result uses the business calendar, where deadlines fall on whole days. Documented in
+  `docs/model.md` instead.
+- Schedule arrivals past a fractional horizon, and extra schedule days dropped
+  silently. Replays use whole day horizons equal to the schedule length. Recorded as a
+  limit.
+- The reflexive haircut agreement test uses loose relative tolerances. Its result is
+  not used by any answer here.
+- Selling ahead of a weekend. The one day result is labelled as a result of the sell
+  on demand rule; the policy itself is not modelled.
+- Importance sampling in one pass with tilted sizes. Not built; the study says so.
+- Collapsing the version 1 section of the demo, from the treasury review. Charts drawn
+  inside a closed section get no width. It is labelled as made up inputs instead.
+- Demo links to `docs/` on the main branch fail until the merge. They are checked
+  after it.
+- `docs/predictions.md` gives a BUSD archive address that redirects. It was fixed in
+  advance and is not edited; the correction is in `docs/replays.md`.
+
 ## 24 Dec 2026: what the burn data could and could not settle
 
 **Supply dates.** `data/external/usdc_supply_daily.csv` correlates 0.28 with

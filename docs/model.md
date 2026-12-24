@@ -98,12 +98,17 @@ On each step:
 1. Proceeds whose settlement date has arrived become cash.
 2. New arrivals join a queue, oldest first.
 3. If the queue asks for more than the cash on hand and the proceeds already on
-   their way, assets are sold to cover the difference. Sales go cheapest first by the unit cost of raising what is
+   their way, assets are sold to cover the difference. Sales are made only for
+   requests already made; nothing is sold ahead of a weekend or of expected demand. Sales go cheapest first by the unit cost of raising what is
    wanted, with a shorter settlement lag breaking a tie. Proceeds from a bucket
    with no lag can pay out in the same step; anything lagged pays later.
 4. Cash pays the queue, oldest first.
 5. A request that has been outstanding longer than the redemption window,
-   counted from when it arrived, is a breach.
+   counted from when it arrived, is a breach. The check runs on the grid, after
+   that step's settlements and payments, so without the business calendar a
+   deadline that falls between grid points is in effect rounded up to the next
+   one: a payment up to one step late counts as on time. With the calendar,
+   deadlines fall on whole days and this does not arise.
 
 A path runs one redemption window past the horizon, so a request arriving on the
 last day still has its full window.

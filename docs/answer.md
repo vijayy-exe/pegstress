@@ -8,27 +8,31 @@ The run is the pace of USDC burns in March 2023 (`scenarios/calibrated.yaml`), a
 
 ![Buffer by reserve and run size](answer.png)
 
-| reserve | run | buffer, central inputs | simulation error | 5th to 95th over inputs | moves it most, one at a time |
-| --- | --- | --- | --- | --- | --- |
-| Illustrative: 20% deposits, 80% Treasury bills | as in March 2023 | 0.00% | 0.00% to 0.00% | 0.00% to 0.00% | nothing |
-| Illustrative: 20% deposits, 80% Treasury bills | twice | 0.00% | 0.00% to 0.00% | 0.00% to 0.00% | nothing |
-| Illustrative: 20% deposits, 80% Treasury bills | three times | 0.00% | 0.00% to 0.00% | 0.00% to 0.00% | nothing |
-| BUSD reserve, 30 Dec 2022 | as in March 2023 | 0.00% | 0.00% to 0.00% | 0.00% to 0.00% | nothing |
-| BUSD reserve, 30 Dec 2022 | twice | 0.00% | 0.00% to 0.00% | 0.00% to 0.00% | nothing |
-| BUSD reserve, 30 Dec 2022 | three times | 0.00% | 0.00% to 0.00% | 0.00% to 0.00% | nothing |
-| USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | as in March 2023 | 0.00% | 0.00% to 0.00% | 0.00% to 7.74% | clustering |
-| USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | twice | 7.48% | 7.47% to 7.48% | 0.00% to 8.20% | impact |
-| USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | three times | 7.50% | 7.50% to 7.50% | 7.48% to 8.24% | impact |
-| Illustrative: 20% deposits, 40% bills, 40% two year notes | as in March 2023 | 0.00% | 0.00% to 0.00% | 0.00% to 0.63% | clustering |
-| Illustrative: 20% deposits, 40% bills, 40% two year notes | twice | 0.00% | 0.00% to 0.00% | 0.00% to 1.26% | impact |
-| Illustrative: 20% deposits, 40% bills, 40% two year notes | three times | 0.00% | 0.00% to 0.00% | 0.00% to 1.42% | impact |
+Two answers are given. **Central** fixes every uncertain input at its calibrated value. **Averaged** treats the input ranges as what is believed about them, averages the chance of a serious miss over 100 draws, and finds the buffer that brings that average to 1%. When the inputs are uncertain the averaged answer is the one that keeps the chance below 1%; the central one keeps it below 1% only if the central inputs are right.
+
+| reserve | run | central | averaged | 5th to 95th over draws | draws needing over 1 point | moves it most, one at a time |
+| --- | --- | --- | --- | --- | --- | --- |
+| Illustrative: 20% deposits, 80% Treasury bills | as in March 2023 | 0.00% | 0.00% | 0.00% to 0.00% | 0% | nothing |
+| Illustrative: 20% deposits, 80% Treasury bills | twice | 0.00% | 0.00% | 0.00% to 0.00% | 0% | nothing |
+| Illustrative: 20% deposits, 80% Treasury bills | three times | 0.00% | 0.00% | 0.00% to 0.00% | 0% | nothing |
+| BUSD reserve, 30 Dec 2022 | as in March 2023 | 0.00% | 0.00% | 0.00% to 0.00% | 0% | nothing |
+| BUSD reserve, 30 Dec 2022 | twice | 0.00% | 0.00% | 0.00% to 0.00% | 0% | nothing |
+| BUSD reserve, 30 Dec 2022 | three times | 0.00% | 0.00% | 0.00% to 0.00% | 0% | nothing |
+| USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | as in March 2023 | 0.00% | 7.45% | 0.00% to 7.90% | 27% | clustering |
+| USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | twice | 7.45% | 8.08% | 0.00% to 8.06% | 82% | impact |
+| USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | three times | 7.47% | 8.18% | 7.40% to 8.16% | 99% | impact |
+| Illustrative: 20% deposits, 40% bills, 40% two year notes | as in March 2023 | 0.00% | 0.00% | 0.00% to 0.97% | 5% | clustering |
+| Illustrative: 20% deposits, 40% bills, 40% two year notes | twice | 0.00% | 1.35% | 0.00% to 1.30% | 14% | impact |
+| Illustrative: 20% deposits, 40% bills, 40% two year notes | three times | 0.00% | 1.60% | 0.00% to 1.56% | 18% | impact |
+
+The central buffer is searched on 20,000 paths to steps of at most 0.05 percentage points. Where the chance jumps, as it does for a frozen deposit, that step is the real precision, not the bootstrap interval. Each draw uses 4,000 paths. The averaged chance is linear between each draw's own grid points, so it is coarser.
 
 ## What it says
 
-- **Reserves of cash, overnight repo and short bills need no buffer.** For both such mixes, at every run size, the 95th percentile over the uncertain inputs is below 0.5% of coins. Selling bills costs basis points and they settle inside the window, so a serious miss would need a loss of over 1% of the float that never comes.
-- **A frozen deposit needs a buffer once the run is big.** With 7.8% of the reserve stuck at a failed bank, no buffer is needed at the March 2023 pace (central 0.00%, but up to 7.74% at the 95th percentile), and 7.50% at three times the pace. The buffer cannot go much past 7.37%: there the reserve that can be reached covers 99% of coins, so no run, however large, leaves more than 1% unpaid. The chance of a serious miss falls to zero at that point rather than tapering, so the answer for this reserve is close to a sum, not a statistic.
-- **Assets that may sell below face need a buffer only when the possible loss passes 1% of coins.** With 40% in two year notes at an assumed 2% loss, the central buffer is 0.00% at every run size and at most 1.42% at the 95th percentile, when price impact is near the top of its range.
-- **So the buffer is not about clustering or selling cost for liquid reserves. It is about how much of the reserve can be lost or locked past the deadline, and how much of the float runs.**
+- **Reserves of cash, overnight repo and short bills need no buffer.** For both such mixes, at every run size, the central and averaged answers and the 95th percentile over the draws are all below 0.5% of coins. Selling bills costs basis points and they settle inside the window, so a serious miss would need a loss of over 1% of the float that never comes. This is arithmetic more than simulation: the run model plays almost no part.
+- **A frozen deposit: about nothing or 7.37% and up, little in between.** With 7.8% of the reserve stuck at a failed bank, draws needed either almost no buffer or 7.37% plus the cost of selling the rest, up to 8.45% when selling costs are at the top of their range; at most 5% of draws at any run size fell between. At the March 2023 pace the central answer is 0.00%, but 27% of draws need more than 1 point, and averaged over the inputs the answer is 7.45% (chance at par 1.74%). At twice and three times the pace the central answers are 7.45% and 7.47%. The floor of the upper mode is 7.37%: there the reserve that can be reached covers 99% of coins at face, so once selling costs are covered too, no run leaves more than 1% unpaid. For this reserve the answer is close to a sum, the total asked for over the run against what can be reached, and not a question of timing; see the run length section below.
+- **Two year notes: no buffer at the central inputs, up to 1.60% when the inputs are uncertain.** With 40% in notes at an assumed 2% loss, the central buffer is 0.00% at every run size. Averaged over the inputs it is 0.00%, 1.35%, 1.60% at one, two and three times the pace, and the chance at par is 0.8%, 12.3%, 37.8%. The misses come from draws with price impact near the top of its range, which no public source rules out.
+- **So for these reserves the buffer is set by how much of the reserve can be lost or locked past the deadline, and by how much of the float runs.** Whether clustering matters could not be settled: see the clustering note below.
 
 ## Shorter deadlines
 
@@ -38,10 +42,49 @@ Two times the pace, central inputs. Five business days is the MAS framework of 1
 | --- | --- | --- | --- |
 | bills_and_deposits | 0.00% | 0.00% | more than 50% |
 | busd_dec2022 | 0.00% | 0.00% | more than 50% |
-| usdc_jan2023 | 7.48% | 7.48% | more than 50% |
+| usdc_jan2023 | 7.45% | 7.45% | more than 50% |
 | with_two_year_notes | 0.00% | 0.00% | more than 50% |
 
-**One day defeats every buffer here, and the reason is the weekend.** A request made on a Saturday falls due on Monday, but a sale can start only on Monday and bills are assumed to settle the next business day. On the cash and bills reserve at par, 99.9% of runs miss seriously; with no weekends it is 0.0%, and with bills settling the same day 0.0%. 100% of first serious misses fall on a Monday. A buffer here is held in proportion to the reserve, so it never adds enough cash for the weekend. Under a one day rule the question becomes how much cash to hold over a weekend, which this study does not answer, and next day settlement of bills is an assumption that same day trades would remove.
+**One day defeats every buffer here, and the reason is the weekend.** A request made on a Saturday falls due on Monday, but a sale can start only on Monday and bills are assumed to settle the next business day. On the cash and bills reserve at par, 99.9% of runs miss seriously; with no weekends it is 0.0%, and with bills settling the same day 0.0%. 100% of first serious misses fall on a Monday. A buffer here is held in proportion to the reserve, so it never adds enough cash for the weekend. Under a one day rule the question becomes how much cash to hold over a weekend, which this study does not answer, and next day settlement of bills is an assumption that same day trades would remove. It is also a result of the selling rule: the model sells only to meet requests already made, never ahead of a weekend. An issuer that sold bills on Friday to hold cash over the weekend would do better; that policy is not modelled.
+
+## How long the run lasts
+
+The run lasts 30 days in every result above. No data fixes that; it is a choice. The same daily pace run for longer asks for more coins in all. The March 2023 pace, central inputs:
+
+| reserve | run length | share of coins asked for, expected | chance at par | buffer |
+| --- | --- | --- | --- | --- |
+| usdc_jan2023 | 30 days | 40% | 0.00% | 0.00% |
+| usdc_jan2023 | 45 days | 60% | 1.33% | 1.93% |
+| usdc_jan2023 | 60 days | 79% | 19.47% | 7.43% |
+| with_two_year_notes | 30 days | 40% | 0.00% | 0.00% |
+| with_two_year_notes | 45 days | 60% | 0.00% | 0.00% |
+| with_two_year_notes | 60 days | 79% | 0.00% | 0.00% |
+| bills_and_deposits | 30 days | 40% | 0.00% | 0.00% |
+| bills_and_deposits | 45 days | 60% | 0.00% | 0.00% |
+| bills_and_deposits | 60 days | 79% | 0.00% | 0.00% |
+
+**For the frozen deposit the run length decides the answer.** At 30 days the central buffer is 0.00%; at 60 days it is 7.43%. The five day deadline barely enters: the question is whether the total asked for exceeds what can be reached, less 1% of coins. So for a reserve with locked assets, read the answer as a function of how much of the float runs in total, not of the pace alone.
+
+## How burns are merged into requests
+
+Burns within 60 minutes of the previous one are merged into one request, a choice made after seeing the data. Merging less gives more, smaller requests; merging more gives fewer, larger ones. The expected total asked for is held the same, so only how much it varies between runs changes. Central inputs:
+
+| reserve | run | merged within | events in March 2023 | spread of the total asked, sd as share of coins | chance at par | buffer |
+| --- | --- | --- | --- | --- | --- | --- |
+| usdc_jan2023 | as in March 2023 | 10 minutes | 685 | 6.7% | 0.00% | 0.00% |
+| usdc_jan2023 | as in March 2023 | 60 minutes | 104 | 11.2% | 0.00% | 0.00% |
+| usdc_jan2023 | as in March 2023 | 6 hours | 16 | 18.7% | 0.92% | 0.00% |
+| usdc_jan2023 | twice | 10 minutes | 685 | 9.3% | 7.70% | 7.42% |
+| usdc_jan2023 | twice | 60 minutes | 104 | 14.1% | 18.93% | 7.45% |
+| usdc_jan2023 | twice | 6 hours | 16 | 20.3% | 28.32% | 7.47% |
+| with_two_year_notes | as in March 2023 | 10 minutes | 685 | 6.7% | 0.00% | 0.00% |
+| with_two_year_notes | as in March 2023 | 60 minutes | 104 | 11.2% | 0.00% | 0.00% |
+| with_two_year_notes | as in March 2023 | 6 hours | 16 | 18.7% | 0.03% | 0.00% |
+| with_two_year_notes | twice | 10 minutes | 685 | 9.3% | 0.00% | 0.00% |
+| with_two_year_notes | twice | 60 minutes | 104 | 14.1% | 0.01% | 0.00% |
+| with_two_year_notes | twice | 6 hours | 16 | 20.3% | 1.15% | 0.00% |
+
+The widest spread of the central buffer across merge windows is for usdc_jan2023 at twice: 7.42% to 7.47%. The merge window moves the central buffer by less than a point, but it moves the chance of a miss more: at the March 2023 pace, merging within 6 hours puts usdc_jan2023 at 0.92% with no buffer, just under the 1% target.
 
 ## Which assumption moves the buffer
 
@@ -51,29 +94,29 @@ Sobol indices of the buffer, two times the pace, 48 base rows, 480 buffer search
 
 | input | first order | total |
 | --- | --- | --- |
-| sizes | 0.46 (-0.15 to 1.05) | 0.80 (0.53 to 1.16) |
-| clustering | -0.06 (-0.59 to 0.38) | 0.27 (0.08 to 0.53) |
-| pace | -0.16 (-0.61 to 0.20) | 0.20 (0.02 to 0.47) |
-| decay | -0.01 (-0.11 to 0.09) | 0.01 (0.00 to 0.02) |
-| impact | 0.01 (-0.07 to 0.09) | 0.01 (0.00 to 0.01) |
-| impact memory | -0.00 (-0.02 to 0.01) | 0.00 (0.00 to 0.00) |
-| haircut | -0.00 (-0.02 to 0.01) | 0.00 (0.00 to 0.00) |
-| start day | 0.00 (-0.00 to 0.00) | -0.00 (-0.00 to -0.00) |
+| sizes | 0.41 (-0.19 to 1.02) | 0.79 (0.51 to 1.15) |
+| clustering | -0.08 (-0.64 to 0.39) | 0.29 (0.09 to 0.56) |
+| pace | -0.24 (-0.81 to 0.21) | 0.20 (0.04 to 0.46) |
+| decay | -0.01 (-0.24 to 0.20) | 0.04 (0.00 to 0.11) |
+| impact | -0.00 (-0.08 to 0.08) | 0.01 (0.00 to 0.01) |
+| impact memory | -0.00 (-0.01 to 0.00) | 0.00 (0.00 to 0.00) |
+| haircut | 0.00 (-0.01 to 0.01) | 0.00 (0.00 to 0.00) |
+| start day | -0.00 (-0.00 to 0.00) | -0.00 (-0.00 to 0.00) |
 
 **with_two_year_notes**
 
 | input | first order | total |
 | --- | --- | --- |
-| impact | 0.73 (0.19 to 1.29) | 1.19 (0.89 to 1.53) |
-| sizes | -0.02 (-0.06 to 0.01) | 0.24 (0.06 to 0.57) |
-| clustering | 0.02 (-0.00 to 0.05) | 0.17 (0.01 to 0.41) |
-| pace | -0.00 (-0.01 to 0.00) | 0.04 (0.00 to 0.13) |
+| impact | 0.72 (0.18 to 1.27) | 1.18 (0.87 to 1.51) |
+| sizes | -0.02 (-0.06 to 0.02) | 0.25 (0.07 to 0.57) |
+| clustering | 0.02 (0.00 to 0.05) | 0.17 (0.02 to 0.42) |
+| pace | -0.05 (-0.17 to 0.00) | 0.04 (0.00 to 0.12) |
 | impact memory | -0.00 (-0.01 to 0.01) | 0.01 (0.00 to 0.02) |
 | decay | -0.00 (-0.01 to 0.00) | 0.00 (0.00 to 0.00) |
 | haircut | 0.00 (-0.00 to 0.01) | 0.00 (0.00 to 0.00) |
 | start day | -0.00 (-0.00 to 0.00) | 0.00 (0.00 to 0.00) |
 
-With 48 base rows the totals separate the inputs but the first order indices mostly do not: some first order intervals exclude zero. Inputs whose total effect is clearly above zero: usdc_jan2023, clustering, pace, sizes; with_two_year_notes, clustering, sizes, impact.
+With 48 base rows only some first order intervals exclude zero; the totals are the firmer guide. The buffer jumps between two values for these reserves, and 48 rows of such an output give fragile indices; read them as a ranking, not as shares. For with_two_year_notes the noise estimate is zero, because the central buffer was zero on every seed, so nothing was subtracted and totals above one can appear. Inputs whose total effect is clearly above zero: usdc_jan2023, clustering, pace, sizes; with_two_year_notes, clustering, sizes, impact.
 
 For the frozen deposit the input that matters most is sizes; for the notes it is impact. The two inputs this project could not pin down, clustering at the scale of days and the cost of selling in a hurry, are among those with the widest ranges, so the ranking says as much about how little is known as about the model.
 
@@ -85,21 +128,21 @@ The frozen deposit reserve at par, with the run at 1.25 and 1.5 times the March 
 
 | intensity factor | estimate | standard error | difference from plain, in standard errors | mean weight | effective sample size | gain | usable |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1.05 | 0.136% | 0.009% | -0.69 | 0.999 | 74.7% | 0.85 | yes |
-| 1.1 | 0.145% | 0.010% | +0.13 | 0.995 | 33.5% | 0.90 | yes |
-| 1.2 | 0.167% | 0.021% | +1.08 | 0.970 | 3.0% | 0.19 | yes |
-| 1.35 | 0.157% | 0.035% | +0.39 | 0.734 | 0.1% | 0.06 | no |
+| 1.05 | 0.136% | 0.009% | -0.69 | 0.999 | 74.7% | 0.69 | yes |
+| 1.1 | 0.145% | 0.010% | +0.13 | 0.995 | 33.5% | 0.57 | yes |
+| 1.2 | 0.167% | 0.021% | +1.08 | 0.970 | 3.0% | 0.12 | yes |
+| 1.35 | 0.157% | 0.035% | +0.39 | 0.734 | 0.1% | 0.04 | no |
 
 **1.5 times the pace.** Plain simulation of 400,000 paths: 1.340% (standard error 0.018%).
 
 | intensity factor | estimate | standard error | difference from plain, in standard errors | mean weight | effective sample size | gain | usable |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1.05 | 1.356% | 0.032% | +0.45 | 0.998 | 70.3% | 0.44 | yes |
-| 1.1 | 1.327% | 0.037% | -0.30 | 0.994 | 26.4% | 0.32 | yes |
+| 1.05 | 1.356% | 0.032% | +0.45 | 0.998 | 70.3% | 0.52 | yes |
+| 1.1 | 1.327% | 0.037% | -0.30 | 0.994 | 26.4% | 0.37 | yes |
 | 1.2 | 1.413% | 0.140% | +0.52 | 0.955 | 1.1% | 0.02 | yes |
-| 1.35 | 0.907% | 0.170% | -2.54 | 0.914 | 0.0% | 0.02 | no |
+| 1.35 | 0.907% | 0.170% | -2.54 | 0.914 | 0.0% | 0.01 | no |
 
-No usable factor gives a real gain (best 0.90). A thirty day path has around a hundred requests, so tilting every one of them spreads the weights fast, and at a 1% target the event is not rare enough for that to pay. Plain simulation is kept.
+The gain column depends on timing, which varies from run to run, so no claim rests on it. The firm figure is the variance per path: plain over importance sampling, 1.71, 1.56, 0.33, 1.32, 0.98, 0.07 for the usable factors. The best cuts the variance per path by 1.7 times. Each importance sampled path cost 2.5 to 3.4 times a plain one in this run, mostly because the weights come from a second pass that generates the arrivals again. Only the arrival rate was tilted; request sizes, which drive the misses, were not. So importance sampling as built here does not pay at a 1% target. A version that weighs paths in the same pass and tilts sizes might; it was not built. Every table uses plain simulation, whose answers need no weights to trust.
 
 ## What is left of version 1
 
@@ -114,6 +157,6 @@ Version 1's study, rerun with calibrated arrivals, sizes and bill costs at its e
 | Reserve at 105% of par removes most misses | 8.8% to 0.4% | 8.35% to 0.02% | survived |
 | USDC was pricing an 87% loss on the SVB deposit on 11 Mar 2023 | 87% | not rerun: no new price data, and it does not bear on the buffer | not tested |
 
-**On clustering.** Survives as a property of the model at a branching ratio of 0.8. The burn data do not support 0.8 at the scale of hours: the fit is 0.15, interval 0 to 0.95 (`docs/clustering.md`). So the mechanism stands and its size in real runs is unknown.
+**On clustering.** Survives as a property of the model at a branching ratio of 0.8. Whether real runs cluster that much is not settled. The burn data give 0.15, interval 0 to 0.95 or more (`docs/clustering.md`), but at that sample size the estimator reads a true 0.5 as about the same (`docs/estimator_check.md`), so the data neither support nor rule out 0.8. The mechanism stands and its size in real runs is unknown.
 
-Ran in 10 minutes on arm64, Darwin, 8 cores, 8 threads, Python 3.14.8.
+Ran in 0 minutes on arm64, Darwin, 8 cores, 8 threads, Python 3.14.8.

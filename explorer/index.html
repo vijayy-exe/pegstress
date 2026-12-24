@@ -379,11 +379,20 @@ function engine() {
     const src = $("engine").textContent + $("model").textContent + `
       onmessage = e => { const m = e.data;
         if (m.kind === "central") { for (const n of m.paths) postMessage({ id: m.id, kind: m.kind, paths: n, r: pegstress.findBuffer(model.make(m.mix, m.run, m.days, null), n) }); return; }
-        const out = [];
+        const out = [], curves = [];
         for (let i = 0; i < m.draws; i++) { const g = pegstress.rng(777, i), u = Array.from({ length: 8 }, () => g.uniform());
           const r = pegstress.findBuffer(model.make(m.mix, m.run, m.days, u, g), m.paths); out.push(r.above ? Infinity : r.buffer);
+          curves.push([r.grid, r.p]);
           postMessage({ id: m.id, kind: "tick", done: i + 1, r: out.slice() }); }
-        postMessage({ id: m.id, kind: m.kind, r: out }); };`;
+        // The chance averaged over the draws, linear between each draw's grid points,
+        // as Answer.averaged in pegstress/answer.py.
+        const grid = [...new Set(curves.flatMap(c => c[0]))].sort((a, b) => a - b);
+        const at = (gs, ps, x) => { if (x >= gs.at(-1)) return ps.at(-1); let k = 1; while (gs[k] < x) k++;
+          return ps[k - 1] + (ps[k] - ps[k - 1]) * (x - gs[k - 1]) / (gs[k] - gs[k - 1]); };
+        const mean = grid.map(x => curves.reduce((s, c) => s + at(c[0], c[1], x), 0) / curves.length);
+        const k = mean.findIndex(v => v <= 0.01);
+        const avg = k < 0 ? Infinity : k === 0 ? grid[0] : grid[k - 1] + (mean[k - 1] - 0.01) / (mean[k - 1] - mean[k]) * (grid[k] - grid[k - 1]);
+        postMessage({ id: m.id, kind: m.kind, r: out, avg, atPar: mean[0] }); };`;
     worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
     worker.onmessage = got;
   }
@@ -398,13 +407,13 @@ function got(e) {
     $("need").textContent = b === 0 ? "None" : say(b);
     $("needsay").textContent = b === 0 ? "extra reserve needed" : "extra reserve needed, as a share of all coins, held in the same mix as the reserve";
     $("needtext").textContent = b === 0 ? `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss, already below 1 in 100.`
-      : r.above ? "Even half again as much reserve leaves more than 1 in 100 runs with a serious miss." + (st.days === 1 ? " With one day to pay, a request made at the weekend falls due on Monday, before a sale made on Monday has settled. Extra reserve held in the same mix does not fix that; cash held over the weekend would." : "") : `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss. With ${say(b)} more, it falls to 1 in 100.`;
+      : r.above ? "Even half again as much reserve leaves more than 1 in 100 runs with a serious miss." + (st.days === 1 ? " With one day to pay, a request made at the weekend falls due on Monday, before a sale made on Monday has settled. Extra reserve held in the same mix does not fix that, because this model sells only for requests already made; cash held over the weekend would." : "") : `With no extra reserve, ${pc(r.p[0])} of simulated runs end in a serious miss. With ${say(b)} more, it falls to 1 in 100.`;
     const done = m.paths >= PATHS;
     $("needtext").textContent += done ? ` From ${PATHS.toLocaleString("en")} simulated runs.` : ` A first look from ${m.paths} runs; refining…`;
     $("out").setAttribute("aria-busy", String(!done)); curve(r); return;
   }
   const v = m.r.slice().sort((a, b) => a - b), lo = v[1], hi = v[v.length - 2];
-  $("surep").textContent = `Some things could not be measured well: how much one request sets off others, how fast requests come, how long a burst lasts, which sizes turn up, what selling in a hurry costs, and how long a big sale keeps prices down. Over ${DRAWS} settings of those, the extra reserve needed was between ${say(lo)} and ${say(hi)} in ${DRAWS - 2} of ${DRAWS}.${lo < 0.005 && hi > 0.03 ? " The answer jumps rather than spreads: depending on those inputs it is close to zero or close to the higher figure, little in between." : ""} Each figure here comes from ${PATHS.toLocaleString("en")} simulated runs, or 500 when trying settings, so it carries some chance error too.`;
+  $("surep").textContent = `Some things could not be measured well: how much one request sets off others, how fast requests come, how long a burst lasts, which sizes turn up, what selling in a hurry costs, and how long a big sale keeps prices down. Over ${DRAWS} settings of those, the extra reserve needed was between ${say(lo)} and ${say(hi)} in ${DRAWS - 2} of ${DRAWS}.${lo < 0.005 && hi > 0.03 ? " The answer jumps rather than spreads: depending on those inputs it is close to zero or close to the higher figure, little in between." : ""} Averaged over those settings, ${pc(m.atPar, 1)} of runs miss seriously with no extra reserve, and the extra reserve that brings that to 1 in 100 is ${m.avg === 0 ? "none" : say(m.avg)}. If you believe those ranges, that averaged figure is the safer answer. Each figure here comes from ${PATHS.toLocaleString("en")} simulated runs, or 500 when trying settings, so it carries some chance error too.`;
 }
 function go() {
   show(); job++; if (worker) { worker.terminate(); worker = null; } $("out").setAttribute("aria-busy", "true"); $("need").textContent = "…"; $("needtext").textContent = "Simulating…"; $("surep").textContent = "";

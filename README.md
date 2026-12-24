@@ -8,22 +8,23 @@ coin keeps the chance below 1 in 100 that more than 1% of coins are still unpaid
 the time to pay runs out? That event is called a serious miss below.
 
 <!-- answer -->
-Five business days to pay, as in the MAS framework of 15 Aug 2023. "No buffer" means the chance of a serious miss is already below 1 in 100 at par. Up to 1% of coins can still be paid late in any run, and more than that in fewer than 1 run in 100. A run "as in March 2023" asks for about 40% of coins in 30 days, so three times that asks for every coin.
+Five business days to pay, as in the MAS framework of 15 Aug 2023. "No buffer" means the chance of a serious miss is already below 1 in 100 at par. A run "as in March 2023" asks for about 40% of coins over 30 days, so three times that asks for every coin. Each answer is given twice: at the calibrated inputs, and averaged over the inputs that could not be pinned down, which is the one to use if those ranges are believed.
 
-- **Cash, overnight repo and short bills: no buffer**, at every run size. The worst 95th percentile over the uncertain inputs is 0.00%.
-- **7.8% of the reserve frozen at a failed bank: about 0 or about 7.5%, little in between.** At the March 2023 pace the central answer is 0.00% but the 95th percentile is 7.74%; at three times it is 7.50%. Once the reserve that can be reached covers 99% of coins, about 7.37% plus selling costs, no run can miss seriously. The buffer here is held in the same mix as the reserve; held as cash it would need about 6.79% by the same arithmetic, before selling costs (not simulated).
-- **One business day to pay, as in Hong Kong: no buffer in the same mix is enough** unless enough is held as cash over the weekend. A request made at the weekend falls due on Monday, and bills are assumed to settle the next business day.
+- **Cash, overnight repo and short bills: no buffer**, at every run size, both ways. Selling them costs basis points and they settle inside the deadline.
+- **7.8% of the reserve frozen at a failed bank: about 0, or 7.37% and up, little in between.** At the March 2023 pace the calibrated answer is 0.00%, but averaged over the inputs it is 7.45%, and 27% of draws need the full amount. Twice the pace or more, or the same pace for 60 days instead of 30, needs about 7.5% at the calibrated inputs and up to 8.18% averaged. Once the reachable reserve covers 99% of coins, 7.37% plus selling costs, no run can miss seriously. So this is a sum, total demand against what can be reached, more than a matter of timing. Held as cash the buffer would need about 6.79% by the same arithmetic, before selling costs (not simulated).
+- **40% in two year notes: none at the calibrated inputs, 0.00%, 1.35%, 1.60% averaged** at one, two and three times the pace. The difference comes from price impact, the least known input.
+- **One business day to pay, as in Hong Kong: no buffer in the same mix is enough** under a rule that sells only to meet requests already made. A request made at the weekend falls due on Monday, and bills are assumed to settle the next business day. Holding cash over the weekend would change this and is not modelled.
 
-The buffer is set by how much of the reserve can be lost or locked past the deadline, not by how requests cluster. Assumed throughout: assets are sold cheapest first, bills settle the next business day, and there is no borrowing.
+Assumed throughout: assets are sold cheapest first, bills settle the next business day, and there is no borrowing. Whether requests cluster could not be measured at the size of the data, so clustering is varied over a wide range.
 
 | reserve | run as in March 2023 | twice | three times |
 | --- | --- | --- | --- |
-| Illustrative: 20% deposits, 80% Treasury bills | 0.00% (0.00% to 0.00%) | 0.00% (0.00% to 0.00%) | 0.00% (0.00% to 0.00%) |
-| BUSD reserve, 30 Dec 2022 | 0.00% (0.00% to 0.00%) | 0.00% (0.00% to 0.00%) | 0.00% (0.00% to 0.00%) |
-| USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | 0.00% (0.00% to 7.74%) | 7.48% (0.00% to 8.20%) | 7.50% (7.48% to 8.24%) |
-| Illustrative: 20% deposits, 40% bills, 40% two year notes | 0.00% (0.00% to 0.63%) | 0.00% (0.00% to 1.26%) | 0.00% (0.00% to 1.42%) |
+| Illustrative: 20% deposits, 80% Treasury bills | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% |
+| BUSD reserve, 30 Dec 2022 | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% |
+| USDC reserve, 31 Jan 2023, with the Silicon Valley Bank deposit frozen | 0.00% / 7.45% | 7.45% / 8.08% | 7.47% / 8.18% |
+| Illustrative: 20% deposits, 40% bills, 40% two year notes | 0.00% / 0.00% | 0.00% / 1.35% | 0.00% / 1.60% |
 
-Buffer above par, central inputs, with the 5th to 95th percentile over the inputs that could not be pinned down. The USDC row treats the Silicon Valley Bank deposit as frozen for the whole run, which is harsher than what happened (it was released on 13 Mar 2023); it is not an assessment of Circle. From [docs/answer.md](docs/answer.md), written by `bench/answer.py`.
+Buffer above par: calibrated inputs / averaged over the uncertain inputs. The USDC row treats the Silicon Valley Bank deposit as frozen for the whole run, which is harsher than what happened (it was released on 13 Mar 2023); it is not an assessment of Circle. From [docs/answer.md](docs/answer.md), written by `bench/answer.py`.
 <!-- /answer -->
 
 ![Buffer by reserve and run size](docs/answer.png)
@@ -41,12 +42,14 @@ The short version, with figures, is [docs/note.md](docs/note.md).
 - **Real arrivals.** The run is fitted to 101,656 USDC burns on Ethereum from
   January 2022 to June 2023, read from public nodes and reconciled with published
   supply ([docs/data.md](docs/data.md)).
-- **A negative result kept.** Burns cluster strongly within minutes, because one
-  redemption is paid out as many transfers. Merged into hourly events, clustering is
-  weak or not identified ([docs/clustering.md](docs/clustering.md)), though merging
-  can hide some, so the answer is shown across a wide range of it. Version 1's
-  headline was that clustering drives misses; that now holds only as a property of
-  the model.
+- **A question the data could not settle.** Burns cluster strongly within minutes,
+  because one redemption is paid out as many transfers. Merged into hourly events the
+  fit gives a branching ratio of 0.15 for March 2023, but a test on simulated data of
+  the same size shows this estimator reads a true 0.5 as about the same
+  ([docs/estimator_check.md](docs/estimator_check.md)). So clustering at the scale
+  of hours is not identified, not shown to be weak, and the answer is averaged over a
+  wide range of it. Version 1's headline was that clustering drives misses; that now
+  holds only as a property of the model.
 - **Predictions fixed first.** [docs/predictions.md](docs/predictions.md) set the
   inputs and the failure rule for each replay before any replay ran. PegGuard
   replayed the same events earlier; see prior work. The model calls
@@ -54,13 +57,16 @@ The short version, with figures, is [docs/note.md](docs/note.md).
   well**: cash plus assets that settle in time, over the run, gets all three right
   with one division ([docs/replays.md](docs/replays.md)). Three events prove little.
 - **Uncertainty kept apart.** Inputs that could not be pinned down are drawn from
-  stated ranges and give the range above. Simulation error is reported separately,
-  and a variance based sensitivity ranks the inputs ([docs/answer.md](docs/answer.md)).
+  stated ranges, and the answer is given both at the calibrated inputs and averaged
+  over those draws. Simulation error is reported separately, the buffer search states
+  its step, and a variance based sensitivity ranks the inputs
+  ([docs/answer.md](docs/answer.md)). The run length of 30 days and the 60 minute merge
+  of burns are choices; the answer is shown under others too.
 - **Estimators tested on made up data first**, including drift and batching, which
   is what fooled version 1 ([docs/estimator_check.md](docs/estimator_check.md)).
 - **Three engines, compared path by path.** The C++ core, a numpy reference and the
-  browser engine run the same random draws. Hand worked cases catch what agreement
-  cannot. Property tests and both sanitizers run in CI.
+  browser engine run the same random draws. Five cases worked by hand, in all three,
+  catch what agreement cannot. Property tests and both sanitizers run in CI.
 - **Mistakes on record.** [docs/decisions.md](docs/decisions.md) lists what was
   wrong and how it was fixed.
 
@@ -93,8 +99,14 @@ Every results document is written by a script that asserts its claims; the list 
 - **Selling in a hurry costs what is assumed.** Bill haircuts come from published
   spreads; price impact and how long it lasts have no public source
   ([docs/selling_costs.md](docs/selling_costs.md)).
-- **Clustering over days is not measured.** The data identify it within the hour
-  only.
+- **Clustering is not measured.** Within the hour it is mostly payout batching;
+  at the scale of hours the estimator cannot see it at this sample size; over days it
+  was not tried.
+- **The run lasts 30 days.** No data fixes that. For a reserve with locked assets the
+  answer depends on the total asked for over the run, so a longer run at the same pace
+  needs the full buffer ([docs/answer.md](docs/answer.md)).
+- **Requests are met only as they come.** The model never sells ahead of a weekend,
+  which is why a one day deadline fails here.
 - **Assets are sold cheapest first**, which ignores deadlines. A frozen deposit has to
   be marked as costly to stay unsold ([docs/model.md](docs/model.md)).
 - **One issuer**, no contagion, no new coins issued during a run, no borrowing.

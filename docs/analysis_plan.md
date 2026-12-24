@@ -119,8 +119,10 @@ Every value in `scenarios/calibrated.yaml` names its evidence or says assumption
   same simulated cases this moved the mean from 0.454 to 0.479. No real data had been
   fitted when this was decided.
 - 24 Dec 2026, after the fits. The Stage 1 reconciliation failed date for date
-  (correlation 0.28) and passed with supply shifted one day (0.85). The bar of 0.5 was
-  kept; both numbers are reported in `docs/data.md`. The shift is inferred from the
+  (correlation 0.28) and passed with supply shifted one day (0.74; an earlier version
+  of this line said 0.85, which matches no run in the repo, and was corrected on 24 Dec
+  2026 after review). The bar of 0.5 was kept; both numbers are reported in
+  `docs/data.md`, which is generated. The shift is inferred from the
   data, not documented by the source.
 - 24 Dec 2026, after the fits. The merging rule above was triggered: merging burns
   within 60 minutes cut the March 2023 branching ratio from 0.86 to 0.15. So step 6
