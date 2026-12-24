@@ -104,9 +104,13 @@ def _print_buffer(args) -> int:
     if not c.above_range and c.sim_low == c.sim_low:
         sim = (f"{A.fmt(c.sim_low)} to {A.fmt(c.sim_high)}" if c.sim_high - c.sim_low >= 1e-4
                else "less than 0.01 percentage points either way")
-        print(f"  simulation error alone: {sim}")
+        step = (f"; searched to steps of {c.resolution * 100:.2f} percentage points"
+                if c.resolution > 0 else "")
+        print(f"  simulation error alone: {sim}{step}")
     print(f"  when the uncertain inputs vary over their ranges: {A.fmt(lo)} to {A.fmt(hi)} "
           f"(5th to 95th percentile of {len(ans.draws)} draws)")
+    avg, at_par = ans.averaged()
+    print(f"  averaged over those ranges: chance at par {at_par:.2%}, buffer {A.fmt(avg)}")
     if top is None:
         print("  assumption that moves it most: none in the ranges tried")
     else:

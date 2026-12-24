@@ -225,3 +225,24 @@ def test_clustering_draws_keep_the_expected_run_size():
                                                           s.horizon_days)
             want = count if want is None else want
             assert math.isclose(count, want, rel_tol=1e-9), (n, d)
+
+
+def test_the_averaged_answer_is_where_the_mean_chance_crosses_the_target():
+    # Two draws: one never misses, one misses with chance 0.04 until a buffer of 0.05.
+    # Their mean is 0.02 below 0.05 and 0 above, so the averaged buffer is the
+    # crossing of the mean curve, between 0.04 and 0.05.
+    g = np.array([0.0, 0.04, 0.05, 0.1])
+    a = A.Answer(reserve="x", scale=1, window=5, target=0.01, central=None,
+                 draws=np.array([0.0, 0.045]), swing={},
+                 curves=[(g, np.zeros(4)), (g, np.array([0.04, 0.04, 0.0, 0.0]))])
+    b, at_par = a.averaged()
+    assert at_par == 0.02
+    assert math.isclose(b, 0.045, rel_tol=1e-12)
+    assert a.share_above(0.01) == 0.5
+
+
+def test_one_at_a_time_swings_leave_out_seeds_and_weekdays():
+    r = A.load_reserve(ROOT / "examples/reserves/bills_and_deposits.yaml")
+    ans = A.answer(r, draws=2, paths=200, central_paths=200, threads=2)
+    assert set(ans.swing) == set(A.NAMES) - set(A.SWUNG_OUT)
+    assert len(ans.curves) == 2

@@ -45,6 +45,9 @@ INPUTS = [
     ("start day", "which weekday the run starts", 0.0, 1.0, "weekday"),
 ]
 NAMES = [i[0] for i in INPUTS]
+# A low and high end means nothing for these two: one is a resampling seed and the
+# other a weekday. They vary in the draws but get no one at a time swing.
+SWUNG_OUT = ("sizes", "start day")
 WORDS = {i[0]: i[1] for i in INPUTS}
 # The central point is the calibrated scenario exactly: for each log range, the u
 # that maps to a multiplier of one, so the central impact is 0.0016 and not the
@@ -175,6 +178,24 @@ class Answer:
     central: B.BufferResult
     draws: np.ndarray          # buffer for each parameter draw; inf above the range
     swing: dict                # input name -> (buffer at low, buffer at high)
+    curves: list = None        # (grid, chance) for each draw
+
+    def averaged(self):
+        """The chance of a serious miss averaged over the draws, which treats the input
+        ranges as what is believed about the inputs. Returns the buffer where that
+        average first falls to the target (inf if it never does on the grid) and the
+        averaged chance at par. Each draw's curve is linear between its own grid
+        points, so the answer is coarser than the central one."""
+        if not self.curves:
+            return float("nan"), float("nan")
+        grid = np.unique(np.concatenate([g for g, _ in self.curves]))
+        mean = np.mean([np.interp(grid, g, c) for g, c in self.curves], axis=0)
+        b = B._crossing(grid, mean, self.target)
+        return (float("inf") if not np.isfinite(b) else b), float(mean[0])
+
+    def share_above(self, x: float) -> float:
+        """Share of draws that need a buffer above x."""
+        return float(np.mean(self.draws > x))
 
     def range(self):
         d = self.draws
@@ -215,10 +236,16 @@ def answer(reserve: Reserve, target: float = 0.01, scale: float = 1.0, window: i
     central, _ = _buffer(draw(base, -np.ones(8), scale), target, central_paths, threads,
                          bootstrap=200, seed=seed)
     rng = np.random.default_rng(seed)
-    vals = np.array([_buffer(draw(base, rng.random(8), scale), target, paths, threads)[1]
-                     for _ in range(draws)])
+    vals, curves = [], []
+    for _ in range(draws):
+        r, v = _buffer(draw(base, rng.random(8), scale), target, paths, threads)
+        vals.append(v)
+        curves.append((np.asarray(r.grid, float), np.asarray(r.chance, float)))
+    vals = np.array(vals)
     swing = {}
     for i, name in enumerate(NAMES):
+        if name in SWUNG_OUT:
+            continue
         # The 5th and 95th percentile of each range, one input at a time.
         lo_u, hi_u = 0.05, 0.95
         u = -np.ones(8)
@@ -228,7 +255,7 @@ def answer(reserve: Reserve, target: float = 0.01, scale: float = 1.0, window: i
         hi = _buffer(draw(base, u, scale), target, paths, threads)[1]
         swing[name] = (lo, hi)
     return Answer(reserve=reserve.name, scale=scale, window=window, target=target,
-                  central=central, draws=vals, swing=swing)
+                  central=central, draws=vals, swing=swing, curves=curves)
 
 
 def caveat(reserve: Reserve, ans: Answer) -> str:
