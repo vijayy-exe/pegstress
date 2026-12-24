@@ -1,0 +1,4 @@
+name,kind,amount
+Cash at banks,cash,200000000
+Treasury bills,bills,800000000
+Coins issued,coins,1000000000
