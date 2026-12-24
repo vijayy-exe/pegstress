@@ -109,6 +109,7 @@ def test_every_shown_fix_passes_when_tested_again(both):
     for s, o in zip(setups, ours):
         for f in o.fixes:
             t = P.changed(s, f["fix"], f["x"])
+            assert t.ratio >= 1 - 1e-12, (s.name, f)
             r = P.test(t, threads=2, fixes=False)
             assert r.verdict == "pays", (s.name, f)
 
@@ -335,3 +336,11 @@ def test_a_coins_row_given_twice_is_refused(tmp_path, capsys):
     assert "given twice" in capsys.readouterr().err
     code = _scripts() + "console.log('ok')"
     assert "given twice" in PAGE.read_text()
+
+
+def test_a_reserve_below_the_coins_says_so_and_gets_no_fix_below_par():
+    s = P.Setup(coins=1000.0, holdings=[P.Holding("C", "cash", 985.0)], run="three", deadline=1)
+    r = P.test(s, threads=2)
+    rep = P.report(s, r)
+    assert P.WORDS["below_par"].strip() in rep["sentence"]
+    assert r.fixes and all(P.changed(s, f["fix"], f["x"]).ratio >= 1 for f in r.fixes)

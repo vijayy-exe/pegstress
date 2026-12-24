@@ -2,6 +2,25 @@
 
 Newest first. Each entry states the options, the tradeoff and the choice.
 
+## 24 Dec 2026: below par reserves, and the fix search
+
+The second simulated sceptic found that a reserve of 991 against 1,000 coins passes:
+the miss rule, fixed before any result, allows up to 1% of coins unpaid. The rule is
+kept, since changing it after seeing results is what the rules forbid. Instead:
+
+- When the reserve is less than the coins issued, the verdict sentence says it cannot
+  pay every coin if all are asked back, on the page, in `pegstress check` and in the
+  report.
+- Coins still unpaid when the run ends are called unpaid, not late.
+- A fix is never shown if it leaves the reserve below the coins issued. This only
+  removes fixes; it changes no verdict.
+- The fix ladder now reaches 100% of coins. At 80% it missed that moving every bill
+  to cash passes a one day deadline, and said nothing passed.
+- Added cash is always costed as bill interest given up, even when small. It was shown
+  as "No interest given up", a sentence meant for moving money between banks.
+- A shortfall under 2% of coins is shown to two decimals, so a miss never reads as
+  exactly the 1% bar.
+
 ## 24 Dec 2026: changes after the first simulated users
 
 Three simulated users, fresh agents given only the page or README, tried the page.

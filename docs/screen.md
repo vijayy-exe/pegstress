@@ -59,8 +59,8 @@ Under the rows: "Reserve {total}, which is {r} of coins issued."
 ## Step 2. The run
 
 - Like USDC in March 2023: on average about 40% of coins asked back over 30 days.
-- Twice as bad: on average about 80% of coins asked back over 30 days, every coin in
-  1 run in 10.
+- Twice as bad: on average about 80% of coins asked back over 30 days; 1 run in 10
+  asks for every coin.
 - Three times as bad: every coin asked back within 30 days in most runs.
 
 Changed on 24 Dec 2026 after simulated users read the old lines as the size of every
@@ -116,7 +116,8 @@ Cost line: "About {y} a year in lost interest, at yields of {date}." For added c
 "About {y} a year: what that cash would earn in bills, at yields of {date}."
 
 When nothing passes: "No change we tried passes, up to {most} moved or added." Kinds
-of change that never passed are named: "Tried with no pass, up to {most}: {kinds}."
+of change that never passed are named: "These did not pass at any size up to {most}:
+{kinds}." A fix that leaves the reserve below the coins issued is never shown.
 
 When the reserve already passes: "Nothing to fix in this test."
 
@@ -125,7 +126,7 @@ When the reserve already passes: "Nothing to fix in this test."
 Keep this as A. Compare A with what is on screen now. Only rows that differ are marked,
 in words as well as colour.
 
-## Take it away
+## Save or share
 
 Print or save a one page report. Copy a link.
 

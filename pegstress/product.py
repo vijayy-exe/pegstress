@@ -59,7 +59,7 @@ RUNS = {
     "march2023": (1.0, "Like USDC in March 2023",
                   "on average about 40% of coins asked back over 30 days"),
     "twice": (2.0, "Twice as bad",
-              "on average about 80% of coins asked back over 30 days, every coin in 1 run in 10"),
+              "on average about 80% of coins asked back over 30 days; 1 run in 10 asks for every coin"),
     "three": (3.0, "Three times as bad", "every coin asked back within 30 days in most runs"),
 }
 DEADLINES = {
@@ -86,7 +86,8 @@ CAUSES = {
 }
 
 # Sizes of change tried for each fix, as a share of coins issued.
-LADDER = [0.01, 0.02, 0.03, 0.05, 0.075, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80]
+LADDER = [0.01, 0.02, 0.03, 0.05, 0.075, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80,
+          0.90, 1.00]
 # fix: what it moves from and to (None: added to the reserve), and how it is said.
 FIXES = [
     ("bills_to_cash", "bills", "cash", "Move {x} from bills to cash."),
@@ -141,11 +142,14 @@ WORDS = {
     "no_miss": "No test run missed by more than 1% of coins. Shown is the hardest of {n} runs.",
     "no_miss_late": ("No test run missed by more than 1% of coins. In the hardest of {n} runs, "
                      "shown here, {late} of coins was paid late."),
+    "no_miss_unpaid": ("No test run missed by more than 1% of coins. In the hardest of {n} runs, "
+                       "shown here, {late} of coins was still unpaid at the end."),
+    "below_par": " The reserve is less than the coins issued, so it cannot pay every coin if all are asked back.",
     "depends_tail": " At some settings of {decides}, runs do miss.",
     "settle_one_day": " With one business day, only cash on hand can pay a request made at a weekend.",
     "nothing": "Nothing to fix in this test.",
     "no_fix": "No change we tried passes, up to {most} moved or added.",
-    "tried": "Tried with no pass, up to {most}: {names}.",
+    "tried": "These did not pass at any size up to {most}: {names}.",
     "cost_none": "No interest given up, if the banks pay the same.",
     "cost_move": "About {x} a year in lost interest, at yields of {date}.",
     "cost_add": "About {x} a year: what that cash would earn in bills, at yields of {date}.",
@@ -560,12 +564,14 @@ def find_fixes(s: Setup, threads: int = 0, most: int = 3) -> tuple:
     y = yields()
     found, checked = [], []
     for key, src, _, text in FIXES:
-        if src is not None and s.by_kind()[src] <= 0:
+        if src is not None and (s.by_kind()[src] <= 0 or s.ratio < 1 - 1e-12):
             continue
         for x in LADDER:
             t = changed(s, key, x)
             if t is None:
                 break
+            if t.ratio < 1 - 1e-12:
+                continue  # a fix never leaves the reserve below the coins issued
             c, _, _, _ = assess(t, threads, with_draws=False)
             checked.append({"fix": key, "x": x, "central": c})
             if band(c) != "pays":
@@ -627,6 +633,10 @@ WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 
 
 def sentence(s: Setup, r: Result) -> str:
+    return _sentence(s, r) + (WORDS["below_par"] if s.ratio < 1 - 1e-12 else "")
+
+
+def _sentence(s: Setup, r: Result) -> str:
     n = RULES["central_paths"]
     if r.verdict == "depends":
         word = "pays" if band(r.central) == "pays" else ("is close" if band(r.central) == "close"
@@ -639,7 +649,8 @@ def sentence(s: Setup, r: Result) -> str:
     if r.verdict == "close":
         return f"{pct(r.central)} of test runs left over 1% of coins unpaid. The limit is 1 in 100."
     return (f"{pct(r.central)} of test runs left over 1% of coins unpaid. Typical shortfall "
-            f"{pct(r.shortfall)} of coins, first on day {fixed(r.first_day, 0)}.")
+            f"{pct(r.shortfall, 2 if r.shortfall < 0.02 else 1)} of coins, first on day "
+            f"{fixed(r.first_day, 0)}.")
 
 
 def fix_line(s: Setup, f: dict) -> str:
@@ -647,7 +658,7 @@ def fix_line(s: Setup, f: dict) -> str:
 
 
 def cost_line(f: dict, y: dict) -> str:
-    if abs(f["cost"]) < 0.5:
+    if abs(f["cost"]) < 0.5 and f["fix"] != "add_cash":
         return WORDS["cost_none"]
     w = WORDS["cost_add" if f["fix"] == "add_cash" else "cost_move"]
     return w.format(x=money(f["cost"]), date=y["date"])
@@ -660,9 +671,14 @@ def cause_line(s: Setup, r: Result) -> str:
             out += WORDS["settle_one_day"]
         return out
     late = max(d["late"] for d in r.days) if r.days else 0.0
+    end = r.days[-1]["late"] if r.days else 0.0
     n = f"{RULES['central_paths']:,}"
-    out = (WORDS["no_miss_late"].format(n=n, late=pct(late)) if late > 0.0005
-           else WORDS["no_miss"].format(n=n))
+    if end > 0.0005:
+        out = WORDS["no_miss_unpaid"].format(n=n, late=pct(end))
+    elif late > 0.0005:
+        out = WORDS["no_miss_late"].format(n=n, late=pct(late))
+    else:
+        out = WORDS["no_miss"].format(n=n)
     if r.verdict == "depends":
         out += WORDS["depends_tail"].format(decides=r.decides)
     return out
